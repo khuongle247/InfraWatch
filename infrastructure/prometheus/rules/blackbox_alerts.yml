@@ -15,7 +15,7 @@ groups:
           probe_success{job=~"blackbox-http|blackbox-tcp"} == 0
           unless on(service_name)
           label_replace(
-            (time() - last_over_time(container_last_seen{name=~"infrawatch-.*"}[10m])) > 15,
+            (time() - last_over_time(container_last_seen{name=~"infrawatch-.*"}[10m])) > 25,
             "service_name", "$1", "name", "(.*)"
           )
         for: 30s
@@ -31,7 +31,13 @@ groups:
       # 2. BlackboxHighLatency — Warning (> 2s, for: 60s)
       # ------------------------------------------------------------------------
       - alert: BlackboxHighLatency
-        expr: probe_duration_seconds{job="blackbox-http"} > 2
+        expr: |
+          probe_duration_seconds{job="blackbox-http"} > 2
+          unless on(service_name)
+          label_replace(
+            (time() - last_over_time(container_last_seen{name=~"infrawatch-.*"}[10m])) > 25,
+            "service_name", "$1", "name", "(.*)"
+          )
         for: 60s
         labels:
           severity: warning

@@ -42,12 +42,12 @@ inhibit_rules:
       - 'instance'
       - 'alert_group'
 
-  # INH-03: ContainerDown ức chế ServiceEndpointDown cùng service_name
+  # INH-03: ContainerDown ức chế các cảnh báo Blackbox cùng service_name
   - source_matchers:
       - 'alertname="ContainerDown"'
       - 'severity="critical"'
     target_matchers:
-      - 'alertname="ServiceEndpointDown"'
+      - 'alertname=~"ServiceEndpointDown|BlackboxHighLatency"'
     equal:
       - 'environment'
       - 'service_name'

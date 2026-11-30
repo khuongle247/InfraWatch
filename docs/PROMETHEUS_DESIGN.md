@@ -88,7 +88,7 @@ Danh sách 7 scrape job được định nghĩa trong `infrastructure/prometheus
 | Alert | Expression | Ngưỡng | For | Severity | Ghi chú |
 |-------|------------|--------|-----|----------|---------|
 | `ServiceEndpointDown` | `probe_success{job=~"blackbox-http\|blackbox-tcp"} == 0 unless on(service_name) label_replace((time() - last_over_time(container_last_seen{name=~"infrawatch-.*"}[10m])) > 15, "service_name", "$1", "name", "(.*)")` | `= 0` | `30s` | `critical` | Tự động triệt tiêu nếu container tương ứng đã mất heartbeat (`unless`), tránh bắn trùng với `ContainerDown` |
-| `BlackboxHighLatency` | `probe_duration_seconds{job="blackbox-http"} > 2` | `> 2s` | `60s` | `warning` | Kiểm tra độ trễ phản hồi HTTP |
+| `BlackboxHighLatency` | `probe_duration_seconds{job="blackbox-http"} > 2 unless on(service_name) label_replace((time() - last_over_time(container_last_seen{name=~"infrawatch-.*"}[10m])) > 15, "service_name", "$1", "name", "(.*)")` | `> 2s` | `60s` | `warning` | Bỏ qua độ trễ khi container tương ứng đã mất heartbeat hơn `15s`, trước khi `ContainerDown` firing |
 
 ---
 
@@ -113,7 +113,7 @@ Danh sách 7 scrape job được định nghĩa trong `infrastructure/prometheus
 |------------|---------------------------|--------------------|--------------------------|----------|
 | **INH-01** | `NodeDown` | `ServiceEndpointDown`, `ContainerDown`, `HostHighCpuUsage.*`, `HostHighMemoryUsage.*`, `HostDiskSpaceFilling.*`, `HostHighNetworkUsage` | `environment`, `node_id` | Khi cả node mất kết nối, ẩn toàn bộ cảnh báo container, endpoint và tài nguyên trên node đó |
 | **INH-02** | Bất kỳ `severity="critical"` | Bất kỳ `severity="warning"` | `environment`, `instance`, `alert_group` | Khi tài nguyên (`cpu`, `memory`, `disk`) chạm mức Critical, ẩn cảnh báo Warning cùng loại |
-| **INH-03** | `ContainerDown` | `ServiceEndpointDown` | `environment`, `service_name` | Khi container đã dừng, ẩn cảnh báo chết endpoint của chính service đó |
+| **INH-03** | `ContainerDown` | `ServiceEndpointDown`, `BlackboxHighLatency` | `environment`, `service_name` | Khi container đã dừng, ẩn cảnh báo endpoint và độ trễ Blackbox của chính service đó |
 
 ---
 
