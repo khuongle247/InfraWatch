@@ -1,43 +1,42 @@
 # ==============================================================================
 # Prometheus Alert Rules — Blackbox Exporter (InfraWatch N4.7)
 # File: infrastructure/prometheus/rules/blackbox_alerts.yml
+# Đồng bộ với docs/ALERT_AND_INHIBITION_SPEC.md (ServiceEndpointDown)
 # ==============================================================================
 
 groups:
   - name: blackbox_alerts
     rules:
       # ------------------------------------------------------------------------
-      # 1. Endpoint HTTP không phản hồi (Critical trong 1 phút)
+      # 1. ServiceEndpointDown — Critical (for: 30s)    
       # ------------------------------------------------------------------------
-      - alert: BlackboxEndpointDown
-        expr: probe_success{job="blackbox-http"} == 0
-        for: 1m
+      - alert: ServiceEndpointDown
+        expr: |
+          probe_success{job=~"blackbox-http|blackbox-tcp"} == 0
+          unless on(service_name)
+          label_replace(
+            (time() - last_over_time(container_last_seen{name=~"infrawatch-.*"}[10m])) > 15,
+            "service_name", "$1", "name", "(.*)"
+          )
+        for: 30s
         labels:
           severity: critical
+          environment: "local"
+          node_id: "infrawatch-server-01"
         annotations:
-          summary: "Endpoint HTTP DOWN trên {{ $labels.instance }}"
-          description: "Endpoint {{ $labels.instance }} không phản hồi HTTP 2xx trong 1 phút."
+          summary: "Endpoint {{ $labels.instance }} DOWN [{{ $labels.environment }}]"
+          description: "Dịch vụ {{ $labels.service_name }} ({{ $labels.instance }}) không phản hồi kiểm tra sức khỏe trong 30 giây."
 
       # ------------------------------------------------------------------------
-      # 2. Cổng TCP không kết nối được (Critical trong 1 phút)
-      # ------------------------------------------------------------------------
-      - alert: BlackboxEndpointDownTCP
-        expr: probe_success{job="blackbox-tcp"} == 0
-        for: 1m
-        labels:
-          severity: critical
-        annotations:
-          summary: "Port TCP DOWN trên {{ $labels.instance }}"
-          description: "Cổng {{ $labels.instance }} không chấp nhận kết nối TCP trong 1 phút."
-
-      # ------------------------------------------------------------------------
-      # 3. Thời gian probe quá lâu (Warning > 2s trong 1 phút)
+      # 2. BlackboxHighLatency — Warning (> 2s, for: 60s)
       # ------------------------------------------------------------------------
       - alert: BlackboxHighLatency
         expr: probe_duration_seconds{job="blackbox-http"} > 2
-        for: 1m
+        for: 60s
         labels:
           severity: warning
+          environment: "local"
+          node_id: "infrawatch-server-01"
         annotations:
           summary: "Độ trễ probe cao trên {{ $labels.instance }}"
-          description: "Thời gian phản hồi endpoint {{ $labels.instance }} vượt quá 2 giây trong 1 phút."
+          description: "Thời gian phản hồi endpoint {{ $labels.instance }} vượt quá 2 giây trong 60 giây."
