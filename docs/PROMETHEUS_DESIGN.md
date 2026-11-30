@@ -17,7 +17,7 @@ Danh sách 7 scrape job được định nghĩa trong `infrastructure/prometheus
 | `node-exporter-cloud` | `[]` *(placeholder)* | 9100 | `environment="cloud"`, `node_id="cloud-vm-01"` | Metrics máy chủ Cloud (AWS `ap-southeast-1`) |
 | `node-exporter-dc` | `[]` *(placeholder)* | 9100 | `environment="dc"`, `node_id="dc-rack-a-node-01"` | Metrics máy chủ Data Center (`DC-HCM-01`) |
 | `cadvisor` | `cadvisor:8080` | 8080 | `environment="local"`, `node_id="infrawatch-server-01"` | Metrics tài nguyên từng Docker Container |
-| `blackbox-http` | `backend:8000`, `frontend:3000`, `prometheus:9090`, `grafana:3001` | 9115 | `environment="local"`, `node_id="infrawatch-server-01"`, `service_name="infrawatch-$1"` | Kiểm tra sẵn sàng HTTP (2xx) qua Blackbox |
+| `blackbox-http` | `backend:8000`, `frontend:80`, `prometheus:9090`, `grafana:3000` | 9115 | `environment="local"`, `node_id="infrawatch-server-01"`, `service_name="infrawatch-$1"` | Kiểm tra sẵn sàng HTTP (2xx) qua Blackbox từ các cổng container nội bộ |
 | `blackbox-tcp` | `node-exporter:9100`, `cadvisor:8080`, `alertmanager:9093` | 9115 | `environment="local"`, `node_id="infrawatch-server-01"`, `service_name="infrawatch-$1"` | Kiểm tra kết nối cổng TCP qua Blackbox |
 
 **Chu kỳ hoạt động mặc định (`global`):**

@@ -31,7 +31,7 @@ Truy cập `http://localhost:9090/targets`, xác nhận tất cả jobs có tr�
 | prometheus | `localhost:9090` |
 | node-exporter | `node-exporter:9100` |
 | cadvisor | `cadvisor:8080` |
-| blackbox-http | backend:8000, frontend:3000, prometheus:9090, grafana:3001 |
+| blackbox-http | backend:8000, frontend:80, prometheus:9090, grafana:3000 |
 | blackbox-tcp | node-exporter:9100, cadvisor:8080, alertmanager:9093 |
 
 **Lệnh kiểm tra nhanh:**
