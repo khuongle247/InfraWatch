@@ -96,19 +96,25 @@ services:
   # 4. Alertmanager - Alert Routing & Notification Engine
   # ----------------------------------------------------------------------------
   alertmanager:
-    image: prom/alertmanager:v0.27.0
-    container_name: infrawatch-alertmanager
-    restart: unless-stopped
-    command:
-      - '--config.file=/etc/alertmanager/alertmanager.yml'
-      - '--storage.path=/alertmanager'
-    ports:
-      - "${ALERTMANAGER_PORT:-9093}:9093"
-    volumes:
-      - ./infrastructure/alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
-      - alertmanager_data:/alertmanager
-    networks:
-      - monitoring-network
+      image: prom/alertmanager:v0.27.0
+      container_name: infrawatch-alertmanager
+      restart: unless-stopped
+      env_file:
+        - .env
+      entrypoint: ["/bin/sh", "-c"]
+      command:
+        - |
+          sed -e "s|\$${TELEGRAM_BOT_TOKEN}|$${TELEGRAM_BOT_TOKEN}|g" \
+              -e "s|\$${TELEGRAM_CHAT_ID}|$${TELEGRAM_CHAT_ID}|g" \
+              /etc/alertmanager/alertmanager.yml.example > /tmp/alertmanager.yml && \
+          exec /bin/alertmanager --config.file=/tmp/alertmanager.yml --storage.path=/alertmanager
+      ports:
+        - "${ALERTMANAGER_PORT:-9093}:9093"
+      volumes:
+        - ./infrastructure/alertmanager/alertmanager.yml.example:/etc/alertmanager/alertmanager.yml.example:ro
+        - alertmanager_data:/alertmanager
+      networks:
+        - monitoring-network
 
   # ----------------------------------------------------------------------------
   # 5. Blackbox Exporter - Probing Endpoints & Ports
