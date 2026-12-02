@@ -12,13 +12,13 @@ Tài liệu này ánh xạ toàn bộ **86 yêu cầu chức năng (10 module)**
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **A. Environment Management** | `FR-ENV-001` .. `FR-ENV-006` | `AC-002` | `Dashboard Accuracy = 100%` | `TC-ENV-01`, `TC-DATA-01` | `TC-018`, `TC-022` |
 | **B. Node Monitoring** | `FR-NODE-001` .. `FR-NODE-011` | `AC-004`, `AC-005`, `AC-017` | `Scrape Success Rate >= 99.5%`<br>`Data Completeness >= 99.0%` | `TC-INFRA-02`, `TC-API-03`, `TC-DATA-01`, `TC-CHAOS-01..03`, `TC-HLT-01` | `TC-001` .. `TC-005`, `TC-019` |
-| **C. Cloud Simulation** | `FR-CLOUD-001` .. `FR-CLOUD-008` | `AC-003`, `AC-005` | `Data Completeness >= 99.0%`<br>`Dashboard Accuracy = 100%` | `TC-ENV-01`, `TC-ENV-02` | `TC-006`, `TC-018` |
-| **D. Data Center Simulation** | `FR-DC-001` .. `FR-DC-008` | `AC-003`, `AC-005` | `Data Completeness >= 99.0%`<br>`Dashboard Accuracy = 100%` | `TC-ENV-01`, `TC-ENV-02` | `TC-007`, `TC-018` |
+| **C. Cloud Simulation** | `FR-CLOUD-001` .. `FR-CLOUD-008` | `AC-003`, `AC-005` | `Data Completeness >= 99.0%`<br>`Dashboard Accuracy = 100%` | `TC-ENV-01`, `TC-ENV-02`, `TC-CLOUD-01..02` | `TC-006`, `TC-018` |
+| **D. Data Center Simulation** | `FR-DC-001` .. `FR-DC-008` | `AC-003`, `AC-005` | `Data Completeness >= 99.0%`<br>`Dashboard Accuracy = 100%` | `TC-ENV-01`, `TC-ENV-02`, `TC-DC-01..02` | `TC-007`, `TC-018` |
 | **E. Container Monitoring** | `FR-CON-001` .. `FR-CON-007` | `AC-006` | `Scrape Success Rate >= 99.5%`<br>`Dashboard Accuracy = 100%` | `TC-INFRA-03`, `TC-API-04`, `TC-DATA-02`, `TC-CHAOS-03` | `TC-008` |
 | **F. Service Monitoring** | `FR-SVC-001` .. `FR-SVC-006` | `AC-007` | `Scrape Success Rate >= 99.5%`<br>`MTTD < 60s` | `TC-CHAOS-03` *(Blackbox HTTP/TCP probe `probe_success`)* | `TC-009` |
 | **G. Overview Dashboard** | `FR-DASH-001` .. `FR-DASH-008` | `AC-001`, `AC-002` | `Dashboard Accuracy = 100%` | `TC-API-02`, `TC-DATA-01..03`, `TC-HLT-03` | `TC-018` |
 | **H. Alert Management** | `FR-ALT-001` .. `FR-ALT-014` | `AC-008` .. `AC-012`, `AC-015` | `MTTD < 60s` (`KPI-001`), `Notification Time < 15s` (`KPI-002`), `E2E < 75s` (`KPI-003`), `MTTR < 90s` (`KPI-004`), `Alert Delivery = 100%`, `Precision >= 95%` (`KPI-006`), `Recall = 100%` (`KPI-007`), `FPR <= 5%` (`KPI-008`) | `TC-API-05`, `TC-DATA-03`, `TC-CHAOS-01..05`, `TC-ALT-01`, `TC-ALT-02` | `TC-010` .. `TC-015` |
-| **I. Incident Management** | `FR-INC-001` .. `FR-INC-012` | `AC-013` .. `AC-016` | `Recovery Monitoring = 100%` | `TC-INC-01`, `TC-INC-02`, `TC-INC-03` | `TC-016`, `TC-017` |
+| **I. Incident Management** | `FR-INC-001` .. `FR-INC-012` | `AC-013` .. `AC-016` | `Recovery Monitoring = 100%` | `TC-INC-01`, `TC-INC-02`, `TC-INC-03`, `TC-INC-04..06` | `TC-016`, `TC-017` |
 | **J. Monitoring Health** | `FR-HLT-001` .. `FR-HLT-006` | `AC-017` | `Scrape Success Rate >= 99.5%` | `TC-API-01`, `TC-API-07`, `TC-HLT-01..03` | `TC-019` .. `TC-021` |
 
 ---
