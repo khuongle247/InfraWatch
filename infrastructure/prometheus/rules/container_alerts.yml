@@ -1,0 +1,54 @@
+# ==============================================================================
+# Prometheus Alert Rules — Container / cAdvisor (InfraWatch N4.7)
+# File: infrastructure/prometheus/rules/container_alerts.yml
+# Đồng bộ với docs/ALERT_AND_INHIBITION_SPEC.md và docs/KPI_DEFINITIONS.md
+# ==============================================================================
+
+groups:
+  - name: container_alerts
+    rules:
+      # ------------------------------------------------------------------------
+      # 1. CPU container sử dụng cao (Warning > 1 core, for: 60s, rate[3m])
+      # ------------------------------------------------------------------------
+      - alert: ContainerHighCpuUsage
+        expr: sum by (name, instance, node_id) (rate(container_cpu_usage_seconds_total{name!=""}[3m])) > 1
+        for: 60s
+        labels:
+          severity: warning
+          environment: "local"
+          alert_group: "cpu"
+          node_id: "infrawatch-server-01"
+        annotations:
+          summary: "CPU container cao trên {{ $labels.name }}"
+          description: "Container {{ $labels.name }} sử dụng vượt quá 1 CPU core trong 60 giây."
+
+      # ------------------------------------------------------------------------
+      # 2. RAM container sử dụng cao (Warning > 512 MiB, for: 60s) (FR-CON-004)
+      # ------------------------------------------------------------------------
+      - alert: ContainerHighMemoryUsage
+        expr: container_memory_working_set_bytes{name!=""} / 1024 / 1024 > 512
+        for: 60s
+        labels:
+          severity: warning
+          environment: "local"
+          alert_group: "memory"
+          node_id: "infrawatch-server-01"
+        annotations:
+          summary: "RAM container cao trên {{ $labels.name }}"
+          description: "Container {{ $labels.name }} sử dụng RAM vượt quá 512 MiB trong 60 giây."
+
+      # ------------------------------------------------------------------------
+      # 3. ContainerDown — Critical (for: 30s) (FR-CON-006)
+      # Dùng last_over_time thay vì absent() để bắt từng container, tránh staleness cAdvisor.
+      # ------------------------------------------------------------------------
+      - alert: ContainerDown
+        expr: (time() - last_over_time(container_last_seen{name=~"infrawatch-.*"}[10m])) > 25
+        for: 30s
+        labels:
+          severity: critical
+          environment: "local"
+          node_id: "infrawatch-server-01"
+          service_name: "{{ $labels.name }}"
+        annotations:
+          summary: "ContainerDown trên {{ $labels.name }}"
+          description: "Container {{ $labels.name }} không có heartbeat trong hơn 30 giây (cAdvisor staleness)."

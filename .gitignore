@@ -94,3 +94,5 @@ evidence/screenshots/*
 evidence/demo/*
 !evidence/demo/.gitkeep
 
+docs/PLAN_EXPAND_CLOUD_DATACENTER.md
+docs/PLAN_SYNC_ALERT_AND_INHIBITION_SPEC.md
