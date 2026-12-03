@@ -1,8 +1,8 @@
 # ==============================================================================
 # Alertmanager Configuration — InfraWatch (N4.7)
 # File: infrastructure/alertmanager/alertmanager.yml.example
-# TEMPLATE: Các giá trị ${BOT_TOKEN} và ${CHAT_ID} sẽ được thay bằng envsubst
-# khi container khởi động qua entrypoint.sh. Không hardcode token thật vào git.
+# TEMPLATE: Các giá trị được thay từ .env khi container Alertmanager khởi động.
+# Không hardcode token thật vào git.
 # ==============================================================================
 
 global:
@@ -12,7 +12,7 @@ global:
 # Định tuyến cảnh báo (Alert Routing Tree)
 # ------------------------------------------------------------------------------
 route:
-  group_by: ['alertname', 'environment', 'instance']
+  group_by: ['alertname', 'environment', 'site', 'node_id', 'service_name']
   group_wait: 10s
   group_interval: 30s
   repeat_interval: 1h
@@ -27,7 +27,7 @@ inhibit_rules:
       - 'alertname="NodeDown"'
       - 'severity="critical"'
     target_matchers:
-      - 'alertname=~"ServiceEndpointDown|ContainerDown|HostHighCpuUsage.*|HostHighMemoryUsage.*|HostDiskSpaceFilling.*|HostHighNetworkUsage"'
+      - 'alertname=~"ServiceEndpointDown|BlackboxHighLatency|ContainerDown|HostHighCpuUsage.*|HostHighMemoryUsage.*|HostDiskSpaceFilling.*|HostHighNetworkUsage"'
     equal:
       - 'environment'
       - 'node_id'
@@ -35,11 +35,13 @@ inhibit_rules:
   # INH-02: Critical ức chế Warning cùng nhóm tài nguyên
   - source_matchers:
       - 'severity="critical"'
+      - 'alert_class="resource"'
     target_matchers:
       - 'severity="warning"'
+      - 'alert_class="resource"'
     equal:
       - 'environment'
-      - 'instance'
+      - 'node_id'
       - 'alert_group'
 
   # INH-03: ContainerDown ức chế các cảnh báo Blackbox cùng service_name
@@ -50,6 +52,7 @@ inhibit_rules:
       - 'alertname=~"ServiceEndpointDown|BlackboxHighLatency"'
     equal:
       - 'environment'
+      - 'cluster'
       - 'service_name'
 
 # ------------------------------------------------------------------------------
@@ -65,6 +68,8 @@ receivers:
         message: |-
           {{ if eq .Status "firing" }}🔥 <b>[ALARM - SỰ CỐ HẠ TẦNG]</b>{{ else }}✅ <b>[RESOLVED - ĐÃ PHỤC HỒI]</b>{{ end }}
           <b>Môi trường:</b> <code>{{ .CommonLabels.environment }}</code>
+          <b>Site:</b> <code>{{ .CommonLabels.site }}</code>
+          {{ if .CommonLabels.cluster }}<b>Cluster:</b> <code>{{ .CommonLabels.cluster }}</code>{{ end }}
           <b>Mức độ:</b> <code>{{ .CommonLabels.severity }}</code>
           <b>Target:</b> <code>{{ .CommonLabels.instance }}</code>
           <b>Node ID:</b> <code>{{ .CommonLabels.node_id }}</code>

@@ -15,6 +15,7 @@ groups:
         for: 30s
         labels:
           severity: critical
+          alert_class: availability
         annotations:
           summary: "Node {{ $labels.node_id }} DOWN [{{ $labels.environment }}]"
           description: "Target {{ $labels.instance }} trong môi trường {{ $labels.environment }} không phản hồi trong 30 giây."
@@ -23,10 +24,11 @@ groups:
       # 2. CPU sử dụng cao — Warning (> 80%, for: 60s, rate[3m]) (FR-NODE-004)
       # ------------------------------------------------------------------------
       - alert: HostHighCpuUsageWarning
-        expr: 100 - (avg by (instance, environment, node_id) (rate(node_cpu_seconds_total{mode="idle"}[3m])) * 100) > 80
+        expr: 100 - (avg by (instance, environment, site, cluster, node_id) (rate(node_cpu_seconds_total{mode="idle"}[3m])) * 100) > 80
         for: 60s
         labels:
           severity: warning
+          alert_class: resource
           instance: "{{ $labels.instance }}"
           alert_group: "cpu"
         annotations:
@@ -37,10 +39,11 @@ groups:
       # 3. CPU sử dụng cao — Critical (> 90%, for: 30s, rate[2m]) (FR-NODE-004)
       # ------------------------------------------------------------------------
       - alert: HostHighCpuUsageCritical
-        expr: 100 - (avg by (instance, environment, node_id) (rate(node_cpu_seconds_total{mode="idle"}[2m])) * 100) > 90
+        expr: 100 - (avg by (instance, environment, site, cluster, node_id) (rate(node_cpu_seconds_total{mode="idle"}[2m])) * 100) > 90
         for: 30s
         labels:
           severity: critical
+          alert_class: resource
           instance: "{{ $labels.instance }}"
           alert_group: "cpu"
         annotations:
@@ -55,6 +58,7 @@ groups:
         for: 60s
         labels:
           severity: warning
+          alert_class: resource
           instance: "{{ $labels.instance }}"
           alert_group: "memory"
         annotations:
@@ -69,6 +73,7 @@ groups:
         for: 30s
         labels:
           severity: critical
+          alert_class: resource
           instance: "{{ $labels.instance }}"
           alert_group: "memory"
         annotations:
@@ -83,6 +88,7 @@ groups:
         for: 60s
         labels:
           severity: warning
+          alert_class: resource
           instance: "{{ $labels.instance }}"
           mountpoint: "/"
           alert_group: "disk"
@@ -98,6 +104,7 @@ groups:
         for: 30s
         labels:
           severity: critical
+          alert_class: resource
           instance: "{{ $labels.instance }}"
           mountpoint: "/"
           alert_group: "disk"
@@ -113,6 +120,7 @@ groups:
         for: 120s
         labels:
           severity: warning
+          alert_class: resource
           instance: "{{ $labels.instance }}"
           alert_group: "network"
         annotations:
