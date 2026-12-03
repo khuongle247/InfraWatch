@@ -1,24 +1,27 @@
 # Thiết Kế Prometheus — Scrape Targets, Metrics, PromQL & Alert Flow
 
 **Dự án:** InfraWatch (N4.7)  
-**Nhánh:** `infra/prometheus-blackbox-alert-flow`  
-**Ngày cập nhật:** 2026-11-30
+**Nhánh:** `infra/metric-label-convention`
 
 ---
 
 ## 1. Scrape Targets
 
-Danh sách 7 scrape job được định nghĩa trong `infrastructure/prometheus/prometheus.yml` kèm `relabel_configs` để chuẩn hóa nhãn (`environment`, `node_id`, `service_name`):
+Chín scrape jobs được định nghĩa trong `infrastructure/prometheus/prometheus.yml`. Target dùng chung các nhãn `environment`, `site`, `cluster`, `node_id`; Blackbox probes có `service_name` tường minh:
 
 | Job | Mục tiêu | Port | Nhãn định danh (Relabel) | Mô tả |
 |-----|----------|------|--------------------------|-------|
 | `prometheus` | `localhost:9090` | 9090 | — | Giám sát chính máy chủ Prometheus (self-monitoring) |
-| `node-exporter-local` | `node-exporter:9100` | 9100 | `environment="local"`, `node_id="infrawatch-server-01"` | Metrics hệ điều hành máy chủ local |
-| `node-exporter-cloud` | `[]` *(placeholder)* | 9100 | `environment="cloud"`, `node_id="cloud-vm-01"` | Metrics máy chủ Cloud (AWS `ap-southeast-1`) |
-| `node-exporter-dc` | `[]` *(placeholder)* | 9100 | `environment="dc"`, `node_id="dc-rack-a-node-01"` | Metrics máy chủ Data Center (`DC-HCM-01`) |
-| `cadvisor` | `cadvisor:8080` | 8080 | `environment="local"`, `node_id="infrawatch-server-01"` | Metrics tài nguyên từng Docker Container |
-| `blackbox-http` | `backend:8000`, `frontend:80`, `prometheus:9090`, `grafana:3000` | 9115 | `environment="local"`, `node_id="infrawatch-server-01"`, `service_name="infrawatch-$1"` | Kiểm tra sẵn sàng HTTP (2xx) qua Blackbox từ các cổng container nội bộ |
-| `blackbox-tcp` | `node-exporter:9100`, `cadvisor:8080`, `alertmanager:9093` | 9115 | `environment="local"`, `node_id="infrawatch-server-01"`, `service_name="infrawatch-$1"` | Kiểm tra kết nối cổng TCP qua Blackbox |
+| `node-exporter-local` | `node-exporter:9100` | 9100 | `local`, `lab-site-01`, `infrawatch-lab`, `monitoring-vm-01` | Metrics OS của VM chạy monitoring |
+| `node-exporter-cloud` | `[]` *(placeholder)* | 9100 | `cloud`, `lab-site-01`, `infrawatch-lab`, `cloud-vm-01` | VM Cloud giả lập; điền địa chỉ khi VM sẵn sàng |
+| `node-exporter-dc` | `[]` *(placeholder)* | 9100 | `dc`, `lab-site-01`, `infrawatch-lab`, `dc-vm-01`, `rack-sim-01` | VM DC giả lập; điền địa chỉ khi VM sẵn sàng |
+| `cadvisor` | `cadvisor:8080` | 8080 | Nhãn của `monitoring-vm-01` | Metrics container trên VM monitoring |
+| `alertmanager` | `alertmanager:9093` | 9093 | Nhãn của `monitoring-vm-01` | Self-monitoring Alertmanager |
+| `blackbox-exporter` | `blackbox-exporter:9115` | 9115 | Nhãn của `monitoring-vm-01` | Self-monitoring Blackbox Exporter |
+| `blackbox-http` | Backend `/health`, frontend `/`, Prometheus `/-/healthy`, Grafana `/api/health` | 9115 | Nhãn node sở hữu và `service_name` tường minh | Probe HTTP qua cổng nội bộ Docker |
+| `blackbox-tcp` | Node Exporter, cAdvisor, Alertmanager, Blackbox Exporter | 9115 | Nhãn node sở hữu và `service_name` tường minh | Probe kết nối TCP |
+
+`environment`, `site` và `cluster` lần lượt dùng `local|cloud|dc`, `lab-site-01`, `infrawatch-lab`. Hai target Cloud/DC đang để trống; chúng không đại diện endpoint hoạt động cho đến khi điền địa chỉ thật.
 
 **Chu kỳ hoạt động mặc định (`global`):**
 * `scrape_interval`: `15s`
@@ -33,7 +36,7 @@ Danh sách 7 scrape job được định nghĩa trong `infrastructure/prometheus
 
 | KPI | Metric | PromQL |
 |-----|--------|--------|
-| CPU Utilization % | `node_cpu_seconds_total` | `100 - (avg by (instance, environment, node_id) (rate(node_cpu_seconds_total{mode="idle"}[3m])) * 100)` |
+| CPU Utilization % | `node_cpu_seconds_total` | `100 - (avg by (instance, environment, site, cluster, node_id) (rate(node_cpu_seconds_total{mode="idle"}[3m])) * 100)` |
 | Memory Utilization % | `node_memory_MemAvailable_bytes`, `node_memory_MemTotal_bytes` | `(1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100` |
 | Disk Utilization % | `node_filesystem_free_bytes`, `node_filesystem_size_bytes` | `(1 - (node_filesystem_free_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"})) * 100` |
 | Network Receive Bytes/s | `node_network_receive_bytes_total` | `rate(node_network_receive_bytes_total{device!~"lo\|veth.*\|br-.*\|docker0"}[5m])` |
@@ -45,11 +48,11 @@ Danh sách 7 scrape job được định nghĩa trong `infrastructure/prometheus
 
 | KPI | Metric | PromQL |
 |-----|--------|--------|
-| CPU Cores | `container_cpu_usage_seconds_total` | `sum by (name, instance, node_id) (rate(container_cpu_usage_seconds_total{name!=""}[3m]))` |
+| CPU Cores | `container_cpu_usage_seconds_total` | `sum by (name, instance, environment, site, cluster, node_id) (rate(container_cpu_usage_seconds_total{name=~"/?infrawatch-.*"}[3m]))` |
 | Memory Working Set (MiB) | `container_memory_working_set_bytes` | `container_memory_working_set_bytes{name!=""} / 1024 / 1024` |
 | Network RX Bytes/s | `container_network_receive_bytes_total` | `sum by (name) (rate(container_network_receive_bytes_total{name!=""}[5m]))` |
 | Network TX Bytes/s | `container_network_transmit_bytes_total` | `sum by (name) (rate(container_network_transmit_bytes_total{name!=""}[5m]))` |
-| Container Heartbeat Staleness | `container_last_seen` | `time() - last_over_time(container_last_seen{name=~"infrawatch-.*"}[10m])` |
+| Container Heartbeat Staleness | `container_last_seen` | `time() - last_over_time(container_last_seen{name=~"/?infrawatch-.*"}[10m])` |
 
 ### 2.3. Metrics Blackbox Exporter
 
@@ -64,31 +67,31 @@ Danh sách 7 scrape job được định nghĩa trong `infrastructure/prometheus
 
 ### 3.1. Host Alerts (`infrastructure/prometheus/rules/host_alerts.yml`)
 
-| Alert | Expression | Ngưỡng | For | Severity | Alert Group |
-|-------|------------|--------|-----|----------|-------------|
-| `NodeDown` | `up{job=~"node-exporter-.*"} == 0` | `= 0` | `30s` | `critical` | — |
-| `HostHighCpuUsageWarning` | `100 - (avg by (instance, environment, node_id) (rate(node_cpu_seconds_total{mode="idle"}[3m])) * 100) > 80` | `> 80%` | `60s` | `warning` | `cpu` |
-| `HostHighCpuUsageCritical` | `100 - (avg by (instance, environment, node_id) (rate(node_cpu_seconds_total{mode="idle"}[2m])) * 100) > 90` | `> 90%` | `30s` | `critical` | `cpu` |
-| `HostHighMemoryUsageWarning` | `(1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100 > 85` | `> 85%` | `60s` | `warning` | `memory` |
-| `HostHighMemoryUsageCritical` | `(1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100 > 95` | `> 95%` | `30s` | `critical` | `memory` |
-| `HostDiskSpaceFillingWarning` | `(1 - (node_filesystem_free_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"})) * 100 > 85` | `> 85%` | `60s` | `warning` | `disk` |
-| `HostDiskSpaceFillingCritical` | `(1 - (node_filesystem_free_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"})) * 100 > 95` | `> 95%` | `30s` | `critical` | `disk` |
-| `HostHighNetworkUsage` | `rate(node_network_receive_bytes_total{device!~"lo\|veth.*\|br-.*\|docker0"}[5m]) > 100000000` | `> 100 MB/s` | `120s` | `warning` | `network` |
+| Alert | Expression | Ngưỡng | For | Severity | Class | Alert Group |
+|-------|------------|--------|-----|----------|-------|-------------|
+| `NodeDown` | `up{job=~"node-exporter-.*"} == 0` | `= 0` | `30s` | `critical` | `availability` | — |
+| `HostHighCpuUsageWarning` | CPU utilization by `instance,environment,site,cluster,node_id` > 80 | `> 80%` | `60s` | `warning` | `resource` | `cpu` |
+| `HostHighCpuUsageCritical` | CPU utilization by `instance,environment,site,cluster,node_id` > 90 | `> 90%` | `30s` | `critical` | `resource` | `cpu` |
+| `HostHighMemoryUsageWarning` | `(1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100 > 85` | `> 85%` | `60s` | `warning` | `resource` | `memory` |
+| `HostHighMemoryUsageCritical` | `(1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100 > 95` | `> 95%` | `30s` | `critical` | `resource` | `memory` |
+| `HostDiskSpaceFillingWarning` | `(1 - (node_filesystem_free_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"})) * 100 > 85` | `> 85%` | `60s` | `warning` | `resource` | `disk` |
+| `HostDiskSpaceFillingCritical` | `(1 - (node_filesystem_free_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"})) * 100 > 95` | `> 95%` | `30s` | `critical` | `resource` | `disk` |
+| `HostHighNetworkUsage` | `rate(node_network_receive_bytes_total{device!~"lo\|veth.*\|br-.*\|docker0"}[5m]) > 100000000` | `> 100 MB/s` | `120s` | `warning` | `resource` | `network` |
 
 ### 3.2. Container Alerts (`infrastructure/prometheus/rules/container_alerts.yml`)
 
 | Alert | Expression | Ngưỡng | For | Severity | Ghi chú |
 |-------|------------|--------|-----|----------|---------|
-| `ContainerHighCpuUsage` | `sum by (name, instance, node_id) (rate(container_cpu_usage_seconds_total{name!=""}[3m])) > 1` | `> 1 core` | `60s` | `warning` | `alert_group: "cpu"` |
-| `ContainerHighMemoryUsage` | `container_memory_working_set_bytes{name!=""} / 1024 / 1024 > 512` | `> 512 MiB` | `60s` | `warning` | `alert_group: "memory"` |
-| `ContainerDown` | `(time() - last_over_time(container_last_seen{name=~"infrawatch-.*"}[10m])) > 25` | `> 25s` | `30s` | `critical` | Dùng `last_over_time` tránh staleness của cAdvisor; gán `service_name: "{{ $labels.name }}"` |
+| `ContainerHighCpuUsage` | CPU usage grouped by name and canonical node labels > 1 | `> 1 core` | `60s` | `warning` | `resource`, `cpu` |
+| `ContainerHighMemoryUsage` | Working set for `infrawatch-*` > 512 MiB | `> 512 MiB` | `60s` | `warning` | `resource`, `memory` |
+| `ContainerDown` | `time() - last_over_time(container_last_seen{name=~"/?infrawatch-.*"}[10m]) > 25`, with normalized `service_name` | `> 25s` | `30s` | `critical` | `availability` |
 
 ### 3.3. Blackbox Alerts (`infrastructure/prometheus/rules/blackbox_alerts.yml`)
 
 | Alert | Expression | Ngưỡng | For | Severity | Ghi chú |
 |-------|------------|--------|-----|----------|---------|
-| `ServiceEndpointDown` | `probe_success{job=~"blackbox-http\|blackbox-tcp"} == 0 unless on(service_name) label_replace((time() - last_over_time(container_last_seen{name=~"infrawatch-.*"}[10m])) > 15, "service_name", "$1", "name", "(.*)")` | `= 0` | `30s` | `critical` | Tự động triệt tiêu nếu container tương ứng đã mất heartbeat (`unless`), tránh bắn trùng với `ContainerDown` |
-| `BlackboxHighLatency` | `probe_duration_seconds{job="blackbox-http"} > 2 unless on(service_name) label_replace((time() - last_over_time(container_last_seen{name=~"infrawatch-.*"}[10m])) > 15, "service_name", "$1", "name", "(.*)")` | `> 2s` | `60s` | `warning` | Bỏ qua độ trễ khi container tương ứng đã mất heartbeat hơn `15s`, trước khi `ContainerDown` firing |
+| `ServiceEndpointDown` | `probe_success == 0 unless on(environment,cluster,service_name)` matching stale container heartbeat | `= 0` | `30s` | `critical` | `availability`; avoids duplicate local container/probe outage alerts |
+| `BlackboxHighLatency` | `probe_duration_seconds{job="blackbox-http"} > 2 unless on(environment,cluster,service_name)` matching stale container heartbeat | `> 2s` | `60s` | `warning` | `performance`; suppresses latency when the matching container heartbeat is stale |
 
 ---
 
@@ -97,11 +100,11 @@ Danh sách 7 scrape job được định nghĩa trong `infrastructure/prometheus
 ### 4.1. Luồng xử lý cảnh báo
 1. **Phát hiện vi phạm:** Prometheus đánh giá các rule mỗi `15s`. Khi điều kiện vượt ngưỡng duy trì đủ thời gian `for`, trạng thái chuyển từ `PENDING` sang `FIRING`.
 2. **Chuyển tiếp:** Prometheus gửi HTTP `POST /api/v2/alerts` tới Alertmanager (`alertmanager:9093`).
-3. **Gom nhóm & Ức chế:** Alertmanager phân nhóm theo `['alertname', 'environment', 'instance']`, áp dụng các quy tắc ức chế (`inhibit_rules`) để lọc cảnh báo hệ quả.
+3. **Gom nhóm & Ức chế:** Alertmanager phân nhóm theo `['alertname', 'environment', 'site', 'node_id', 'service_name']`, áp dụng các quy tắc ức chế (`inhibit_rules`) để lọc cảnh báo hệ quả.
 4. **Thông báo Telegram:** Alertmanager định dạng tin nhắn theo template HTML (lặp qua từng phần tử `{{ range .Alerts }}` để giữ đầy đủ `summary`, `description`, `StartsAt`, `EndsAt`) và gửi qua Telegram Bot API (`send_resolved: true`).
 
 ### 4.2. Tham số Routing & Throttling (`alertmanager.yml.example`)
-* `group_by`: `['alertname', 'environment', 'instance']`
+* `group_by`: `['alertname', 'environment', 'site', 'node_id', 'service_name']`
 * `group_wait`: `10s`
 * `group_interval`: `30s`
 * `repeat_interval`: `1h`
@@ -111,9 +114,9 @@ Danh sách 7 scrape job được định nghĩa trong `infrastructure/prometheus
 
 | Mã quy tắc | Source Alert (`critical`) | Target Alert bị ẩn | Nhãn đối chiếu (`equal`) | Mục đích |
 |------------|---------------------------|--------------------|--------------------------|----------|
-| **INH-01** | `NodeDown` | `ServiceEndpointDown`, `ContainerDown`, `HostHighCpuUsage.*`, `HostHighMemoryUsage.*`, `HostDiskSpaceFilling.*`, `HostHighNetworkUsage` | `environment`, `node_id` | Khi cả node mất kết nối, ẩn toàn bộ cảnh báo container, endpoint và tài nguyên trên node đó |
-| **INH-02** | Bất kỳ `severity="critical"` | Bất kỳ `severity="warning"` | `environment`, `instance`, `alert_group` | Khi tài nguyên (`cpu`, `memory`, `disk`) chạm mức Critical, ẩn cảnh báo Warning cùng loại |
-| **INH-03** | `ContainerDown` | `ServiceEndpointDown`, `BlackboxHighLatency` | `environment`, `service_name` | Khi container đã dừng, ẩn cảnh báo endpoint và độ trễ Blackbox của chính service đó |
+| **INH-01** | `NodeDown` | `ServiceEndpointDown`, `BlackboxHighLatency`, `ContainerDown`, host resource alerts | `environment`, `node_id` | Khi cả node mất kết nối, ẩn toàn bộ cảnh báo container, endpoint và tài nguyên trên node đó |
+| **INH-02** | `severity="critical"` và `alert_class="resource"` | `severity="warning"` và `alert_class="resource"` | `environment`, `node_id`, `alert_group` | Khi tài nguyên cùng loại trên cùng node chạm mức Critical, ẩn Warning |
+| **INH-03** | `ContainerDown` | `ServiceEndpointDown`, `BlackboxHighLatency` | `environment`, `cluster`, `service_name` | Khi container đã dừng, ẩn cảnh báo probe của đúng service |
 
 ---
 
@@ -121,13 +124,14 @@ Danh sách 7 scrape job được định nghĩa trong `infrastructure/prometheus
 
 | Tệp | Mục đích |
 |-----|----------|
-| `docker-compose.yml` | Khởi chạy `prometheus`, `alertmanager`, `node-exporter`, `cadvisor`, `blackbox-exporter`. Service `alertmanager` dùng `entrypoint` chạy `sed` để thay `${TELEGRAM_BOT_TOKEN}` và `${TELEGRAM_CHAT_ID}` từ `.env` sang `/tmp/alertmanager.yml` |
+| `docker-compose.yml` | Khởi chạy monitoring stack. Service `alertmanager` dùng `entrypoint` chạy `sed` để thay `${TELEGRAM_BOT_TOKEN}` và `${TELEGRAM_CHAT_ID}` từ `.env` sang `/tmp/alertmanager.yml` |
 | `infrastructure/prometheus/blackbox.yml` | Cấu hình module kiểm tra `http_2xx` và `tcp_connect` |
-| `infrastructure/prometheus/prometheus.yml` | Định nghĩa 7 scrape jobs và `relabel_configs` chuẩn hóa nhãn |
+| `infrastructure/prometheus/prometheus.yml` | Định nghĩa 9 scrape jobs và target labels chuẩn hóa |
 | `infrastructure/prometheus/rules/host_alerts.yml` | 8 quy tắc cảnh báo cho tài nguyên máy chủ (Host) |
 | `infrastructure/prometheus/rules/container_alerts.yml` | 3 quy tắc cảnh báo cho Docker Container |
 | `infrastructure/prometheus/rules/blackbox_alerts.yml` | 2 quy tắc cảnh báo cho HTTP/TCP Endpoints |
 | `infrastructure/alertmanager/alertmanager.yml.example` | Template cấu hình Alertmanager (sử dụng biến môi trường, không hardcode token) |
+| `infrastructure/grafana/dashboards/infrawatch-overview.json` | Dashboard provisioned, lọc theo environment/site/cluster/node/service |
 
 ---
 
@@ -138,12 +142,16 @@ Danh sách 7 scrape job được định nghĩa trong `infrastructure/prometheus
 docker exec infrawatch-prometheus promtool check config /etc/prometheus/prometheus.yml
 docker exec infrawatch-prometheus promtool check rules /etc/prometheus/rules/*.yml
 
-# 2. Reload nóng Prometheus sau khi sửa prometheus.yml hoặc rules/*.yml
+# 2. Chạy unit tests (trên máy có promtool, từ repository root)
+promtool test rules infrastructure/prometheus/tests/alert_rules.test.yml
+
+# 3. Reload nóng Prometheus sau khi sửa prometheus.yml hoặc rules/*.yml
 docker exec infrawatch-prometheus kill -HUP 1
 
-# 3. Khởi tạo lại Alertmanager khi thay đổi .env hoặc alertmanager.yml.example
+# 4. Khởi tạo lại Alertmanager khi thay đổi .env hoặc alertmanager.yml.example
 docker compose up -d --force-recreate alertmanager
+docker exec infrawatch-alertmanager amtool check-config /tmp/alertmanager.yml
 
-# 4. Kiểm tra danh sách targets và rule groups đang hoạt động qua API
+# 5. Kiểm tra danh sách targets và rule groups đang hoạt động qua API
 curl -s http://localhost:9090/api/v1/targets | jq '.data.activeTargets[].labels.job'
 curl -s http://localhost:9090/api/v1/rules | jq '.data.groups[].name'

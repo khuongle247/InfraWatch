@@ -1,7 +1,7 @@
 # Hướng dẫn Kiểm Tra & Validate — Prometheus Alert Flow
 
 **Dự án:** InfraWatch (N4.7)  
-**Nhánh:** `infra/prometheus-blackbox-alert-flow`  
+**Nhánh:** `infra/metric-label-convention`
 **Yêu cầu:** Docker Desktop đang chạy, Telegram Bot Token + Chat ID đã được cấu hình
 
 ---
@@ -11,9 +11,8 @@
 ### 1.1. Cấu hình Telegram Bot Token
 1. Tạo Bot qua `@BotFather` trên Telegram, nhận `BOT_TOKEN`.
 2. Lấy `CHAT_ID` (gửi tin nhắn cho bot, rồi truy cập `https://api.telegram.org/bot<BOT_TOKEN>/getUpdates`).
-3. Sao chép `infrastructure/alertmanager/alertmanager.yml.example` thành `infrastructure/alertmanager/alertmanager.yml`.
-4. Điền giá trị thực vào `bot_token` và `chat_id` trong file `alertmanager.yml`.
-   > ⚠️ File `alertmanager.yml` nằm trong `.gitignore`, **không commit** vào Git.
+3. Điền `TELEGRAM_BOT_TOKEN` và `TELEGRAM_CHAT_ID` vào file `.env` tại repository root.
+   > ⚠️ Không commit `.env`; Compose nạp các giá trị này khi khởi động Alertmanager. Không tạo bản cấu hình Alertmanager riêng.
 
 ### 1.2. Khởi động hệ thống
 ```bash
@@ -24,15 +23,17 @@ docker compose up -d --build
 
 ## 2. Kiểm tra Scrape Targets
 
-Truy cập `http://localhost:9090/targets`, xác nhận tất cả jobs có trạng thái `UP`:
+Truy cập `http://localhost:9090/targets`, xác nhận các job local bắt buộc có trạng thái `UP`. Cloud/DC đang để `targets: []` nên chưa được tính là target hoạt động.
 
 | Job | Mục tiêu |
 |-----|----------|
 | prometheus | `localhost:9090` |
-| node-exporter | `node-exporter:9100` |
+| node-exporter-local | `node-exporter:9100` |
+| alertmanager | `alertmanager:9093` |
+| blackbox-exporter | `blackbox-exporter:9115` |
 | cadvisor | `cadvisor:8080` |
-| blackbox-http | backend:8000, frontend:80, prometheus:9090, grafana:3000 |
-| blackbox-tcp | node-exporter:9100, cadvisor:8080, alertmanager:9093 |
+| blackbox-http | backend `/health`, frontend `/`, Prometheus `/-/healthy`, Grafana `/api/health` |
+| blackbox-tcp | node-exporter:9100, cadvisor:8080, alertmanager:9093, blackbox-exporter:9115 |
 
 **Lệnh kiểm tra nhanh:**
 ```bash
@@ -46,11 +47,11 @@ curl -s http://localhost:9090/api/v1/targets | jq '.data.activeTargets[].labels.
 Truy cập `http://localhost:9090/alerts`, xác nhận các rule sau đang được evaluasi:
 
 **Host alerts:**
-- `HostHighCpuUsage`
-- `HostHighMemoryUsage`
-- `HostDiskSpaceFilling`
-- `HostDiskSpaceCritical`
-- `NodeExporterDown`
+- `NodeDown`
+- `HostHighCpuUsageWarning`, `HostHighCpuUsageCritical`
+- `HostHighMemoryUsageWarning`, `HostHighMemoryUsageCritical`
+- `HostDiskSpaceFillingWarning`, `HostDiskSpaceFillingCritical`
+- `HostHighNetworkUsage`
 
 **Container alerts:**
 - `ContainerHighCpuUsage`
@@ -58,13 +59,23 @@ Truy cập `http://localhost:9090/alerts`, xác nhận các rule sau đang đư�
 - `ContainerDown`
 
 **Blackbox alerts:**
-- `BlackboxEndpointDown`
-- `BlackboxEndpointDownTCP`
+- `ServiceEndpointDown`
 - `BlackboxHighLatency`
 
 **Lệnh kiểm tra nhanh:**
 ```bash
 curl -s http://localhost:9090/api/v1/rules | jq '.data.groups[].name'
+```
+
+Kiểm tra labels trên target và probe:
+```bash
+curl -s http://localhost:9090/api/v1/targets | jq '.data.activeTargets[] | {job: .labels.job, instance: .labels.instance, environment: .labels.environment, site: .labels.site, cluster: .labels.cluster, node_id: .labels.node_id, service_name: .labels.service_name, health: .health}'
+curl -sG --data-urlencode 'query=probe_success{job=~"blackbox-http|blackbox-tcp"}' http://localhost:9090/api/v1/query | jq '.data.result[] | {service: .metric.service_name, target: .metric.instance, success: .value[1]}'
+```
+
+Chạy unit tests cho 13 alert rules từ repository root (cần `promtool`):
+```bash
+promtool test rules infrastructure/prometheus/tests/alert_rules.test.yml
 ```
 
 ---
@@ -78,6 +89,11 @@ curl -X POST http://localhost:9093/api/v2/alerts -d '[{
   "labels": {
     "alertname": "TestAlert",
     "severity": "warning",
+    "alert_class": "availability",
+    "environment": "local",
+    "site": "lab-site-01",
+    "cluster": "infrawatch-lab",
+    "node_id": "monitoring-vm-01",
     "instance": "test-instance"
   },
   "annotations": {
@@ -93,25 +109,38 @@ Kiểm tra nhóm Telegram đã nhận được tin nhắn định dạng HTML.
 
 | Kịch bản | Script | Alert mong đợi |
 |----------|--------|----------------|
-| Tải CPU cao | `bash scripts/chaos/high-cpu.sh 60 2` | `HostHighCpuUsage` (firing → resolved) |
+| Tải CPU cao | `bash scripts/chaos/high-cpu.sh 60 2` | `HostHighCpuUsageWarning`/`HostHighCpuUsageCritical` (firing → resolved) |
 | Ổ cứng đầy | `bash scripts/chaos/disk-usage.sh 1024` | `HostDiskSpaceFilling` (firing → resolved) |
-| Dừng container | `bash scripts/chaos/service-down.sh infrawatch-backend 45` | `BlackboxEndpointDown` hoặc `TargetDown` (firing → resolved) |
+| Dừng container | `bash scripts/chaos/service-down.sh infrawatch-backend 90` | `ContainerDown` (firing → resolved); probe alert cùng service bị ức chế theo INH-03 |
 
 **Tiêu chí thành công:**
-- Nhận được tin nhắn **FIRING** trên Telegram trong vòng ≤ 60 giây.
+- Nhận được tin nhắn **FIRING** trong ngưỡng MTTD đã xác định cho alert đang kiểm thử; ghi nhận riêng mọi trường hợp vượt mục tiêu.
 - Nhận được tin nhắn **RESOLVED** sau khi sự cố khắc phục.
+- Với kịch bản dừng container, thời gian chạy phải vượt quá ngưỡng heartbeat `25s` + `for: 30s` và độ trễ scrape/evaluation; ghi lại MTTD thực đo thay vì suy ra từ `activeAt`.
+
+`scripts/health-check.sh` cũng kiểm tra targets, rule count và kết quả probe; cần cài `jq` để chạy các kiểm tra API này.
 
 ---
 
-## 5. Reload cấu hình (không cần restart container)
+## 5. Áp dụng thay đổi cấu hình
 
 ```bash
 # Reload Prometheus sau khi thay đổi alert rules
 curl -X POST http://localhost:9090/-/reload
 
-# Reload Alertmanager sau khi thay đổi alertmanager.yml
-curl -X POST http://localhost:9093/-/reload
+# Template hoặc .env thay đổi cần render lại và restart Alertmanager
+docker compose up -d --force-recreate alertmanager
 ```
+
+### 5.1. Kiểm tra inhibition trong Alertmanager
+
+Thực hiện trong lab và dùng Telegram chat thử nghiệm. Tạo alert test có nhãn đầy đủ, sau đó xem `status.state`/`inhibitedBy` tại `/api/v2/alerts?active=true&inhibited=true`:
+
+- **INH-01:** `NodeDown` và alert host/service cùng `environment` + `node_id` phải ức chế target; alert của node khác không bị ảnh hưởng.
+- **INH-02:** critical resource và warning có cùng `environment`, `node_id`, `alert_group` phải ức chế warning; khác `alert_group` hoặc node thì không.
+- **INH-03:** `ContainerDown` phải ức chế `ServiceEndpointDown`/`BlackboxHighLatency` cùng `environment`, `cluster`, `service_name`; đổi service hoặc cluster thì target không bị ức chế.
+
+Prometheus `promtool test rules` không kiểm tra Alertmanager inhibition; lưu trạng thái API/ảnh chụp và Telegram notification làm evidence riêng.
 
 ---
 
@@ -136,4 +165,4 @@ docker compose down -v
 
 ---
 
-*Tài liệu này đi kèm với nhánh `infra/prometheus-blackbox-alert-flow`.*
+*Tài liệu này đi kèm với nhánh `infra/metric-label-convention`.*
