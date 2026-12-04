@@ -5,8 +5,10 @@ import Containers from './pages/Containers.jsx';
 import Services from './pages/Services.jsx';
 import Alerts from './pages/Alerts.jsx';
 import useDashboardRoute from './hooks/useDashboardRoute.js';
+import { EnvironmentFilterProvider } from './contexts/EnvironmentFilterContext.jsx';
 import './styles/overview.css';
 import './styles/monitoring.css';
+import './styles/w04-refresh.css';
 
 const DASHBOARD_PAGES = {
   overview: Overview,
@@ -19,5 +21,9 @@ const DASHBOARD_PAGES = {
 export default function App() {
   const page = useDashboardRoute();
   const Page = DASHBOARD_PAGES[page];
-  return <Page />;
+  return (
+    <EnvironmentFilterProvider>
+      <Page />
+    </EnvironmentFilterProvider>
+  );
 }

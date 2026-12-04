@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import DashboardLayout from '../layouts/DashboardLayout.jsx';
 import DemoBanner from '../components/common/DemoBanner.jsx';
 import Icon from '../components/common/Icon.jsx';
@@ -6,9 +6,11 @@ import PageHeading from '../components/common/PageHeading.jsx';
 import SummaryStat from '../components/common/SummaryStat.jsx';
 import StatusBadge from '../components/common/StatusBadge.jsx';
 import { ALERTS, ALERT_EVENTS } from '../data/monitoringDemo.js';
+import { useEnvironmentFilter } from '../contexts/EnvironmentFilterContext.jsx';
+import { filterByEnvironment } from '../utils/environments.js';
 
-const SEVERITIES = ['All', 'Critical', 'High', 'Warning', 'Info'];
-const ALERT_STATES = ['All', 'Firing', 'Acknowledged', 'Resolved'];
+const SEVERITIES = ['All', 'CRITICAL', 'WARNING', 'INFO'];
+const ALERT_STATES = ['All', 'FIRING', 'INHIBITED', 'SUPPRESSED', 'RESOLVED'];
 
 function AlertDetail({ alert }) {
   if (!alert) {
@@ -46,21 +48,28 @@ function AlertDetail({ alert }) {
 }
 
 export default function Alerts() {
+  const { environment } = useEnvironmentFilter();
   const [severityFilter, setSeverityFilter] = useState('All');
   const [stateFilter, setStateFilter] = useState('All');
   const [query, setQuery] = useState('');
   const [selectedId, setSelectedId] = useState(ALERT_EVENTS[0]?.id ?? '');
-  const filteredAlerts = useMemo(() => ALERT_EVENTS.filter((alert) => {
+  const environmentAlerts = useMemo(() => filterByEnvironment(ALERT_EVENTS, environment), [environment]);
+  const filteredAlerts = useMemo(() => environmentAlerts.filter((alert) => {
     const matchesText = `${alert.title} ${alert.source} ${alert.group} ${alert.summary}`.toLowerCase().includes(query.trim().toLowerCase());
     return matchesText
       && (severityFilter === 'All' || alert.severity === severityFilter)
       && (stateFilter === 'All' || alert.state === stateFilter);
-  }), [query, severityFilter, stateFilter]);
-  const selectedAlert = ALERT_EVENTS.find((alert) => alert.id === selectedId);
-  const firingCount = ALERT_EVENTS.filter((alert) => alert.state === 'Firing').length;
-  const criticalCount = ALERT_EVENTS.filter((alert) => alert.severity === 'Critical' && alert.state !== 'Resolved').length;
-  const acknowledgedCount = ALERT_EVENTS.filter((alert) => alert.state === 'Acknowledged').length;
-  const resolvedCount = ALERT_EVENTS.filter((alert) => alert.state === 'Resolved').length;
+  }), [environmentAlerts, query, severityFilter, stateFilter]);
+  const selectedAlert = filteredAlerts.find((alert) => alert.id === selectedId) || filteredAlerts[0] || null;
+  const firingCount = environmentAlerts.filter((alert) => alert.state === 'FIRING').length;
+  const criticalCount = environmentAlerts.filter((alert) => alert.severity === 'CRITICAL' && alert.state !== 'RESOLVED').length;
+  const inhibitedCount = environmentAlerts.filter((alert) => alert.state === 'INHIBITED').length;
+  const resolvedCount = environmentAlerts.filter((alert) => alert.state === 'RESOLVED').length;
+  useEffect(() => {
+    if (!filteredAlerts.some((alert) => alert.id === selectedId)) {
+      setSelectedId(filteredAlerts[0]?.id ?? '');
+    }
+  }, [filteredAlerts, selectedId]);
 
   return (
     <DashboardLayout activePage="alerts" title="Cảnh báo" alerts={ALERTS}>
@@ -74,10 +83,10 @@ export default function Alerts() {
           action={<span className="iw-monitor-snapshot"><Icon name="clock" size={15} /> DEMO SNAPSHOT · 24/11/2026</span>}
         />
         <section className="iw-summary-grid" aria-label="Thống kê cảnh báo (demo)">
-          <SummaryStat label="Đang kích hoạt" value={firingCount} detail="Trạng thái Firing" icon="bell" tone="rose" />
+          <SummaryStat label="Đang kích hoạt" value={firingCount} detail="Trạng thái FIRING" icon="bell" tone="rose" />
           <SummaryStat label="Critical đang mở" value={criticalCount} detail="Ưu tiên xử lý cao nhất" icon="activity" tone="amber" />
-          <SummaryStat label="Đã tiếp nhận" value={acknowledgedCount} detail="Acknowledged · demo" icon="check" tone="blue" />
-          <SummaryStat label="Đã khôi phục" value={resolvedCount} detail="Resolved · demo" icon="shield" tone="mint" />
+          <SummaryStat label="Inhibited" value={inhibitedCount} detail="Alertmanager state · demo" icon="check" tone="blue" />
+          <SummaryStat label="Đã khôi phục" value={resolvedCount} detail="RESOLVED · demo" icon="shield" tone="mint" />
         </section>
 
         <section className="iw-alert-workspace">
@@ -110,7 +119,7 @@ export default function Alerts() {
               ))}
               {filteredAlerts.length === 0 && <div className="iw-monitor-empty iw-monitor-empty--inline" role="status"><Icon name="search" /><strong>Không có cảnh báo phù hợp</strong><span>Thử thay đổi bộ lọc mức độ hoặc trạng thái.</span></div>}
             </div>
-            <div className="iw-table-footer"><span>Hiển thị {filteredAlerts.length}/{ALERT_EVENTS.length} sự kiện</span><span>MOCK DATA · NO ACTIONS</span></div>
+            <div className="iw-table-footer"><span>Hiển thị {filteredAlerts.length}/{environmentAlerts.length} sự kiện</span><span>MOCK DATA · NO ACTIONS</span></div>
           </div>
           <AlertDetail alert={selectedAlert} />
         </section>

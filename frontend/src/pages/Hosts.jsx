@@ -1,16 +1,19 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import DashboardLayout from '../layouts/DashboardLayout.jsx';
 import Icon from '../components/common/Icon.jsx';
 import MetricCard from '../components/common/MetricCard.jsx';
 import StatusBadge from '../components/common/StatusBadge.jsx';
 import { ALERTS, HOSTS } from '../data/monitoringDemo.js';
+import { useEnvironmentFilter } from '../contexts/EnvironmentFilterContext.jsx';
+import { filterByEnvironment } from '../utils/environments.js';
 import '../styles/hosts.css';
 
 const TIME_RANGES = ['1H', '6H', '24H'];
 
 function HostHistory({ host, range }) {
+  const chartTitle = `CPU, Memory và Disk của ${host.id} · dữ liệu mô phỏng`;
   const series = useMemo(() => {
-    if (host.state === 'Offline') return null;
+    if (host.state === 'DOWN') return null;
 
     const pointCount = range === '1H' ? 16 : range === '6H' ? 26 : 32;
     const makeSeries = (base, amplitude, phase) => Array.from({ length: pointCount }, (_, index) => (
@@ -29,7 +32,7 @@ function HostHistory({ host, range }) {
       <div className="iw-host-chart-empty" role="status">
         <Icon name="activity" size={22} />
         <strong>Không có metrics trong dữ liệu demo</strong>
-        <span>Host đang ở trạng thái Offline.</span>
+        <span>Host đang ở trạng thái DOWN.</span>
       </div>
     );
   }
@@ -42,7 +45,7 @@ function HostHistory({ host, range }) {
 
   return (
     <svg className="iw-host-chart" viewBox="0 0 700 252" role="img" aria-labelledby="host-chart-title host-chart-desc">
-      <title id="host-chart-title">CPU, Memory và Disk của {host.id} · dữ liệu mô phỏng</title>
+      <title id="host-chart-title">{chartTitle}</title>
       <desc id="host-chart-desc">Biểu đồ lịch sử minh họa trong khoảng {range}, không phải metrics trực tiếp.</desc>
       <g className="iw-host-chart-grid">
         {[32, 78, 124, 170, 216].map((y) => <line key={y} x1="48" x2="678" y1={y} y2={y} />)}
@@ -58,7 +61,7 @@ function HostHistory({ host, range }) {
   );
 }
 
-function HostInventory({ hosts, selectedHostId, onSelect, search, onSearch, status, onStatus }) {
+function HostInventory({ hosts, totalHosts, selectedHostId, onSelect, search, onSearch, status, onStatus }) {
   return (
     <section className="iw-panel iw-host-inventory" aria-labelledby="host-inventory-title">
       <div className="iw-panel-head iw-panel-head--wrap">
@@ -76,9 +79,9 @@ function HostInventory({ hosts, selectedHostId, onSelect, search, onSearch, stat
             <span className="visually-hidden">Lọc theo trạng thái</span>
             <select aria-label="Lọc theo trạng thái" value={status} onChange={(event) => onStatus(event.target.value)}>
               <option value="All">Tất cả trạng thái</option>
-              <option value="Healthy">Healthy</option>
-              <option value="Warning">Warning</option>
-              <option value="Offline">Offline</option>
+              <option value="UP">UP</option>
+              <option value="DOWN">DOWN</option>
+              <option value="UNKNOWN">UNKNOWN</option>
             </select>
           </label>
         </div>
@@ -107,29 +110,37 @@ function HostInventory({ hosts, selectedHostId, onSelect, search, onSearch, stat
           </tbody>
         </table>
       </div>
-      <div className="iw-table-footer"><span>Hiển thị {hosts.length}/{HOSTS.length} máy chủ (demo)</span><span>Sample IPs · RFC 5737</span></div>
+      <div className="iw-table-footer"><span>Hiển thị {hosts.length}/{totalHosts} máy chủ trong môi trường đang chọn</span><span>Sample IPs · RFC 5737</span></div>
     </section>
   );
 }
 
 export default function Hosts() {
+  const { environment } = useEnvironmentFilter();
   const [selectedHostId, setSelectedHostId] = useState('lab-app-02');
   const [range, setRange] = useState('6H');
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('All');
-  const selectedHost = HOSTS.find((host) => host.id === selectedHostId) || HOSTS[0];
-  const filteredHosts = HOSTS.filter((host) => {
+  const environmentHosts = useMemo(() => filterByEnvironment(HOSTS, environment), [environment]);
+  const selectedHost = environmentHosts.find((host) => host.id === selectedHostId) || environmentHosts[0] || null;
+  const currentHostId = selectedHost?.id ?? '';
+  const filteredHosts = environmentHosts.filter((host) => {
     const query = search.trim().toLowerCase();
-    const matchesQuery = !query || `${host.id} ${host.ip} ${host.role} ${host.zone}`.toLowerCase().includes(query);
+    const matchesQuery = !query || `${host.id} ${host.node_id} ${host.ip} ${host.role} ${host.zone ?? ''}`.toLowerCase().includes(query);
     const matchesStatus = status === 'All' || host.state === status;
     return matchesQuery && matchesStatus;
   });
-  const metrics = [
+  useEffect(() => {
+    if (!environmentHosts.some((host) => host.id === selectedHostId)) {
+      setSelectedHostId(environmentHosts[0]?.id ?? '');
+    }
+  }, [environmentHosts, selectedHostId]);
+  const metrics = selectedHost ? [
     { title: 'CPU Usage', value: selectedHost.cpu, unit: selectedHost.cpu === null ? '' : '%', subtitle: 'Utilization · DEMO', color: 'blue', icon: 'cpu' },
     { title: 'Memory Usage', value: selectedHost.memory, unit: selectedHost.memory === null ? '' : '%', subtitle: 'Utilization · DEMO', color: 'violet', icon: 'memory' },
     { title: 'Disk Usage', value: selectedHost.disk, unit: selectedHost.disk === null ? '' : '%', subtitle: 'Root filesystem · DEMO', color: 'mint', icon: 'database' },
     { title: 'Network I/O', value: selectedHost.network, unit: selectedHost.network === null ? '' : 'Mb/s', subtitle: 'Aggregate traffic · DEMO', color: 'amber', icon: 'network' },
-  ];
+  ] : [];
 
   return (
     <DashboardLayout activePage="hosts" title="Máy chủ" alerts={ALERTS}>
@@ -147,25 +158,32 @@ export default function Hosts() {
           </div>
           <label className="iw-host-picker">
             <span>Host đang xem</span>
-            <select value={selectedHostId} onChange={(event) => setSelectedHostId(event.target.value)} aria-label="Chọn host đang xem">
-              {HOSTS.map((host) => <option key={host.id} value={host.id}>{host.id}</option>)}
+            <select value={currentHostId} onChange={(event) => setSelectedHostId(event.target.value)} aria-label="Chọn host đang xem">
+              {environmentHosts.map((host) => <option key={host.id} value={host.id}>{host.id}</option>)}
             </select>
           </label>
         </div>
 
         <div className="iw-host-summary" aria-label="Trạng thái host đang chọn">
-          <StatusBadge state={selectedHost.state} />
-          <strong>{selectedHost.id}</strong>
-          <span>{selectedHost.role}</span>
-          <span>{selectedHost.ip}</span>
-          <span className="iw-host-updated">Demo snapshot · 24/11/2026</span>
+          {selectedHost ? (
+            <>
+              <StatusBadge state={selectedHost.state} />
+              <strong>{selectedHost.id}</strong>
+              <span>{selectedHost.role}</span>
+              <span>{selectedHost.ip}</span>
+              <span>{selectedHost.environment.toUpperCase()} · {selectedHost.site} · {selectedHost.node_id}</span>
+              <span className="iw-host-updated">Demo snapshot · 24/11/2026</span>
+            </>
+          ) : <strong>Không có host trong môi trường này.</strong>}
         </div>
 
         <section className="iw-metrics-grid iw-host-metrics" aria-label="Tài nguyên host (demo)">
-          {metrics.map((item) => <MetricCard key={item.title} item={item} signalLabel="DEMO" />)}
+          {metrics.length > 0
+            ? metrics.map((item) => <MetricCard key={item.title} item={item} signalLabel="DEMO" />)
+            : <p className="iw-monitor-empty iw-monitor-empty--inline" role="status">Chưa có host để hiển thị metrics.</p>}
         </section>
 
-        <section className="iw-host-detail-grid">
+        {selectedHost && <section className="iw-host-detail-grid">
           <article className="iw-panel iw-host-chart-panel">
             <div className="iw-panel-head">
               <div>
@@ -203,18 +221,19 @@ export default function Hosts() {
             </dl>
             <div className="iw-host-meta-foot"><Icon name="clock" size={15} /> Timestamp and labels are illustrative.</div>
           </article>
-        </section>
+        </section>}
 
         <HostInventory
           hosts={filteredHosts}
-          selectedHostId={selectedHostId}
+          totalHosts={environmentHosts.length}
+          selectedHostId={currentHostId}
           onSelect={setSelectedHostId}
           search={search}
           onSearch={setSearch}
           status={status}
           onStatus={setStatus}
         />
-        <p className="iw-host-footer-note">DEMO ONLY · Không dùng các giá trị trên để đánh giá hệ thống thật. Ngưỡng cảnh báo và API contract cần được thống nhất trước khi tích hợp.</p>
+        <p className="iw-host-footer-note">DEMO ONLY · Không dùng các giá trị trên để đánh giá hệ thống thật. Bộ lọc môi trường dùng metadata mẫu; API v1 hiện chưa công bố tham số lọc môi trường.</p>
       </div>
     </DashboardLayout>
   );

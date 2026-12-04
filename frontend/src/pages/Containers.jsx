@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import DashboardLayout from '../layouts/DashboardLayout.jsx';
 import DemoBanner from '../components/common/DemoBanner.jsx';
 import Icon from '../components/common/Icon.jsx';
@@ -6,8 +6,10 @@ import PageHeading from '../components/common/PageHeading.jsx';
 import StatusBadge from '../components/common/StatusBadge.jsx';
 import SummaryStat from '../components/common/SummaryStat.jsx';
 import { ALERTS, CONTAINERS } from '../data/monitoringDemo.js';
+import { useEnvironmentFilter } from '../contexts/EnvironmentFilterContext.jsx';
+import { filterByEnvironment } from '../utils/environments.js';
 
-const STATE_FILTERS = ['All', 'Running', 'Warning', 'Stopped'];
+const STATE_FILTERS = ['All', 'Running', 'Stopped'];
 
 function ContainerDetail({ container }) {
   if (!container) {
@@ -54,17 +56,24 @@ function ContainerDetail({ container }) {
 }
 
 export default function Containers() {
+  const { environment } = useEnvironmentFilter();
   const [query, setQuery] = useState('');
   const [stateFilter, setStateFilter] = useState('All');
   const [selectedId, setSelectedId] = useState(CONTAINERS[0]?.id ?? '');
-  const filteredContainers = useMemo(() => CONTAINERS.filter((container) => {
+  const environmentContainers = useMemo(() => filterByEnvironment(CONTAINERS, environment), [environment]);
+  const filteredContainers = useMemo(() => environmentContainers.filter((container) => {
     const matchesText = `${container.name} ${container.image} ${container.host} ${container.id}`.toLowerCase().includes(query.trim().toLowerCase());
     return matchesText && (stateFilter === 'All' || container.state === stateFilter);
-  }), [query, stateFilter]);
-  const selectedContainer = CONTAINERS.find((container) => container.id === selectedId);
-  const runningCount = CONTAINERS.filter((container) => container.state === 'Running').length;
-  const warningCount = CONTAINERS.filter((container) => container.state === 'Warning').length;
-  const stoppedCount = CONTAINERS.filter((container) => container.state === 'Stopped').length;
+  }), [environmentContainers, query, stateFilter]);
+  const selectedContainer = filteredContainers.find((container) => container.id === selectedId) || filteredContainers[0] || null;
+  const runningCount = environmentContainers.filter((container) => container.state === 'Running').length;
+  const stoppedCount = environmentContainers.filter((container) => container.state === 'Stopped').length;
+  const hostCount = new Set(environmentContainers.map((container) => container.node_id)).size;
+  useEffect(() => {
+    if (!filteredContainers.some((container) => container.id === selectedId)) {
+      setSelectedId(filteredContainers[0]?.id ?? '');
+    }
+  }, [filteredContainers, selectedId]);
 
   return (
     <DashboardLayout activePage="containers" title="Containers" alerts={ALERTS}>
@@ -78,16 +87,16 @@ export default function Containers() {
           action={<span className="iw-monitor-snapshot"><Icon name="clock" size={15} /> DEMO SNAPSHOT · 24/11/2026</span>}
         />
         <section className="iw-summary-grid" aria-label="Thống kê containers (demo)">
-          <SummaryStat label="Tổng containers" value={CONTAINERS.length} detail="Đối tượng trong dữ liệu mẫu" icon="box" />
+          <SummaryStat label="Tổng containers" value={environmentContainers.length} detail="Đối tượng trong dữ liệu mẫu" icon="box" />
           <SummaryStat label="Đang chạy" value={runningCount} detail="Trạng thái Running" icon="check" tone="mint" />
-          <SummaryStat label="Cần theo dõi" value={warningCount} detail="Có cảnh báo minh họa" icon="activity" tone="amber" />
-          <SummaryStat label="Đã dừng" value={stoppedCount} detail="Không có metrics hiện tại" icon="close" tone="rose" />
+          <SummaryStat label="Đã dừng" value={stoppedCount} detail="Trạng thái Stopped" icon="close" tone="rose" />
+          <SummaryStat label="Nodes lưu trữ" value={hostCount} detail="Trong môi trường đã chọn" icon="server" />
         </section>
 
         <section className="iw-monitor-grid">
           <div className="iw-panel iw-monitor-list-panel">
             <div className="iw-panel-head iw-panel-head--wrap">
-              <div><div className="iw-section-eyebrow">CONTAINER INVENTORY / DEMO</div><h3>Danh sách containers</h3><p>Chọn một container để xem chi tiết bên cạnh.</p></div>
+              <div><div className="iw-section-eyebrow">CONTAINER INVENTORY / DEMO</div><h3>Danh sách containers</h3><p>Chọn một container để xem chi tiết bên cạnh. Môi trường được áp dụng toàn dashboard.</p></div>
               <div className="iw-monitor-tools">
                 <label className="iw-search">
                   <Icon name="search" size={16} />
@@ -119,7 +128,7 @@ export default function Containers() {
               ))}
               {filteredContainers.length === 0 && <div className="iw-monitor-empty iw-monitor-empty--inline" role="status"><Icon name="search" /><strong>Không có kết quả phù hợp</strong><span>Thử đổi từ khóa hoặc trạng thái lọc.</span></div>}
             </div>
-            <div className="iw-table-footer"><span>Hiển thị {filteredContainers.length}/{CONTAINERS.length} containers</span><span>MOCK DATA</span></div>
+            <div className="iw-table-footer"><span>Hiển thị {filteredContainers.length}/{environmentContainers.length} containers</span><span>MOCK DATA</span></div>
           </div>
           <ContainerDetail container={selectedContainer} />
         </section>

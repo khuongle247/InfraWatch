@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import DashboardLayout from '../layouts/DashboardLayout.jsx';
 import DemoBanner from '../components/common/DemoBanner.jsx';
 import Icon from '../components/common/Icon.jsx';
@@ -6,8 +6,10 @@ import PageHeading from '../components/common/PageHeading.jsx';
 import StatusBadge from '../components/common/StatusBadge.jsx';
 import SummaryStat from '../components/common/SummaryStat.jsx';
 import { ALERTS, SERVICES } from '../data/monitoringDemo.js';
+import { useEnvironmentFilter } from '../contexts/EnvironmentFilterContext.jsx';
+import { filterByEnvironment } from '../utils/environments.js';
 
-const SERVICE_FILTERS = ['All', 'Healthy', 'Warning', 'Offline'];
+const SERVICE_FILTERS = ['All', 'UP', 'DEGRADED', 'DOWN', 'UNKNOWN'];
 
 function ServiceDetail({ service }) {
   if (!service) {
@@ -47,17 +49,24 @@ function ServiceDetail({ service }) {
 }
 
 export default function Services() {
+  const { environment } = useEnvironmentFilter();
   const [query, setQuery] = useState('');
   const [stateFilter, setStateFilter] = useState('All');
   const [selectedId, setSelectedId] = useState(SERVICES[0]?.id ?? '');
-  const filteredServices = useMemo(() => SERVICES.filter((service) => {
+  const environmentServices = useMemo(() => filterByEnvironment(SERVICES, environment), [environment]);
+  const filteredServices = useMemo(() => environmentServices.filter((service) => {
     const matchesText = `${service.name} ${service.category} ${service.host} ${service.endpoint}`.toLowerCase().includes(query.trim().toLowerCase());
     return matchesText && (stateFilter === 'All' || service.state === stateFilter);
-  }), [query, stateFilter]);
-  const selectedService = SERVICES.find((service) => service.id === selectedId);
-  const healthyCount = SERVICES.filter((service) => service.state === 'Healthy').length;
-  const warningCount = SERVICES.filter((service) => service.state === 'Warning').length;
-  const offlineCount = SERVICES.filter((service) => service.state === 'Offline').length;
+  }), [environmentServices, query, stateFilter]);
+  const selectedService = filteredServices.find((service) => service.id === selectedId) || filteredServices[0] || null;
+  const healthyCount = environmentServices.filter((service) => service.state === 'UP').length;
+  const warningCount = environmentServices.filter((service) => service.state === 'DEGRADED').length;
+  const offlineCount = environmentServices.filter((service) => service.state === 'DOWN').length;
+  useEffect(() => {
+    if (!filteredServices.some((service) => service.id === selectedId)) {
+      setSelectedId(filteredServices[0]?.id ?? '');
+    }
+  }, [filteredServices, selectedId]);
 
   return (
     <DashboardLayout activePage="services" title="Dịch vụ" alerts={ALERTS}>
@@ -71,10 +80,10 @@ export default function Services() {
           action={<span className="iw-monitor-snapshot"><Icon name="clock" size={15} /> DEMO SNAPSHOT · 24/11/2026</span>}
         />
         <section className="iw-summary-grid" aria-label="Thống kê services (demo)">
-          <SummaryStat label="Tổng dịch vụ" value={SERVICES.length} detail="Thành phần trong dữ liệu mẫu" icon="activity" />
-          <SummaryStat label="Hoạt động ổn định" value={healthyCount} detail="Trạng thái Healthy" icon="check" tone="mint" />
-          <SummaryStat label="Cần chú ý" value={warningCount} detail="Có cảnh báo minh họa" icon="bell" tone="amber" />
-          <SummaryStat label="Không khả dụng" value={offlineCount} detail="Trạng thái Offline" icon="close" tone="rose" />
+          <SummaryStat label="Tổng dịch vụ" value={environmentServices.length} detail="Thành phần trong dữ liệu mẫu" icon="activity" />
+          <SummaryStat label="UP" value={healthyCount} detail="Service đang hoạt động" icon="check" tone="mint" />
+          <SummaryStat label="DEGRADED" value={warningCount} detail="Trạng thái cần theo dõi" icon="bell" tone="amber" />
+          <SummaryStat label="DOWN" value={offlineCount} detail="Trạng thái không khả dụng" icon="close" tone="rose" />
         </section>
 
         <section className="iw-monitor-grid">
@@ -112,7 +121,7 @@ export default function Services() {
               ))}
               {filteredServices.length === 0 && <div className="iw-monitor-empty iw-monitor-empty--inline" role="status"><Icon name="search" /><strong>Không có kết quả phù hợp</strong><span>Thử đổi từ khóa hoặc trạng thái lọc.</span></div>}
             </div>
-            <div className="iw-table-footer"><span>Hiển thị {filteredServices.length}/{SERVICES.length} dịch vụ</span><span>MOCK DATA</span></div>
+            <div className="iw-table-footer"><span>Hiển thị {filteredServices.length}/{environmentServices.length} dịch vụ</span><span>MOCK DATA</span></div>
           </div>
           <ServiceDetail service={selectedService} />
         </section>

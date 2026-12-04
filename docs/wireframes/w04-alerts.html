@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="InfraWatch W04 Alerts wireframe. Mock data, chưa kết nối Alertmanager/API.">
+  <title>InfraWatch — W04 Alerts wireframe</title>
+  <link rel="stylesheet" href="w04-wireframe.css">
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar" aria-label="Điều hướng ứng dụng"><a class="brand" href="w04-overview.html"><span class="brand-mark" aria-hidden="true">I</span><span class="brand-copy"><span class="brand-name">InfraWatch</span><span class="brand-caption">OBSERVABILITY PLATFORM</span></span></a><div class="nav-label">WORKSPACE</div><nav class="nav" aria-label="Điều hướng chính"><a class="nav-link" href="w04-overview.html"><span class="nav-icon">◫</span><span>Tổng quan</span></a><a class="nav-link" href="w04-hosts.html"><span class="nav-icon">▤</span><span>Máy chủ</span></a><a class="nav-link" href="w04-containers.html"><span class="nav-icon">⬡</span><span>Containers</span></a><a class="nav-link" href="w04-services.html"><span class="nav-icon">⌁</span><span>Dịch vụ</span></a><a class="nav-link" href="w04-alerts.html" aria-current="page"><span class="nav-icon">♧</span><span>Cảnh báo</span></a></nav><div class="sidebar-bottom"><small>DEMO ENVIRONMENT</small><strong>Infrastructure Lab</strong><small>UTH × VNPT NET · N4.7</small></div></aside>
+    <main class="main"><header class="topbar"><div class="breadcrumb"><a href="w04-overview.html">Tổng quan</a> / <strong>Cảnh báo</strong></div><span class="demo-tag">DEMO · DỮ LIỆU MÔ PHỎNG</span></header>
+      <nav class="mobile-nav" aria-label="Điều hướng wireframe"><a class="nav-link" href="w04-overview.html">Tổng quan</a><a class="nav-link" href="w04-hosts.html">Máy chủ</a><a class="nav-link" href="w04-containers.html">Containers</a><a class="nav-link" href="w04-services.html">Dịch vụ</a><a class="nav-link" href="w04-alerts.html" aria-current="page">Cảnh báo</a></nav>
+      <div class="page">
+        <div class="notice" role="note"><span aria-hidden="true">ⓘ</span><span><strong>W04 wireframe · Alert Center.</strong> Alert active/history là hai góc nhìn khác nhau. Mọi sự kiện trong trang này là mock data, không có thao tác vận hành.</span></div>
+        <section class="page-heading" aria-labelledby="page-title"><div><div class="eyebrow">INFRAWATCH / OPERATIONS / ALERT CENTER</div><h1 id="page-title">Trung tâm cảnh báo</h1><p class="subtitle">Ưu tiên theo severity, kiểm tra trạng thái alert và xem nguồn/labels/annotations.</p></div><div class="context">Environment: <strong>All · DEMO</strong></div></section>
+        <section class="stats" aria-label="Alert summary demo"><article class="card stat"><div class="stat-label">FIRING</div><div class="stat-value critical">2</div><div class="stat-note">3 active records · gồm 1 INHIBITED</div></article><article class="card stat"><div class="stat-label">CRITICAL</div><div class="stat-value critical">1</div><div class="stat-note">Ưu tiên cao nhất</div></article><article class="card stat"><div class="stat-label">WARNING</div><div class="stat-value warning">2</div><div class="stat-note">Cần theo dõi</div></article><article class="card stat"><div class="stat-label">INFO</div><div class="stat-value">0</div><div class="stat-note">Không có alert info trong mẫu</div></article></section>
+        <section class="content-grid">
+          <article class="card"><div class="panel-heading"><div><h2>Alert list</h2><p>GET /api/alerts · Alertmanager active states, server-side filters and pagination.</p></div><span class="status info">ACTIVE VIEW · DEMO</span></div>
+            <div class="toolbar"><span class="button button-primary" aria-current="true">Active alerts</span><span class="button" aria-disabled="true">History · API-025</span><label class="visually-hidden" for="alert-search">Tìm alert</label><input id="alert-search" class="field search" placeholder="alertname, summary hoặc instance..." disabled><label class="visually-hidden" for="severity-filter">Severity</label><select id="severity-filter" class="field" disabled><option>All severity</option><option>CRITICAL</option><option>WARNING</option><option>INFO</option></select><label class="visually-hidden" for="alert-state">State</label><select id="alert-state" class="field" disabled><option>All active states</option><option>FIRING</option><option>INHIBITED</option><option>SUPPRESSED</option></select></div>
+            <div class="table-wrap"><table><thead><tr><th>SEVERITY / ALERT</th><th>STATE</th><th>RESOURCE</th><th>STARTED AT · UTC</th><th>ENVIRONMENT</th></tr></thead><tbody>
+              <tr class="row-selected"><td class="entity severity-critical">CRITICAL · NodeUnreachable<small>Target has not returned a fresh sample.</small></td><td><span class="status down">FIRING</span></td><td>aws-ap-se1-edge-02</td><td>2026-12-04T08:12:00Z</td><td>CLOUD</td></tr>
+              <tr><td class="entity severity-warning">WARNING · HighMemoryUsage<small>Memory exceeds the illustrative threshold.</small></td><td><span class="status warn">FIRING</span></td><td>dc1-rack02-db-01</td><td>2026-12-04T08:05:00Z</td><td>ON_PREM</td></tr>
+              <tr><td class="entity severity-warning">WARNING · ProbeLatencyHigh<small>Probe latency is above the sample threshold.</small></td><td><span class="status info">INHIBITED</span></td><td>Payments API</td><td>2026-12-04T07:58:00Z</td><td>CLOUD</td></tr>
+            </tbody></table></div>
+            <div class="pagination"><span>1–3 of 3 active records</span><div class="pagination-controls"><span class="button" aria-disabled="true">‹ Previous</span><span class="button">Page 1 / 1</span><span class="button" aria-disabled="true">Next ›</span></div></div>
+          </article>
+          <article class="card"><div class="panel-heading"><div><h2>Alert detail</h2><p>GET /api/alerts/{fingerprint} · source alert context.</p></div></div><div class="panel-body">
+            <div class="detail-title"><span class="entity-icon" aria-hidden="true">!</span><div><strong>NodeUnreachable</strong><small>aws-ap-se1-edge-02 · CRITICAL · FIRING</small></div></div>
+            <dl class="detail-list"><div class="detail-row"><dt>Fingerprint</dt><dd>4a71c2e8b9d03f16</dd></div><div class="detail-row"><dt>Environment</dt><dd>CLOUD · AWS Production</dd></div><div class="detail-row"><dt>Node / service</dt><dd>node UUID · no service</dd></div><div class="detail-row"><dt>Started</dt><dd>2026-12-04T08:12:00Z</dd></div><div class="detail-row"><dt>Updated</dt><dd>2026-12-04T08:15:00Z</dd></div><div class="detail-row"><dt>Summary</dt><dd>Node has no fresh sample · demo</dd></div><div class="detail-row"><dt>Labels / annotations</dt><dd>Expandable JSON · demo</dd></div></dl>
+            <div class="callout"><strong>No operational actions:</strong> Acknowledge/resolve controls are intentionally absent. Incident lifecycle (API-027–033) requires a separately agreed screen/flow.</div>
+          </div></article>
+        </section>
+        <section class="card" style="margin-top:15px"><div class="panel-heading"><div><h2>History view · visual state</h2><p>GET /api/alerts/history (API-025), backed by persisted alert history.</p></div><span class="status info">NOT SELECTED</span></div><div class="panel-body"><div class="callout">History wireframe rows should show `FIRING`/`RESOLVED`, `starts_at`/`ends_at`, fingerprint and severity. Active Alertmanager `INHIBITED`/`SUPPRESSED` states are not the same as a resolved history record; confirm exact enum/schema with M03/M05 before implementation.</div></div></section>
+        <p class="footer-note">Alert fields follow API-021/024/025: fingerprint, alertname, severity, state, resource links, labels/annotations and UTC timestamps. No Telegram, Alertmanager mutation or incident operation is performed.</p>
+      </div>
+    </main>
+  </div>
+</body>
+</html>

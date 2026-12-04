@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="InfraWatch W04 Host Monitoring wireframe. Mock data, chưa kết nối API.">
+  <title>InfraWatch — W04 Host Monitoring wireframe</title>
+  <link rel="stylesheet" href="w04-wireframe.css">
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar" aria-label="Điều hướng ứng dụng">
+      <a class="brand" href="w04-overview.html"><span class="brand-mark" aria-hidden="true">I</span><span class="brand-copy"><span class="brand-name">InfraWatch</span><span class="brand-caption">OBSERVABILITY PLATFORM</span></span></a>
+      <div class="nav-label">WORKSPACE</div><nav class="nav" aria-label="Điều hướng chính">
+        <a class="nav-link" href="w04-overview.html"><span class="nav-icon" aria-hidden="true">◫</span><span>Tổng quan</span></a><a class="nav-link" href="w04-hosts.html" aria-current="page"><span class="nav-icon" aria-hidden="true">▤</span><span>Máy chủ</span></a><a class="nav-link" href="w04-containers.html"><span class="nav-icon" aria-hidden="true">⬡</span><span>Containers</span></a><a class="nav-link" href="w04-services.html"><span class="nav-icon" aria-hidden="true">⌁</span><span>Dịch vụ</span></a><a class="nav-link" href="w04-alerts.html"><span class="nav-icon" aria-hidden="true">♧</span><span>Cảnh báo</span></a>
+      </nav><div class="sidebar-bottom"><small>DEMO ENVIRONMENT</small><strong>Infrastructure Lab</strong><small>UTH × VNPT NET · N4.7</small></div>
+    </aside>
+    <main class="main">
+      <header class="topbar"><div class="breadcrumb"><a href="w04-overview.html">Tổng quan</a> / <strong>Máy chủ</strong></div><span class="demo-tag">DEMO · DỮ LIỆU MÔ PHỎNG</span></header>
+      <nav class="mobile-nav" aria-label="Điều hướng wireframe"><a class="nav-link" href="w04-overview.html">Tổng quan</a><a class="nav-link" href="w04-hosts.html" aria-current="page">Máy chủ</a><a class="nav-link" href="w04-containers.html">Containers</a><a class="nav-link" href="w04-services.html">Dịch vụ</a><a class="nav-link" href="w04-alerts.html">Cảnh báo</a></nav>
+      <div class="page">
+        <div class="notice" role="note"><span aria-hidden="true">ⓘ</span><span><strong>W04 wireframe · Host inventory & detail.</strong> API-004/007/016/018 mapping; identity and metrics are illustrative only.</span></div>
+        <section class="page-heading" aria-labelledby="page-title"><div><div class="eyebrow">INFRAWATCH / INFRASTRUCTURE / HOSTS</div><h1 id="page-title">Giám sát máy chủ</h1><p class="subtitle">Lọc inventory theo môi trường/vị trí, rồi đi sâu vào metadata và metric history của node.</p></div><div class="context">Environment: <strong>All · DEMO</strong></div></section>
+        <section class="stats" aria-label="Host state summary">
+          <article class="card stat"><div class="stat-label">Tổng nodes</div><div class="stat-value">24</div><div class="stat-note">Tổng inventory theo bộ lọc</div></article>
+          <article class="card stat"><div class="stat-label">UP</div><div class="stat-value positive">22</div><div class="stat-note">Target mới trong ngưỡng freshness</div></article>
+          <article class="card stat"><div class="stat-label">DOWN</div><div class="stat-value critical">1</div><div class="stat-note">Prometheus xác nhận target down</div></article>
+          <article class="card stat"><div class="stat-label">UNKNOWN</div><div class="stat-value">1</div><div class="stat-note">Mất nguồn dữ liệu/stale/không có chuỗi</div></article>
+        </section>
+        <section class="card" style="margin-top:15px">
+          <div class="panel-heading"><div><h2>Node inventory</h2><p>GET /api/nodes · include=latest_metrics · list có phân trang server-side.</p></div><span class="status info">24 DEMO RECORDS</span></div>
+          <div class="toolbar" aria-label="Bộ lọc node minh họa">
+            <label class="visually-hidden" for="node-search">Tìm node</label><input id="node-search" class="field search" value="" placeholder="Tìm node_id, hostname hoặc IP..." disabled>
+            <label class="visually-hidden" for="env-filter">Lọc environment</label><select id="env-filter" class="field" disabled><option>All environments</option><option>CLOUD</option><option>ON_PREM</option></select>
+            <label class="visually-hidden" for="node-status">Lọc status</label><select id="node-status" class="field" disabled><option>All statuses</option><option>UP</option><option>DOWN</option><option>UNKNOWN</option></select>
+            <label class="visually-hidden" for="dc-filter">Lọc DC</label><select id="dc-filter" class="field" disabled><option>All DCs / providers</option><option>DC-HCM-01</option><option>aws · ap-southeast-1</option></select>
+            <span class="button" aria-disabled="true">Lọc · static</span>
+          </div>
+          <div class="table-wrap"><table><thead><tr><th>NODE / HOSTNAME</th><th>ENVIRONMENT</th><th>PROVIDER / DC · RACK</th><th>STATUS</th><th>CPU</th><th>MEMORY</th><th>LAST SEEN</th></tr></thead><tbody>
+            <tr class="row-selected"><td class="entity">aws-ap-se1-web-01<small>web-prod-01 · 192.0.2.11</small></td><td>CLOUD</td><td>aws · ap-southeast-1</td><td><span class="status">UP</span></td><td>42.5%</td><td>68.1%</td><td>UTC timestamp · demo</td></tr>
+            <tr><td class="entity">dc1-rack02-db-01<small>db-prod-01 · 198.51.100.12</small></td><td>ON_PREM</td><td>DC-HCM-01 · RACK-A04</td><td><span class="status">UP</span><small>1 WARNING alert · demo</small></td><td>76.0%</td><td>71.0%</td><td>UTC timestamp · demo</td></tr>
+            <tr><td class="entity">aws-ap-se1-edge-02<small>edge-prod-02 · 203.0.113.25</small></td><td>CLOUD</td><td>aws · ap-southeast-1</td><td><span class="status down">DOWN</span></td><td>—</td><td>—</td><td>Không có mẫu mới</td></tr>
+            <tr><td class="entity">dc2-rack01-app-03<small>app-prod-03 · 203.0.113.31</small></td><td>ON_PREM</td><td>DC-HN-02 · RACK-B01</td><td><span class="status unknown">UNKNOWN</span></td><td>N/A</td><td>N/A</td><td>Stale/unknown · demo</td></tr>
+          </tbody></table></div>
+          <div class="pagination"><span>1–20 of 24 nodes · page_size 20</span><div class="pagination-controls"><span class="button" aria-disabled="true">‹ Previous</span><span class="button">Page 1 / 2</span><span class="button">Next ›</span></div></div>
+        </section>
+        <section class="content-grid">
+          <article class="card"><div class="panel-heading"><div><h2>Node detail · aws-ap-se1-web-01</h2><p>GET /api/nodes/{id} · inventory identity uses UUID; node_id is Prometheus/business key.</p></div><span class="status">UP</span></div>
+            <div class="panel-body"><dl class="detail-list">
+              <div class="detail-row"><dt>node_id</dt><dd>aws-ap-se1-web-01</dd></div><div class="detail-row"><dt>Hostname / IP</dt><dd>web-prod-01 · 192.0.2.11</dd></div><div class="detail-row"><dt>Environment</dt><dd>CLOUD · AWS Production</dd></div><div class="detail-row"><dt>Provider / Region</dt><dd>aws · ap-southeast-1</dd></div><div class="detail-row"><dt>OS / agent</dt><dd>Ubuntu 24.04 · version N/A</dd></div><div class="detail-row"><dt>Last seen</dt><dd>UTC timestamp · demo</dd></div>
+            </dl><div class="callout"><strong>Missing-data rule:</strong> if metric value is null, show N/A and preserve status/source context; do not convert it to 0.</div></div>
+          </article>
+          <article class="card"><div class="panel-heading"><div><h2>Metric history</h2><p>GET /api/monitoring/nodes/{id}/range</p></div></div><div class="toolbar"><select class="field" aria-label="Chọn metric" disabled><option>cpu_usage_percent</option><option>memory_usage_percent</option><option>disk_usage_percent</option></select><select class="field" aria-label="Chọn time range" disabled><option>Last 6 hours</option><option>Last 24 hours</option></select></div><div class="chart-placeholder"><div><strong>Series placeholder</strong>from / to UTC · step seconds<br>Metric whitelist only · không gửi PromQL tự do.</div></div></article>
+        </section>
+        <p class="footer-note">Metric instant: API-016. History: API-018 (`metrics`, `from`, `to`; range-limited). Child containers/services: API-008/009. MOCK DATA only.</p>
+      </div>
+    </main>
+  </div>
+</body>
+</html>

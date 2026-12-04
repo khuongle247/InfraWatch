@@ -1,6 +1,6 @@
 # InfraWatch Frontend — React Structure and W03 Prototypes
 
-This document records the frontend structure and the W03 UI prototype scope as implemented. All monitoring values on these screens are illustrative mock data; no monitoring backend or live service is connected.
+This document records the frontend structure, W03 UI prototype scope, and the W05 shared environment-filter addition. All monitoring values on these screens are illustrative mock data; no monitoring backend or live service is connected. Contract-informed W04 static wireframes and the W05 environment-filter/API mapping are documented in [M04_W04_WIREFRAME_COMPONENT_MAP.md](./M04_W04_WIREFRAME_COMPONENT_MAP.md) and [M04_W05_IF004_Environment_Filters.md](./M04_W05_IF004_Environment_Filters.md).
 
 ## W03 prototype screens
 
@@ -23,6 +23,7 @@ frontend/src/
 ├── components/
 │   └── common/
 │       ├── DemoBanner.jsx
+│       ├── EnvironmentFilter.jsx
 │       ├── Icon.jsx
 │       ├── MetricCard.jsx
 │       ├── PageHeading.jsx
@@ -30,6 +31,8 @@ frontend/src/
 │       └── SummaryStat.jsx
 ├── data/
 │   └── monitoringDemo.js
+├── contexts/
+│   └── EnvironmentFilterContext.jsx
 ├── hooks/
 │   └── useDashboardRoute.js
 ├── layouts/
@@ -46,8 +49,11 @@ frontend/src/
 ├── styles/
 │   ├── hosts.css
 │   ├── monitoring.css
-│   └── overview.css
+│   ├── overview.css
+│   └── w04-refresh.css
 └── utils/
+    ├── demoHostsCsv.js
+    ├── environments.js
     ├── getDashboardPage.js
     └── getDashboardPage.test.js
 ```
@@ -56,10 +62,12 @@ frontend/src/
 
 - **App and route hook:** [`App.jsx`](../frontend/src/App.jsx) maps the supported hash route to a page. [`useDashboardRoute.js`](../frontend/src/hooks/useDashboardRoute.js) initializes and follows hash changes; unknown routes resolve to Overview.
 - **Shared shell:** [`DashboardLayout.jsx`](../frontend/src/layouts/DashboardLayout.jsx) composes the page frame, navigation, header and demo toast. [`Sidebar.jsx`](../frontend/src/layouts/Sidebar.jsx) provides links and selected-page state; [`Header.jsx`](../frontend/src/layouts/Header.jsx) retains the existing shared header and actions.
+- **W05 environment scope:** [`EnvironmentFilterContext.jsx`](../frontend/src/contexts/EnvironmentFilterContext.jsx) owns the selected scope above the hash-routed page; [`EnvironmentFilter.jsx`](../frontend/src/components/common/EnvironmentFilter.jsx) exposes the shared selector in the header; [`environments.js`](../frontend/src/utils/environments.js) contains the canonical options and filter helper.
 - **Pages:** `pages/` composes screen-specific UI. Page-local selection, search and filters stay with each prototype.
 - **Reusable UI:** `Icon`, `MetricCard`, `StatusBadge`, `DemoBanner`, `PageHeading` and `SummaryStat` provide repeated visual patterns.
 - **Mock data:** [`monitoringDemo.js`](../frontend/src/data/monitoringDemo.js) holds sample hosts, containers, services, alerts and overview metrics. It is not an API client.
 - **Styles and utilities:** `overview.css` preserves the existing Overview/shared-shell styling; `hosts.css` styles Host Monitoring; `monitoring.css` styles the three new monitoring prototypes. `getDashboardPage.js` is the pure route resolver covered by the adjacent Vitest test.
+- **W05 export utility:** [`demoHostsCsv.js`](../frontend/src/utils/demoHostsCsv.js) serializes only the Overview host rows passed to it; the page passes its currently scoped and searched rows.
 
 ## Navigation and user flow
 
@@ -73,6 +81,9 @@ Any screen
 
 Overview host inventory → Hosts
 Each monitoring list     → select an item → update its local detail panel
+
+Shared header selector   → All / Local / Cloud Simulation / Data Center
+                         → the selection applies to every route and the notification feed
 ```
 
 Navigation uses the existing hash mechanism; no routing dependency was added. Every sidebar destination has an active state, page title and shared layout. The selected-item panels and filters are local prototype interactions, not persisted operations.
@@ -87,15 +98,25 @@ Navigation uses the existing hash mechanism; no routing dependency was added. Ev
 - Responsive layouts, keyboard-focus styling and empty-result states for the new monitoring screens.
 - Hash route mapping tests for all five pages and default/unknown-route behavior; server-render smoke tests for the Containers, Services and Alerts prototypes.
 
-### Deferred to W04 and later
+### W04 design follow-up
 
-- Review and approval of wireframes/user flows with the project team.
+- Complete and review the wireframes/component map against the provided database and API contracts. The detailed screen-to-endpoint mapping, data-state rules, unresolved contract questions and review checklist are recorded in [M04 W04 Wireframe and Component Map](./M04_W04_WIREFRAME_COMPONENT_MAP.md).
+
+### Deferred to W05 and later
+
 - Real API contracts, backend integration, live Prometheus/host/container/service metrics and Alertmanager events.
 - Production loading/error/retry states, authorization, persistent alert acknowledgement/resolution and real notification actions.
 - Production charting, telemetry history, data refresh semantics and end-to-end operational behavior.
 - Cross-browser/device acceptance and full accessibility review beyond the prototype checks.
 
 No backend, Docker, infrastructure configuration or API integration is part of this W03 UI work.
+
+### W05 IF-004 implementation
+
+- The selected environment is shared across Overview, Hosts, Containers, Services, Alerts and the header notification feed. Host detail choices and each screen's list, summaries, selection, and Overview CSV follow the same client-side mock scope.
+- Demo inventory uses the agreed canonical mock categories (1 Local, 2 Cloud Simulation, 2 Data Center) and attaches environment/topology labels to dependent demo records.
+- The scope remains mock-only. The checked-in API contract has no confirmed environment filter parameter, and the current backend router exposes only `/status`; see the W05 mapping/report before planning API work.
+- Full source-to-screen and contract caveats are documented in [M04 W05 IF-004 Environment Filters](./M04_W05_IF004_Environment_Filters.md).
 
 ## Local frontend checks
 

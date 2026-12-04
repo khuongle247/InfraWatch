@@ -1,91 +1,51 @@
-import React, { useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import DashboardLayout from '../layouts/DashboardLayout.jsx';
 import Icon from '../components/common/Icon.jsx';
 import MetricCard from '../components/common/MetricCard.jsx';
 import StatusBadge from '../components/common/StatusBadge.jsx';
 import { ALERTS, HOSTS, OVERVIEW_METRICS } from '../data/monitoringDemo.js';
+import { useEnvironmentFilter } from '../contexts/EnvironmentFilterContext.jsx';
+import { ENVIRONMENT_LABELS, filterByEnvironment } from '../utils/environments.js';
+import { serializeDemoHostsCsv } from '../utils/demoHostsCsv.js';
 
-function linePath(values, width = 730, height = 235, inset = 18, max = 100) {
-  return values.map((value, index) => (
-    `${index ? 'L' : 'M'} ${inset + (width - inset * 2) * index / (values.length - 1)} ${height - inset - (height - inset * 2) * value / max}`
-  )).join(' ');
-}
-
-function areaPath(values, width = 730, height = 235, inset = 18) {
-  return `${linePath(values, width, height, inset)} L ${width - inset} ${height - inset} L ${inset} ${height - inset} Z`;
-}
-
-function TrendChart({ range, pulse }) {
-  const count = range === '1H' ? 16 : range === '6H' ? 26 : 32;
-  const { cpu, ram } = useMemo(() => {
-    const cpu = Array.from({ length: count }, (_, index) => Math.max(
-      18,
-      Math.min(89, 44 + Math.sin(index * 0.64) * 12 + Math.sin(index * 1.91) * 7 + Math.sin((index + pulse) * 0.21) * 4 + index * 0.22),
-    ));
-    const ram = Array.from({ length: count }, (_, index) => Math.max(
-      20,
-      Math.min(87, 60 + Math.sin(index * 0.34 + 0.8) * 7 + Math.cos(index * 0.98) * 4 + Math.sin((index + pulse) * 0.2) * 2),
-    ));
-    return { cpu, ram };
-  }, [count, pulse]);
-  const ticks = range === '1H'
-    ? ['12:00', '12:15', '12:30', '12:45', '13:00']
-    : range === '6H'
-      ? ['08:00', '09:30', '11:00', '12:30', '14:00']
-      : ['00:00', '06:00', '12:00', '18:00', '23:59'];
+function OverviewSnapshot({ hosts }) {
+  const statuses = [
+    { label: 'UP', className: 'mint' },
+    { label: 'DOWN', className: 'rose' },
+    { label: 'UNKNOWN', className: 'amber' },
+  ].map((status) => ({
+    ...status,
+    count: hosts.filter((host) => host.state === status.label).length,
+  }));
+  const total = hosts.length;
 
   return (
-    <div className="iw-trend-wrap">
-      <div className="iw-chart-axis" aria-hidden="true">
-        <span>100%</span><span>75%</span><span>50%</span><span>25%</span><span>0%</span>
+    <div className="iw-snapshot-console" aria-label={`Tóm tắt trạng thái môi trường demo, ${total} hosts`}>
+      <div className="iw-snapshot-head">
+        <span className="iw-snapshot-label"><Icon name="activity" size={15} /> INFRASTRUCTURE SNAPSHOT</span>
+        <span className="iw-snapshot-tag">DEMO</span>
       </div>
-      <div className="iw-chart-main">
-        <svg className="iw-trend" viewBox="0 0 730 235" preserveAspectRatio="none" role="img" aria-label="Biểu đồ đường mô phỏng CPU và Memory theo thời gian">
-          <defs>
-            <linearGradient id="iw-cpu-area" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#6385ff" stopOpacity=".30" /><stop offset="100%" stopColor="#6385ff" stopOpacity="0" />
-            </linearGradient>
-            <linearGradient id="iw-ram-area" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#61e8d4" stopOpacity=".14" /><stop offset="100%" stopColor="#61e8d4" stopOpacity="0" />
-            </linearGradient>
-          </defs>
-          {[18, 68, 118, 168, 218].map((y) => <line key={y} x1="18" x2="712" y1={y} y2={y} stroke="#334260" strokeDasharray="4 7" strokeOpacity=".75" />)}
-          <path d={areaPath(ram)} fill="url(#iw-ram-area)" />
-          <path d={areaPath(cpu)} fill="url(#iw-cpu-area)" />
-          <path d={linePath(ram)} fill="none" stroke="#5ae4d0" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
-          <path d={linePath(cpu)} fill="none" stroke="#7e95ff" strokeWidth="3.3" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
-          <circle cx="712" cy={217 - cpu.at(-1) * 1.99} r="5.5" fill="#8c9fff" stroke="#121c31" strokeWidth="3" />
-        </svg>
-        <div className="iw-chart-ticks">{ticks.map((tick) => <span key={tick}>{tick}</span>)}</div>
+      <div className="iw-snapshot-total"><strong>{String(total).padStart(2, '0')}</strong><span><b>hosts</b><small>trong môi trường mô phỏng</small></span></div>
+      <div className="iw-snapshot-bar" aria-hidden="true">
+        {statuses.map((status) => (
+          <i className={status.className} key={status.label} style={{ width: `${total ? (status.count / total) * 100 : 0}%` }} />
+        ))}
+      </div>
+      <div className="iw-snapshot-legend">
+        {statuses.map((status) => (
+          <div key={status.label}><span><i className={status.className} /> {status.label}</span><b>{String(status.count).padStart(2, '0')}</b></div>
+        ))}
+      </div>
+      <div className="iw-snapshot-sources">
+        <span>DATA SOURCES</span>
+        <strong><i /> Live integrations are not connected</strong>
       </div>
     </div>
   );
 }
 
-function HealthRing() {
-  return (
-    <div className="iw-health-visual" aria-label="Health score mô phỏng 96.8 phần trăm">
-      <div className="iw-orbit iw-orbit--outer" /><div className="iw-orbit iw-orbit--middle" /><div className="iw-orbit iw-orbit--inner" />
-      <div className="iw-orbit-node iw-orbit-node--one" /><div className="iw-orbit-node iw-orbit-node--two" /><div className="iw-orbit-node iw-orbit-node--three" />
-      <div className="iw-health-core"><span>INFRA HEALTH · DEMO</span><strong>96.8<small>%</small></strong><em><i /> Stable</em></div>
-      <div className="iw-orbit-callout iw-orbit-callout--left"><i /> 5 hosts</div>
-      <div className="iw-orbit-callout iw-orbit-callout--right"><Icon name="activity" size={13} /> Analytics</div>
-    </div>
-  );
-}
-
-function exportDemoCsv() {
-  const columns = ['Host', 'IP', 'Role', 'CPU (%)', 'Memory (%)', 'Status'];
-  const escapeCsv = (value) => `"${String(value).replaceAll('"', '""')}"`;
-  const body = [columns, ...HOSTS.map((host) => [
-    host.id,
-    host.ip,
-    host.role,
-    host.cpu ?? 0,
-    host.memory ?? 0,
-    host.state,
-  ])].map((row) => row.map(escapeCsv).join(',')).join('\r\n');
-  const blob = new Blob(['\uFEFF', body], { type: 'text/csv;charset=utf-8' });
+function exportDemoCsv(hosts) {
+  const blob = new Blob(['\uFEFF', serializeDemoHostsCsv(hosts)], { type: 'text/csv;charset=utf-8' });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
@@ -95,14 +55,32 @@ function exportDemoCsv() {
 }
 
 export default function Overview() {
-  const [range, setRange] = useState('6H');
   const [pulse, setPulse] = useState(0);
   const [search, setSearch] = useState('');
   const [lastRefresh, setLastRefresh] = useState('Chưa làm mới');
+  const { environment } = useEnvironmentFilter();
+  const environmentHosts = filterByEnvironment(HOSTS, environment);
+  const environmentAlerts = filterByEnvironment(ALERTS, environment);
   const query = search.trim().toLowerCase();
-  const filteredHosts = HOSTS.filter((host) => (
-    `${host.id} ${host.ip} ${host.role} ${host.zone} ${host.state}`.toLowerCase().includes(query)
+  const filteredHosts = environmentHosts.filter((host) => (
+    `${host.id} ${host.node_id} ${host.ip} ${host.role} ${host.site} ${host.state}`.toLowerCase().includes(query)
   ));
+  const statusCounts = {
+    up: environmentHosts.filter((host) => host.state === 'UP').length,
+    down: environmentHosts.filter((host) => host.state === 'DOWN').length,
+    unknown: environmentHosts.filter((host) => host.state === 'UNKNOWN').length,
+  };
+  const activeAlertCount = environmentAlerts.filter((alert) => alert.state === 'FIRING').length;
+  const metrics = OVERVIEW_METRICS.map((item) => {
+    const values = environmentHosts
+      .map((host) => host[item.field])
+      .filter((value) => typeof value === 'number' && Number.isFinite(value));
+    const value = values.length ? values.reduce((total, current) => total + current, 0) / values.length : null;
+    return { ...item, value };
+  });
+  const totalHosts = environmentHosts.length;
+  const statusPercent = (count) => (totalHosts ? (count / totalHosts) * 100 : 0);
+  const environmentLabel = environment === 'all' ? 'All environments' : ENVIRONMENT_LABELS[environment];
   const scrollTo = (id) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   const refreshDemo = () => {
     setPulse((current) => current + 1);
@@ -121,13 +99,13 @@ export default function Overview() {
           <div>
             <div className="iw-eyebrow"><span /> INFRAWATCH INTELLIGENCE HUB <b>/</b> OVERVIEW</div>
             <h1>Tổng quan <span>hệ thống</span></h1>
-            <p>Góc nhìn toàn diện về hiệu suất, tính sẵn sàng và sức khỏe hạ tầng.</p>
+            <p>Trạng thái nghiệp vụ của hạ tầng, dịch vụ và cảnh báo theo từng môi trường.</p>
           </div>
           <div className="iw-heading-date"><Icon name="clock" size={16} /><span>DEMO · {new Date().toLocaleDateString('vi-VN', { day: '2-digit', month: 'long', year: 'numeric' })}</span></div>
         </div>
         <section className="iw-hero">
           <div className="iw-hero-copy">
-            <span className="iw-hero-tag"><i /> INFRASTRUCTURE INTELLIGENCE <Icon name="spark" size={15} /></span>
+            <span className="iw-hero-tag"><i /> OPERATIONS OVERVIEW · {environmentLabel.toUpperCase()} <Icon name="spark" size={15} /></span>
             <h2>Control every layer.<br /><span>See every signal.</span></h2>
             <p>Một không gian điều hành thống nhất, giúp theo dõi tài nguyên, độ sẵn sàng và những tín hiệu bất thường trong hệ thống.</p>
             <div className="iw-hero-buttons">
@@ -136,50 +114,57 @@ export default function Overview() {
             </div>
             <span className="iw-hero-foot"><i /> DEMO ENVIRONMENT / SIMULATION DATA</span>
           </div>
-          <HealthRing />
+          <OverviewSnapshot hosts={environmentHosts} />
         </section>
         <div className="iw-quick-status">
-          <span><i className="mint" /> 3 máy chủ hoạt động ổn định</span>
-          <span><i className="blue" /> 1 máy chủ cần theo dõi</span>
-          <span><i className="rose" /> 1 máy chủ mất kết nối</span>
+          <span><i className="mint" /> {statusCounts.up} nodes UP</span>
+          <span><i className="rose" /> {statusCounts.down} nodes DOWN</span>
+          <span><i className="amber" /> {activeAlertCount} alerts FIRING</span>
           <span className="iw-status-right">SIMULATION DATA · {lastRefresh}</span>
         </div>
         <section id="metrics" className="iw-metrics-grid" aria-label="Tổng quan tài nguyên">
-          {OVERVIEW_METRICS.map((item) => <MetricCard key={item.title} item={item} pulse={pulse} />)}
+          {metrics.map((item) => <MetricCard key={item.title} item={item} pulse={pulse} />)}
         </section>
         <section className="iw-analytics-grid">
-          <article className="iw-panel iw-trend-panel">
-            <div className="iw-panel-head">
-              <div><div className="iw-section-eyebrow">RESOURCE ANALYTICS</div><h3>Hiệu suất theo thời gian</h3><p>Biến động CPU và Memory của môi trường mô phỏng</p></div>
-              <div className="iw-period" role="group" aria-label="Khoảng thời gian">
-                {['1H', '6H', '24H'].map((value) => (
-                  <button key={value} type="button" className={range === value ? 'is-active' : ''} aria-pressed={range === value} onClick={() => setRange(value)}>{value}</button>
-                ))}
-              </div>
-            </div>
-            <div className="iw-legend">
-              <span><i className="iw-legend-cpu" /> CPU <b>42.8%</b></span>
-              <span><i className="iw-legend-ram" /> Memory <b>67.4%</b></span>
-              <span className="iw-chart-description"><Icon name="activity" size={15} /> {range} view</span>
-            </div>
-            <TrendChart range={range} pulse={pulse} />
-          </article>
           <article className="iw-panel iw-distribution-panel">
             <div className="iw-panel-head">
-              <div><div className="iw-section-eyebrow">INFRASTRUCTURE STATUS</div><h3>Tình trạng hạ tầng</h3><p>Phân bố máy chủ trong môi trường mẫu</p></div>
+              <div><div className="iw-section-eyebrow">OPERATIONAL STATUS / DEMO</div><h3>Tình trạng nodes</h3><p>{environmentLabel} · tổng hợp trạng thái, không phải chuỗi metrics.</p></div>
               <span className="iw-panel-kebab" aria-label="Trạng thái mẫu"><Icon name="shield" size={18} /></span>
             </div>
             <div className="iw-donut-layout">
-              <div className="iw-donut" role="img" aria-label="3 healthy, 1 warning, 1 offline">
-                <div className="iw-donut-center"><strong>5</strong><span>TOTAL HOSTS</span></div>
+              <div
+                className="iw-donut"
+                role="img"
+                aria-label={`${statusCounts.up} nodes UP, ${statusCounts.down} nodes DOWN, ${statusCounts.unknown} UNKNOWN`}
+                style={{ background: `conic-gradient(#5bdec6 0 ${statusPercent(statusCounts.up)}%, #ff7e9b ${statusPercent(statusCounts.up)}% ${statusPercent(statusCounts.up + statusCounts.down)}%, #ffbd7c ${statusPercent(statusCounts.up + statusCounts.down)}% 100%)` }}
+              >
+                <div className="iw-donut-center"><strong>{totalHosts}</strong><span>TOTAL NODES</span></div>
               </div>
               <div className="iw-donut-labels">
-                <div><span><i className="mint" />Healthy</span><b>3 <small>60%</small></b></div>
-                <div><span><i className="amber" />Warning</span><b>1 <small>20%</small></b></div>
-                <div><span><i className="rose" />Offline</span><b>1 <small>20%</small></b></div>
+                <div><span><i className="mint" />UP</span><b>{statusCounts.up} <small>{Math.round(statusPercent(statusCounts.up))}%</small></b></div>
+                <div><span><i className="rose" />DOWN</span><b>{statusCounts.down} <small>{Math.round(statusPercent(statusCounts.down))}%</small></b></div>
+                <div><span><i className="amber" />UNKNOWN</span><b>{statusCounts.unknown} <small>{Math.round(statusPercent(statusCounts.unknown))}%</small></b></div>
               </div>
             </div>
-            <div className="iw-distribution-foot"><Icon name="shield" size={17} /><span>DEMO · Đang theo dõi trong môi trường Lab</span></div>
+            <div className="iw-distribution-foot"><Icon name="shield" size={17} /><span>DEMO · Chưa xác minh với API hoặc Prometheus.</span></div>
+          </article>
+          <article className="iw-panel iw-dashboard-boundary">
+            <div className="iw-panel-head">
+              <div><div className="iw-section-eyebrow">PRODUCT BOUNDARY</div><h3>Đúng công cụ cho đúng việc</h3><p>React tập trung luồng vận hành; không thay thế phân tích kỹ thuật chuyên sâu.</p></div>
+            </div>
+            <div className="iw-boundary-list">
+              <div className="iw-boundary-item">
+                <span className="iw-boundary-icon iw-boundary-icon--react"><Icon name="dashboard" size={20} /></span>
+                <div><strong>InfraWatch React</strong><span>Environment scope, inventory, trạng thái dịch vụ và ngữ cảnh alert/incident.</span></div>
+                <b>OPERATIONS</b>
+              </div>
+              <div className="iw-boundary-item">
+                <span className="iw-boundary-icon iw-boundary-icon--grafana"><Icon name="activity" size={20} /></span>
+                <div><strong>Grafana</strong><span>Biểu đồ time-series chuyên sâu, khám phá metrics và drill-down kỹ thuật.</span></div>
+                <b>ANALYSIS</b>
+              </div>
+            </div>
+            <div className="iw-distribution-foot"><Icon name="shield" size={17} /><span>Grafana link chưa được cấu hình trong prototype này.</span></div>
           </article>
         </section>
         <section className="iw-bottom-grid">
@@ -191,7 +176,7 @@ export default function Overview() {
                   <Icon name="search" size={16} />
                   <input aria-label="Tìm máy chủ" placeholder="Tìm kiếm máy chủ..." value={search} onChange={(event) => setSearch(event.target.value)} />
                 </label>
-                <button className="iw-outline-btn" type="button" onClick={exportDemoCsv} title="Xuất danh sách host mô phỏng"><Icon name="download" size={16} /><span>CSV</span></button>
+                <button className="iw-outline-btn" type="button" onClick={() => exportDemoCsv(filteredHosts)} title="Xuất danh sách host đang hiển thị"><Icon name="download" size={16} /><span>CSV</span></button>
               </div>
             </div>
             <div className="iw-table-scroll">
@@ -203,7 +188,7 @@ export default function Overview() {
                       <td>
                         <a className="iw-host-name iw-host-link" href="#/hosts">
                           <span className="iw-host-symbol"><Icon name="server" size={18} /></span>
-                          <span><strong>{host.id}</strong><small>{host.ip} · {host.role}</small></span>
+                          <span><strong>{host.id}</strong><small>{host.node_id} · {host.ip}</small></span>
                         </a>
                       </td>
                       <td><span className="iw-cell-meter"><span>{host.cpu === null ? '—' : `${host.cpu}%`}</span><span className="iw-mini-bar"><i style={{ width: `${host.cpu ?? 0}%` }} /></span></span></td>
@@ -215,26 +200,27 @@ export default function Overview() {
                 </tbody>
               </table>
             </div>
-            <div className="iw-table-footer"><span>Hiển thị {filteredHosts.length}/{HOSTS.length} máy chủ (demo)</span><span>Sample IPs · RFC 5737</span></div>
+            <div className="iw-table-footer"><span>Hiển thị {filteredHosts.length}/{environmentHosts.length} máy chủ · {environmentLabel}</span><span>Sample IPs · RFC 5737</span></div>
           </article>
           <article className="iw-panel iw-alerts-panel">
             <div className="iw-panel-head">
               <div><div className="iw-section-eyebrow">OPERATIONS FEED</div><h3>Hoạt động gần đây</h3><p>Cảnh báo và sự kiện mô phỏng</p></div>
-              <span className="iw-alert-count">{ALERTS.length}</span>
+              <span className="iw-alert-count">{environmentAlerts.length}</span>
             </div>
             <div className="iw-timeline">
-              {ALERTS.map((alert) => (
+              {environmentAlerts.map((alert) => (
                 <div className="iw-timeline-item" key={`${alert.host}-${alert.title}`}>
                   <span className={`iw-alert-icon iw-alert-icon--${alert.severity.toLowerCase()}`}><Icon name={alert.icon} size={18} /></span>
                   <div className="iw-alert-details"><strong>{alert.title}</strong><span>{alert.host} <b>·</b> {alert.when}</span></div>
                   <span className={`iw-alert-severity iw-alert-severity--${alert.severity.toLowerCase()}`}>{alert.severity}</span>
                 </div>
               ))}
+              {environmentAlerts.length === 0 && <p className="iw-empty">Không có alert trong môi trường này.</p>}
             </div>
-            <div className="iw-operations-note"><Icon name="spark" size={16} /><p><strong>Prototype navigation</strong> Các màn hình Hosts, Containers, Services và Alerts đã sẵn sàng trong Sidebar; dữ liệu vẫn là mock, chưa kết nối API thật.</p></div>
+            <div className="iw-operations-note"><Icon name="spark" size={16} /><p><strong>Prototype navigation</strong> Bộ lọc môi trường áp dụng cho Overview, Hosts, Containers, Services, Alerts và notification menu. Dữ liệu vẫn là mock.</p></div>
           </article>
         </section>
-        <footer className="iw-footer"><span>© 2026 InfraWatch · Infrastructure Monitoring Platform</span><span>Built by <strong>M04 / Phan Tấn Thuận</strong> · UI Concept v1.1</span></footer>
+        <footer className="iw-footer"><span>© 2026 InfraWatch · Infrastructure Monitoring Platform</span><span>Built by <strong>M04 / Phan Tấn Thuận</strong> · W05 IF-004 · Demo data</span></footer>
       </div>
     </DashboardLayout>
   );

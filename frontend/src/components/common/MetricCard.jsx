@@ -51,7 +51,7 @@ export default function MetricCard({ item, pulse = 0, signalLabel = 'Simulated' 
     <article className={`iw-metric iw-metric--${item.color}`}>
       <div className="iw-metric-top">
         <span className="iw-metric-icon"><Icon name={item.icon} size={21} /></span>
-        <span className="iw-metric-signal"><span className="iw-live-dot" /> {signalLabel}</span>
+        <span className="iw-metric-signal"><i className="iw-signal-dot" aria-hidden="true" /> {signalLabel === 'Simulated' ? 'DEMO' : signalLabel}</span>
       </div>
       <div className="iw-metric-label">{item.title}</div>
       <div className="iw-metric-value">{displayValue}<span>{item.unit}</span></div>

@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="InfraWatch W04 Container Monitoring wireframe. Mock data, chưa kết nối API.">
+  <title>InfraWatch — W04 Container Monitoring wireframe</title>
+  <link rel="stylesheet" href="w04-wireframe.css">
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar" aria-label="Điều hướng ứng dụng">
+      <a class="brand" href="w04-overview.html"><span class="brand-mark" aria-hidden="true">I</span><span class="brand-copy"><span class="brand-name">InfraWatch</span><span class="brand-caption">OBSERVABILITY PLATFORM</span></span></a><div class="nav-label">WORKSPACE</div>
+      <nav class="nav" aria-label="Điều hướng chính"><a class="nav-link" href="w04-overview.html"><span class="nav-icon">◫</span><span>Tổng quan</span></a><a class="nav-link" href="w04-hosts.html"><span class="nav-icon">▤</span><span>Máy chủ</span></a><a class="nav-link" href="w04-containers.html" aria-current="page"><span class="nav-icon">⬡</span><span>Containers</span></a><a class="nav-link" href="w04-services.html"><span class="nav-icon">⌁</span><span>Dịch vụ</span></a><a class="nav-link" href="w04-alerts.html"><span class="nav-icon">♧</span><span>Cảnh báo</span></a></nav>
+      <div class="sidebar-bottom"><small>DEMO ENVIRONMENT</small><strong>Infrastructure Lab</strong><small>UTH × VNPT NET · N4.7</small></div>
+    </aside>
+    <main class="main"><header class="topbar"><div class="breadcrumb"><a href="w04-overview.html">Tổng quan</a> / <strong>Containers</strong></div><span class="demo-tag">DEMO · DỮ LIỆU MÔ PHỎNG</span></header>
+      <nav class="mobile-nav" aria-label="Điều hướng wireframe"><a class="nav-link" href="w04-overview.html">Tổng quan</a><a class="nav-link" href="w04-hosts.html">Máy chủ</a><a class="nav-link" href="w04-containers.html" aria-current="page">Containers</a><a class="nav-link" href="w04-services.html">Dịch vụ</a><a class="nav-link" href="w04-alerts.html">Cảnh báo</a></nav>
+      <div class="page">
+        <div class="notice" role="note"><span aria-hidden="true">ⓘ</span><span><strong>W04 wireframe · Container inventory.</strong> Dữ liệu minh họa; trạng thái runtime và metric là các khái niệm riêng.</span></div>
+        <section class="page-heading" aria-labelledby="page-title"><div><div class="eyebrow">INFRAWATCH / INFRASTRUCTURE / CONTAINERS</div><h1 id="page-title">Giám sát containers</h1><p class="subtitle">Tra cứu container theo node, môi trường và runtime state; đi sâu vào current metric/history.</p></div><div class="context">Nguồn metric: Prometheus/cAdvisor qua Backend</div></section>
+        <section class="stats" aria-label="Container summary demo"><article class="card stat"><div class="stat-label">Tổng containers</div><div class="stat-value">86</div><div class="stat-note">Inventory · demo</div></article><article class="card stat"><div class="stat-label">RUNNING</div><div class="stat-value positive">82</div><div class="stat-note">Runtime state</div></article><article class="card stat"><div class="stat-label">EXITED</div><div class="stat-value warning">3</div><div class="stat-note">Runtime state</div></article><article class="card stat"><div class="stat-label">UNKNOWN</div><div class="stat-value">1</div><div class="stat-note">Nguồn/node chưa xác định</div></article></section>
+        <section class="card" style="margin-top:15px">
+          <div class="panel-heading"><div><h2>Container inventory</h2><p>GET /api/containers · include=latest_metrics · phân trang theo response meta.</p></div><span class="status info">MOCK DATA</span></div>
+          <div class="toolbar"><label class="visually-hidden" for="container-search">Tìm container</label><input id="container-search" class="field search" placeholder="Tên, container_id hoặc image..." disabled><label class="visually-hidden" for="container-node">Node</label><select id="container-node" class="field" disabled><option>All nodes</option><option>aws-ap-se1-web-01</option></select><label class="visually-hidden" for="container-state">Status</label><select id="container-state" class="field" disabled><option>All statuses</option><option>RUNNING</option><option>EXITED</option><option>PAUSED</option><option>UNKNOWN</option></select></div>
+          <div class="table-wrap"><table><thead><tr><th>CONTAINER</th><th>IMAGE</th><th>NODE</th><th>STATUS</th><th>CPU</th><th>MEMORY WORKING SET</th></tr></thead><tbody>
+            <tr class="row-selected"><td class="entity">infrawatch-api<small>runtime_id · a91f4c20e1b8</small></td><td>infra/api:1.4.2</td><td>aws-ap-se1-web-01</td><td><span class="status">RUNNING</span></td><td>18.4%</td><td>256 MiB</td></tr>
+            <tr><td class="entity">worker-queue<small>runtime_id · b6d02f13a975</small></td><td>infra/worker:1.4.2</td><td>dc1-rack02-app-02</td><td><span class="status">RUNNING</span></td><td>N/A</td><td>N/A</td></tr>
+            <tr><td class="entity">legacy-exporter<small>runtime_id · c8a134de49f2</small></td><td>infra/exporter:0.9</td><td>dc1-rack02-app-02</td><td><span class="status warn">EXITED</span></td><td>N/A</td><td>N/A</td></tr>
+            <tr><td class="entity">unknown-agent<small>runtime_id · d2e75b91c603</small></td><td>infra/agent:latest</td><td>node unavailable</td><td><span class="status unknown">UNKNOWN</span></td><td>N/A</td><td>N/A</td></tr>
+          </tbody></table></div>
+          <div class="pagination"><span>1–20 of 86 containers</span><div class="pagination-controls"><span class="button" aria-disabled="true">‹ Previous</span><span class="button">Page 1 / 5</span><span class="button">Next ›</span></div></div>
+        </section>
+        <section class="content-grid">
+          <article class="card"><div class="panel-heading"><div><h2>Container detail</h2><p>GET /api/containers/{id} · inventory comes from PostgreSQL.</p></div><span class="status">RUNNING</span></div><div class="panel-body"><div class="detail-title"><span class="entity-icon" aria-hidden="true">⬡</span><div><strong>infrawatch-api</strong><small>infra/api:1.4.2</small></div></div><dl class="detail-list"><div class="detail-row"><dt>Container UUID</dt><dd>resource id · demo</dd></div><div class="detail-row"><dt>Runtime ID</dt><dd>a91f4c20e1b8</dd></div><div class="detail-row"><dt>Owning node</dt><dd>aws-ap-se1-web-01</dd></div><div class="detail-row"><dt>Started at</dt><dd>UTC timestamp · demo</dd></div><div class="detail-row"><dt>Image</dt><dd>infra/api:1.4.2</dd></div></dl><div class="callout"><strong>Metric null ≠ stopped:</strong> absent metrics are shown as N/A. Runtime state is supplied separately.</div></div></article>
+          <article class="card"><div class="panel-heading"><div><h2>Current metrics</h2><p>API-019 · container CPU and memory working set</p></div></div><div class="legend"><span>CPU <b>18.4%</b></span><span>Memory <b>256 MiB</b></span></div><div class="chart-placeholder"><div><strong>Metric history placeholder</strong>API-020 · choose approved metric, UTC range and step.<br>Data points can be null; do not draw zeros for gaps.</div></div></article>
+        </section>
+        <p class="footer-note">Inventory fields follow `containers`: UUID, node_id, runtime_id, name, image, started_at. Network, ports and restart count are not in the supplied container response schema; omitted from this contract-aligned wireframe.</p>
+      </div>
+    </main>
+  </div>
+</body>
+</html>

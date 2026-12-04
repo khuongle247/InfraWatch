@@ -259,8 +259,9 @@
 }
 
 @media (max-width: 520px) {
-  .iw-host-page .iw-host-heading { align-items: stretch; }
-  .iw-host-picker { min-width: 0; }
+  .iw-host-page .iw-host-heading { align-items: stretch; flex-direction: column; }
+  .iw-host-picker { width: 100%; min-width: 0; }
+  .iw-host-picker select { width: 100%; }
   .iw-host-updated { width: 100%; margin-left: 0; }
   .iw-host-table-tools { width: 100%; flex-wrap: wrap; }
   .iw-host-table-tools .iw-search { flex: 1 1 180px; }

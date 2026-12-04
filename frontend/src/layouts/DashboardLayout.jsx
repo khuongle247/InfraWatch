@@ -2,11 +2,15 @@ import React, { useEffect, useState } from 'react';
 import Icon from '../components/common/Icon.jsx';
 import Header from './Header.jsx';
 import Sidebar from './Sidebar.jsx';
+import { useEnvironmentFilter } from '../contexts/EnvironmentFilterContext.jsx';
+import { filterByEnvironment } from '../utils/environments.js';
 
 export default function DashboardLayout({ activePage, title, alerts = [], onRefresh, children }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [bellOpen, setBellOpen] = useState(false);
   const [notice, setNotice] = useState('');
+  const { environment } = useEnvironmentFilter();
+  const visibleAlerts = filterByEnvironment(alerts, environment);
 
   useEffect(() => {
     if (!notice) return undefined;
@@ -30,7 +34,7 @@ export default function DashboardLayout({ activePage, title, alerts = [], onRefr
       <main className="iw-main">
         <Header
           title={title}
-          alerts={alerts}
+          alerts={visibleAlerts}
           bellOpen={bellOpen}
           onToggleBell={() => setBellOpen((open) => !open)}
           onOpenMenu={() => setMobileOpen(true)}

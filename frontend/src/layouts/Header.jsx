@@ -1,5 +1,6 @@
 import React from 'react';
 import Icon from '../components/common/Icon.jsx';
+import EnvironmentFilter from '../components/common/EnvironmentFilter.jsx';
 
 function NotificationMenu({ alerts }) {
   return (
@@ -29,6 +30,7 @@ export default function Header({ title, alerts, bellOpen, onToggleBell, onOpenMe
         <Icon name="chevron" size={15} />
         <strong>{title}</strong>
       </div>
+      <EnvironmentFilter />
       <div className="iw-top-actions">
         <span className="iw-mock-pill"><i /> DEMO · MOCK DATA</span>
         <span className="iw-top-divider" />
