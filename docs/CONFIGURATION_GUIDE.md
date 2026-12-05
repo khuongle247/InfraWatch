@@ -73,7 +73,7 @@ receivers:
 
 ## 3. Cấu hình Grafana Provisioning
 
-### 3.1. Datasource (`infrastructure/grafana/provisioning/datasources/prometheus.yml`)
+### 3.1. Datasource (`infrastructure/grafana/provisioning/datasources/prometheus-datasource.yml`)
 Grafana tự động kết nối với Prometheus qua mạng nội bộ Docker:
 ```yaml
 url: http://prometheus:9090
