@@ -96,3 +96,5 @@ evidence/screenshots/*
 evidence/demo/*
 !evidence/demo/.gitkeep
 
+
+*.db
