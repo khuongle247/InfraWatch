@@ -1,0 +1,54 @@
+# ==============================================================================
+# Prometheus Alert Rules — Container / cAdvisor (InfraWatch N4.7)
+# File: infrastructure/prometheus/rules/container_alerts.yml
+# Đồng bộ với docs/ALERT_AND_INHIBITION_SPEC.md và docs/KPI_DEFINITIONS.md
+# ==============================================================================
+
+groups:
+  - name: container_alerts
+    rules:
+      # ------------------------------------------------------------------------
+      # 1. CPU container sử dụng cao (Warning > 1 core, for: 60s, rate[3m])
+      # ------------------------------------------------------------------------
+      - alert: ContainerHighCpuUsage
+        expr: label_replace(sum by (name, instance, environment, site, cluster, node_id) (rate(container_cpu_usage_seconds_total{name=~"/?infrawatch-.*"}[3m])), "service_name", "$1", "name", "/?(infrawatch-.*)") > 1
+        for: 60s
+        labels:
+          severity: warning
+          alert_class: resource
+          alert_group: "cpu"
+        annotations:
+          summary: "CPU container cao trên {{ $labels.name }}"
+          description: "Container {{ $labels.name }} sử dụng vượt quá 1 CPU core trong 60 giây."
+
+      # ------------------------------------------------------------------------
+      # 2. RAM container sử dụng cao (Warning > 512 MiB, for: 60s) (FR-CON-004)
+      # ------------------------------------------------------------------------
+      - alert: ContainerHighMemoryUsage
+        expr: label_replace(container_memory_working_set_bytes{name=~"/?infrawatch-.*"} / 1024 / 1024, "service_name", "$1", "name", "/?(infrawatch-.*)") > 512
+        for: 60s
+        labels:
+          severity: warning
+          alert_class: resource
+          alert_group: "memory"
+        annotations:
+          summary: "RAM container cao trên {{ $labels.name }}"
+          description: "Container {{ $labels.name }} sử dụng RAM vượt quá 512 MiB trong 60 giây."
+
+      # ------------------------------------------------------------------------
+      # 3. ContainerDown — Critical (for: 30s) (FR-CON-006)
+      # Dùng last_over_time thay vì absent() để bắt từng container, tránh staleness cAdvisor.
+      # ------------------------------------------------------------------------
+      - alert: ContainerDown
+        expr: |
+          label_replace(
+            (time() - last_over_time(container_last_seen{name=~"/?infrawatch-.*"}[10m])) > 25,
+            "service_name", "$1", "name", "/?(infrawatch-.*)"
+          )
+        for: 30s
+        labels:
+          severity: critical
+          alert_class: availability
+        annotations:
+          summary: "ContainerDown trên {{ $labels.name }}"
+          description: "Container {{ $labels.name }} mất heartbeat hơn 25 giây; điều kiện này được duy trì thêm 30 giây trước khi cảnh báo."

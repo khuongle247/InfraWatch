@@ -27,18 +27,190 @@ scrape_configs:
   - job_name: 'prometheus'
     static_configs:
       - targets: ['localhost:9090']
+        labels:
+          environment: 'local'
+          site: 'lab-site-01'
+          cluster: 'infrawatch-lab'
+          node_id: 'monitoring-vm-01'
 
   # ----------------------------------------------------------------------------
-  # 2. Node Exporter: Thu thập chỉ số tài nguyên máy chủ Linux (CPU, RAM, Disk, Net)
+  # 2. Node Exporter - Monitoring VM
   # ----------------------------------------------------------------------------
-  - job_name: 'node-exporter'
+  - job_name: 'node-exporter-local'
     static_configs:
       - targets: ['node-exporter:9100']
+        labels:
+          environment: 'local'
+          site: 'lab-site-01'
+          cluster: 'infrawatch-lab'
+          node_id: 'monitoring-vm-01'
+          provider: 'local-virtualization'
+    relabel_configs:
+      - target_label: hostname
+        replacement: 'InfraWatch-server'
 
   # ----------------------------------------------------------------------------
-  # 3. cAdvisor: Thu thập chỉ số tài nguyên chi tiết từng Docker Container
+  # 3. Node Exporter - Cloud (placeholder, điền IP thực khi sẵn sàng)
+  # ----------------------------------------------------------------------------
+  - job_name: 'node-exporter-cloud'
+    static_configs:
+      - targets: []
+        labels:
+          environment: 'cloud'
+          site: 'lab-site-01'
+          cluster: 'infrawatch-lab'
+          node_id: 'cloud-vm-01'
+          provider: 'vmware-lab'
+
+  # ----------------------------------------------------------------------------
+  # 4. Node Exporter - Data Center (placeholder, điền IP thực khi sẵn sàng)
+  # ----------------------------------------------------------------------------
+  - job_name: 'node-exporter-dc'
+    static_configs:
+      - targets: []
+        labels:
+          environment: 'dc'
+          site: 'lab-site-01'
+          cluster: 'infrawatch-lab'
+          node_id: 'dc-vm-01'
+          provider: 'vmware-lab'
+          rack: 'rack-sim-01'
+
+  # ----------------------------------------------------------------------------
+  # 5. cAdvisor: Thu thập chỉ số tài nguyên chi tiết từng Docker Container
   # ----------------------------------------------------------------------------
   - job_name: 'cadvisor'
     static_configs:
       - targets: ['cadvisor:8080']
+        labels:
+          environment: 'local'
+          site: 'lab-site-01'
+          cluster: 'infrawatch-lab'
+          node_id: 'monitoring-vm-01'
 
+  # ----------------------------------------------------------------------------
+  # 6. Alertmanager self-monitoring
+  # ----------------------------------------------------------------------------
+  - job_name: 'alertmanager'
+    static_configs:
+      - targets: ['alertmanager:9093']
+        labels:
+          environment: 'local'
+          site: 'lab-site-01'
+          cluster: 'infrawatch-lab'
+          node_id: 'monitoring-vm-01'
+
+  # ----------------------------------------------------------------------------
+  # 7. Blackbox Exporter self-monitoring
+  # ----------------------------------------------------------------------------
+  - job_name: 'blackbox-exporter'
+    static_configs:
+      - targets: ['blackbox-exporter:9115']
+        labels:
+          environment: 'local'
+          site: 'lab-site-01'
+          cluster: 'infrawatch-lab'
+          node_id: 'monitoring-vm-01'
+
+  # ----------------------------------------------------------------------------
+  # 8. Blackbox HTTP: Kiểm tra sẵn sàng các endpoint HTTP (2xx)
+  # ----------------------------------------------------------------------------
+  - job_name: 'blackbox-http'
+    metrics_path: /probe
+    params:
+      module: [http_2xx]
+    static_configs:
+      - targets: ['http://backend:8000/health']
+        labels:
+          environment: 'local'
+          site: 'lab-site-01'
+          cluster: 'infrawatch-lab'
+          node_id: 'monitoring-vm-01'
+          service_name: 'infrawatch-backend'
+      - targets: ['http://frontend:80/']
+        labels:
+          environment: 'local'
+          site: 'lab-site-01'
+          cluster: 'infrawatch-lab'
+          node_id: 'monitoring-vm-01'
+          service_name: 'infrawatch-frontend'
+      - targets: ['http://prometheus:9090/-/healthy']
+        labels:
+          environment: 'local'
+          site: 'lab-site-01'
+          cluster: 'infrawatch-lab'
+          node_id: 'monitoring-vm-01'
+          service_name: 'infrawatch-prometheus'
+      - targets: ['http://grafana:3000/api/health']
+        labels:
+          environment: 'local'
+          site: 'lab-site-01'
+          cluster: 'infrawatch-lab'
+          node_id: 'monitoring-vm-01'
+          service_name: 'infrawatch-grafana'
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: blackbox-exporter:9115
+
+  # ----------------------------------------------------------------------------
+  # 9. Blackbox TCP: Kiểm tra kết nối TCP tới các cổng dịch vụ
+  # ----------------------------------------------------------------------------
+  - job_name: 'blackbox-tcp'
+    metrics_path: /probe
+    params:
+      module: [tcp_connect]
+    static_configs:
+      - targets: ['node-exporter:9100']
+        labels:
+          environment: 'local'
+          site: 'lab-site-01'
+          cluster: 'infrawatch-lab'
+          node_id: 'monitoring-vm-01'
+          service_name: 'infrawatch-node-exporter'
+      - targets: ['cadvisor:8080']
+        labels:
+          environment: 'local'
+          site: 'lab-site-01'
+          cluster: 'infrawatch-lab'
+          node_id: 'monitoring-vm-01'
+          service_name: 'infrawatch-cadvisor'
+      - targets: ['alertmanager:9093']
+        labels:
+          environment: 'local'
+          site: 'lab-site-01'
+          cluster: 'infrawatch-lab'
+          node_id: 'monitoring-vm-01'
+          service_name: 'infrawatch-alertmanager'
+      - targets: ['blackbox-exporter:9115']
+        labels:
+          environment: 'local'
+          site: 'lab-site-01'
+          cluster: 'infrawatch-lab'
+          node_id: 'monitoring-vm-01'
+          service_name: 'infrawatch-blackbox-exporter'
+      - targets: []
+        labels:
+          environment: 'cloud'
+          site: 'lab-site-01'
+          cluster: 'infrawatch-lab'
+          node_id: 'cloud-vm-01'
+          service_name: 'infrawatch-cloud-node-exporter'
+      - targets: []
+        labels:
+          environment: 'dc'
+          site: 'lab-site-01'
+          cluster: 'infrawatch-lab'
+          node_id: 'dc-vm-01'
+          rack: 'rack-sim-01'
+          service_name: 'infrawatch-dc-node-exporter'
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: blackbox-exporter:9115

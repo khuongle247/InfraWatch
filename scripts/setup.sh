@@ -39,15 +39,8 @@ else
     echo "✅ .env file already exists."
 fi
 
-# 4. Prepare alertmanager.yml from alertmanager.yml.example
-ALERTMANAGER_CFG="infrastructure/alertmanager/alertmanager.yml"
-ALERTMANAGER_EX="infrastructure/alertmanager/alertmanager.yml.example"
-
-if [ ! -f "$ALERTMANAGER_CFG" ] && [ -f "$ALERTMANAGER_EX" ]; then
-    echo "ℹ️  Creating initial Alertmanager configuration from template..."
-    cp "$ALERTMANAGER_EX" "$ALERTMANAGER_CFG"
-    echo "✅ Created $ALERTMANAGER_CFG (Remember to update Telegram credentials)."
-fi
+echo "ℹ️  Alertmanager reads infrastructure/alertmanager/alertmanager.yml.example directly."
+echo "   Set TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID in .env; no generated config copy is needed."
 
 echo ""
 echo "=========================================================="

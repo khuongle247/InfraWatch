@@ -7,7 +7,7 @@
 set -uo pipefail
 
 SIZE_MB=${1:-1024} # Dung lượng file mẫu mặc định: 1024 MB (1GB)
-TEMP_FILE="/tmp/infrawatch_chaos_disk_fill.tmp"
+TEMP_FILE="/var/tmp/infrawatch_chaos_disk_fill.tmp"
 
 echo "=================================================================="
 echo "⚠️  CẢNH BÁO AN TOÀN (CHAOS SIMULATION: DISK PRESSURE)"
@@ -41,7 +41,7 @@ else
 fi
 
 echo "✅ Tệp đã tạo thành công. Kiểm tra dung lượng hiện tại:"
-df -h /tmp
+df -h /
 
 echo "Giữ trạng thái đầy ổ trong 90 giây để Prometheus cào metrics..."
 sleep 90
