@@ -1,0 +1,99 @@
+import uuid
+import pytest
+import pytest_asyncio
+from httpx import ASGITransport, AsyncClient
+from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
+from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import NullPool
+
+from app.main import app
+from app.api.dependencies import get_db
+from app.models.infrastructure import Base, Environment, Node
+from app.schemas.environment import EnvironmentType
+
+# Dùng database test riêng
+TEST_DATABASE_URL = "postgresql+asyncpg://postgres:123456@localhost:5432/infra_watch_test"
+
+engine_test = create_async_engine(
+    TEST_DATABASE_URL,
+    poolclass=NullPool, 
+    future=True,
+)
+TestingSessionLocal = sessionmaker(engine_test, class_=AsyncSession, expire_on_commit=False)
+
+
+@pytest_asyncio.fixture(scope="session", autouse=True)
+async def setup_database():
+    """Tạo bảng trước khi chạy toàn bộ test suite và xóa sau khi xong."""
+    async with engine_test.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
+    yield
+    async with engine_test.begin() as conn:
+        await conn.run_sync(Base.metadata.drop_all)
+
+
+@pytest_asyncio.fixture
+async def db_session():
+    """Mỗi test case chạy trong 1 transaction riêng và rollback sau khi xong."""
+    async with engine_test.connect() as connection:
+        transaction = await connection.begin()
+        session = TestingSessionLocal(bind=connection)
+        yield session
+        await session.close()
+        await transaction.rollback()
+
+
+@pytest_asyncio.fixture
+async def client(db_session: AsyncSession):
+    """Tạo HTTP AsyncClient gọi thẳng vào FastAPI app."""
+    async def override_get_db():
+        yield db_session
+
+    app.dependency_overrides[get_db] = override_get_db
+
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as ac:
+        yield ac
+
+    app.dependency_overrides.clear()
+
+
+@pytest_asyncio.fixture
+async def seed_environments(db_session: AsyncSession):
+    """Nạp dữ liệu mẫu Environment (CLOUD, ON_PREM) và Node vào DB test."""
+    env_cloud = Environment(
+        id=uuid.uuid4(),
+        name="AWS Production",
+        type=EnvironmentType.CLOUD,
+        description="Môi trường Cloud AWS",
+        metadata_={"region": "ap-southeast-1"},
+    )
+    env_onprem = Environment(
+        id=uuid.uuid4(),
+        name="HCM Core DC",
+        type=EnvironmentType.ON_PREM,
+        description="Trung tâm dữ liệu vật lý",
+        metadata_={"dc": "DC-HCM-01"},
+    )
+    db_session.add_all([env_cloud, env_onprem])
+    await db_session.flush()
+
+    # Tạo 2 node cho AWS Production để test đếm UP / DOWN
+    node_1 = Node(
+        id=uuid.uuid4(),
+        node_id="aws-web-01",
+        hostname="web-01",
+        ip_address="10.0.1.10",
+        environment_id=env_cloud.id,
+    )
+    node_2 = Node(
+        id=uuid.uuid4(),
+        node_id="aws-db-01",
+        hostname="db-01",
+        ip_address="10.0.1.20",
+        environment_id=env_cloud.id,
+    )
+    db_session.add_all([node_1, node_2])
+    await db_session.commit()
+
+    return {"cloud": env_cloud, "onprem": env_onprem}
