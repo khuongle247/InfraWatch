@@ -4,13 +4,14 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    """
-    Application Settings configuration loaded from environment variables.
-    """
     PROJECT_NAME: str = "InfraWatch Backend API"
     VERSION: str = "0.1.0"
     ENVIRONMENT: str = "development"
     API_V1_STR: str = "/api/v1"
+    DEBUG: bool = False
+
+
+    DATABASE_URL: str 
     
     # Host & Port
     HOST: str = "0.0.0.0"

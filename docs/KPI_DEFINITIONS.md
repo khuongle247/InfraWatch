@@ -74,7 +74,11 @@ Mọi kịch bản kiểm thử sự cố và phục hồi đều ghi nhận the
 | **Thời gian phản hồi API** | API Latency (p95) | Thời gian phản hồi 95% yêu cầu HTTP của FastAPI (`/api/v1/*`) | `< 300 ms` |
 | **Mức tiêu thụ tài nguyên hệ thống** | Resource Footprint | Tổng RAM (`container_memory_working_set_bytes`) và CPU (`rate(container_cpu_usage_seconds_total[5m])`) của toàn bộ các container thuộc stack InfraWatch (7 container) ở trạng thái chạy bình thường | `RAM <= 1.5 GB`<br>`CPU <= 10%` |
 
-> **Lưu ý cấu hình kiểm thử độ trễ:** Ở Mục 1.1, ngưỡng cảnh báo CPU mặc định duy trì 2–5 phút áp dụng cho vận hành thực tế. Khi thực hiện kịch bản đo độ trễ phát hiện (`MTTD < 60 giây`) trên môi trường lab, tham số `for` trong Alert Rules sẽ được cấu hình ở mức ngắn (ví dụ `30s`) theo thống nhất kỹ thuật với M03.
+> **Lưu ý cấu hình phân tầng & đo lường độ trễ theo cấu hình (`Config-Aware Measurement`):**
+> Để cân bằng giữa tốc độ phát hiện sự cố nghiêm trọng (`KPI-001`) và tỷ lệ cảnh báo chính xác (`Alert Precision >= 95%`, `FPR <= 5%`), tham số `for` và cửa sổ trượt trên môi trường lab được phân tầng theo thống nhất kỹ thuật giữa M06 và M03 (`[Proposed]`):
+> - **Nhóm Availability & Critical (`for: 30s`):** Áp dụng cho `NodeDown`, `ContainerDown`, `ServiceEndpointDown` và các mức nghiêm trọng (`CPU > 90%` dùng `rate(...[2m])`, `RAM > 95%`, `Disk > 95%`) $\rightarrow$ đảm bảo chỉ tiêu **`MTTD < 60 giây`** (`KPI-001`) với `scrape_interval = 15s` và `evaluation_interval = 15s`.
+> - **Nhóm Warning tài nguyên & độ trễ (`for: 60s`):** Áp dụng cho `HostHighCpuUsageWarning` (`> 80%`, `rate(...[3m])`), `HostHighMemoryUsageWarning` (`> 85%`), `HostDiskSpaceFillingWarning` (`> 85%`), `ContainerHighCpuUsage` (`> 1 core`, `rate(...[3m])`), `ContainerHighMemoryUsage` (`> 512 MiB`) và `BlackboxHighLatency` (`> 2s`) $\rightarrow$ kỳ vọng phát hiện tính theo cấu hình thực tế (`~75s–150s`).
+> - **Nhóm Warning lưu lượng mạng (`[5m]` + `for: 120s`):** Áp dụng cho `HostHighNetworkUsage` (`> 100 MB/s`) để lọc nhiễu băng thông đột biến.
 
 ### 3.3. Bảng chỉ số chất lượng dữ liệu, cảnh báo, tái lập và bảo mật (Phần 2)
 
