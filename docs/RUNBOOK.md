@@ -18,12 +18,13 @@ Tài liệu này hướng dẫn kỹ sư trực ban (On-call Engineer) quy trìn
    ```bash
    docker exec -it infrawatch-alertmanager wget -qO- https://api.telegram.org > /dev/null && echo "Kết nối thành công" || echo "Mất kết nối Internet"
    ```
-3. **Kiểm tra Bot Token và Chat ID trong file `infrastructure/alertmanager/alertmanager.yml`:**
+3. **Kiểm tra Bot Token và Chat ID trong `.env`:**
    - Đảm bảo Chat ID có dấu âm (`-`) nếu là nhóm/kênh (ví dụ: `-1001234567890`).
    - Kiểm tra xem Bot đã được mời vào nhóm và được cấp quyền gửi tin nhắn chưa.
-4. **Nạp lại cấu hình Alertmanager:**
+   - Không tạo file `alertmanager.yml` riêng; Compose thay biến môi trường vào template `.example` khi khởi động.
+4. **Nạp lại cấu hình Alertmanager sau khi sửa `.env`:**
    ```bash
-   curl -X POST http://localhost:9093/-/reload
+   docker compose up -d --force-recreate alertmanager
    ```
 
 ---
@@ -31,7 +32,7 @@ Tài liệu này hướng dẫn kỹ sư trực ban (On-call Engineer) quy trìn
 ## 2. Sự cố 2: Target Prometheus bị `DOWN` (State = DOWN)
 
 ### Dấu hiệu nhận biết:
-- Trên Prometheus UI (`http://localhost:9090/targets`), mục `node-exporter` hoặc `cadvisor` chuyển sang màu đỏ và hiển thị `DOWN`.
+- Trên Prometheus UI (`http://localhost:9090/targets`), một trong các job `node-exporter-local`, `node-exporter-cloud`, `node-exporter-dc` hoặc `cadvisor` chuyển sang màu đỏ và hiển thị `DOWN`.
 
 ### Các bước điều tra & khắc phục:
 1. **Kiểm tra container exporter có đang chạy không:**

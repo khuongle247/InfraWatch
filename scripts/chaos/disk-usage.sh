@@ -8,6 +8,8 @@
 
 set -euo pipefail
 
+SIZE_MB=${1:-1024} # Dung lượng file mẫu mặc định: 1024 MB (1GB)
+TEMP_FILE="/var/tmp/infrawatch_chaos_disk_fill.tmp"
 TEMP_FILE="/var/tmp/infrawatch_chaos_disk_fill.tmp"
 LOG_FILE="/var/tmp/chaos_disk_usage.log"
 MIN_FREE_MB=1500
@@ -206,6 +208,8 @@ else
     dd if=/dev/zero of="$TEMP_FILE" bs=1M count="$SIZE_MB" status=progress
 fi
 
+echo "✅ Tệp đã tạo thành công. Kiểm tra dung lượng hiện tại:"
+df -h /
 T0="$(utc_now)"
 log_kpi "[KPI_TIMESTAMP] T0=${T0} script=disk-usage.sh size_mb=${SIZE_MB} projected_pct=${PROJECTED_PCT}% free_mb=${PROJECTED_FREE_MB}"
 

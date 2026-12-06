@@ -1,0 +1,128 @@
+# ==============================================================================
+# Prometheus Alert Rules — Host / Node Exporter (InfraWatch N4.7)
+# File: infrastructure/prometheus/rules/host_alerts.yml
+# Đồng bộ với docs/ALERT_AND_INHIBITION_SPEC.md và docs/KPI_DEFINITIONS.md
+# ==============================================================================
+
+groups:
+  - name: host_alerts
+    rules:
+      # ------------------------------------------------------------------------
+      # 1. Node Down — Critical (FR-NODE-003, FR-CLOUD-007, FR-DC-007)
+      # ------------------------------------------------------------------------
+      - alert: NodeDown
+        expr: up{job=~"node-exporter-.*"} == 0
+        for: 30s
+        labels:
+          severity: critical
+          alert_class: availability
+        annotations:
+          summary: "Node {{ $labels.node_id }} DOWN [{{ $labels.environment }}]"
+          description: "Target {{ $labels.instance }} trong môi trường {{ $labels.environment }} không phản hồi trong 30 giây."
+
+      # ------------------------------------------------------------------------
+      # 2. CPU sử dụng cao — Warning (> 80%, for: 60s, rate[3m]) (FR-NODE-004)
+      # ------------------------------------------------------------------------
+      - alert: HostHighCpuUsageWarning
+        expr: 100 - (avg by (instance, environment, site, cluster, node_id) (rate(node_cpu_seconds_total{mode="idle"}[3m])) * 100) > 80
+        for: 60s
+        labels:
+          severity: warning
+          alert_class: resource
+          instance: "{{ $labels.instance }}"
+          alert_group: "cpu"
+        annotations:
+          summary: "CPU cao trên {{ $labels.instance }} [{{ $labels.environment }}]"
+          description: "Máy chủ {{ $labels.instance }} (instance: {{ $labels.instance }}) CPU sử dụng vượt quá 80% trong 60 giây."
+
+      # ------------------------------------------------------------------------
+      # 3. CPU sử dụng cao — Critical (> 90%, for: 30s, rate[2m]) (FR-NODE-004)
+      # ------------------------------------------------------------------------
+      - alert: HostHighCpuUsageCritical
+        expr: 100 - (avg by (instance, environment, site, cluster, node_id) (rate(node_cpu_seconds_total{mode="idle"}[2m])) * 100) > 90
+        for: 30s
+        labels:
+          severity: critical
+          alert_class: resource
+          instance: "{{ $labels.instance }}"
+          alert_group: "cpu"
+        annotations:
+          summary: "CPU Critical trên {{ $labels.instance }} [{{ $labels.environment }}]"
+          description: "Máy chủ {{ $labels.instance }} (instance: {{ $labels.instance }}) CPU sử dụng vượt quá 90% trong 30 giây."
+
+      # ------------------------------------------------------------------------
+      # 4. RAM sử dụng cao — Warning (> 85%, for: 60s) (FR-NODE-005)
+      # ------------------------------------------------------------------------
+      - alert: HostHighMemoryUsageWarning
+        expr: (1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100 > 85
+        for: 60s
+        labels:
+          severity: warning
+          alert_class: resource
+          instance: "{{ $labels.instance }}"
+          alert_group: "memory"
+        annotations:
+          summary: "RAM cao trên {{ $labels.instance }} [{{ $labels.environment }}]"
+          description: "Máy chủ {{ $labels.instance }} RAM sử dụng vượt quá 85% trong 60 giây."
+
+      # ------------------------------------------------------------------------
+      # 5. RAM sử dụng cao — Critical (> 95%, for: 30s) (FR-NODE-005)
+      # ------------------------------------------------------------------------
+      - alert: HostHighMemoryUsageCritical
+        expr: (1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100 > 95
+        for: 30s
+        labels:
+          severity: critical
+          alert_class: resource
+          instance: "{{ $labels.instance }}"
+          alert_group: "memory"
+        annotations:
+          summary: "RAM Critical trên {{ $labels.instance }} [{{ $labels.environment }}]"
+          description: "Máy chủ {{ $labels.instance }} RAM sử dụng vượt quá 95% trong 30 giây."
+
+      # ------------------------------------------------------------------------
+      # 6. Ổ cứng gần đầy — Warning (> 85%, for: 60s) (FR-NODE-006)
+      # ------------------------------------------------------------------------
+      - alert: HostDiskSpaceFillingWarning
+        expr: (1 - (node_filesystem_free_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"})) * 100 > 85
+        for: 60s
+        labels:
+          severity: warning
+          alert_class: resource
+          instance: "{{ $labels.instance }}"
+          mountpoint: "/"
+          alert_group: "disk"
+        annotations:
+          summary: "Ổ cứng thấp trên {{ $labels.instance }} [{{ $labels.environment }}]"
+          description: "Phân vùng / trên {{ $labels.instance }} sử dụng vượt quá 85% trong 60 giây."
+
+      # ------------------------------------------------------------------------
+      # 7. Ổ cứng cực kỳ đầy — Critical (> 95%, for: 30s) (FR-NODE-006)
+      # ------------------------------------------------------------------------
+      - alert: HostDiskSpaceFillingCritical
+        expr: (1 - (node_filesystem_free_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"})) * 100 > 95
+        for: 30s
+        labels:
+          severity: critical
+          alert_class: resource
+          instance: "{{ $labels.instance }}"
+          mountpoint: "/"
+          alert_group: "disk"
+        annotations:
+          summary: "Ổ cứng cực kỳ thấp trên {{ $labels.instance }} [{{ $labels.environment }}]"
+          description: "Phân vùng / trên {{ $labels.instance }} sử dụng vượt quá 95% trong 30 giây."
+
+      # ------------------------------------------------------------------------
+      # 8. Network sử dụng cao — Warning (Bổ sung theo yêu cầu dự án)
+      # ------------------------------------------------------------------------
+      - alert: HostHighNetworkUsage
+        expr: rate(node_network_receive_bytes_total{device!~"lo|veth.*|br-.*|docker0"}[5m]) > 100000000
+        for: 120s
+        labels:
+          severity: warning
+          alert_class: resource
+          instance: "{{ $labels.instance }}"
+          alert_group: "network"
+        annotations:
+          summary: "Lưu lượng mạng nhận cao trên {{ $labels.instance }} [{{ $labels.environment }}]"
+          description: "Interface mạng trên {{ $labels.instance }} nhận dữ liệu vượt quá 100 MB/s trong 120 giây."

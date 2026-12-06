@@ -1,38 +1,82 @@
 # ==============================================================================
-# Alertmanager Configuration Example (InfraWatch N4.7)
-# Documentation: https://prometheus.io/docs/alerting/latest/configuration/
-# 
-# HƯỚNG DẪN SỬ DỤNG:
-# 1. Sao chép file này thành alertmanager.yml khi triển khai thực tế.
-# 2. Thay thế bot_token và chat_id bằng thông tin cấu hình Telegram thực.
-# 3. Tuyệt đối KHÔNG commit file alertmanager.yml có token thật vào Git!
+# Alertmanager Configuration — InfraWatch (N4.7)
+# File: infrastructure/alertmanager/alertmanager.yml.example
+# TEMPLATE: Các giá trị được thay từ .env khi container Alertmanager khởi động.
+# Không hardcode token thật vào git.
 # ==============================================================================
 
 global:
   resolve_timeout: 5m
 
+# ------------------------------------------------------------------------------
 # Định tuyến cảnh báo (Alert Routing Tree)
+# ------------------------------------------------------------------------------
 route:
-  group_by: ['alertname', 'cluster', 'service', 'instance']
-  group_wait: 30s        # Thời gian chờ để gom nhóm các cảnh báo ban đầu
-  group_interval: 5m     # Khoảng thời gian gửi đợt thông báo tiếp theo của nhóm
-  repeat_interval: 4h    # Khoảng thời gian gửi lại cảnh báo nếu sự cố chưa giải quyết
+  group_by: ['alertname', 'environment', 'site', 'node_id', 'service_name']
+  group_wait: 10s
+  group_interval: 30s
+  repeat_interval: 1h
   receiver: 'telegram-notifications'
 
+# ------------------------------------------------------------------------------
+# Quy tắc ấn (Inhibition Rules): Tránh spam khi có sự cố liên quan
+# ------------------------------------------------------------------------------
+inhibit_rules:
+  # INH-01: NodeDown ức chế toàn bộ hệ quả trên cùng environment + node_id
+  - source_matchers:
+      - 'alertname="NodeDown"'
+      - 'severity="critical"'
+    target_matchers:
+      - 'alertname=~"ServiceEndpointDown|BlackboxHighLatency|ContainerDown|HostHighCpuUsage.*|HostHighMemoryUsage.*|HostDiskSpaceFilling.*|HostHighNetworkUsage"'
+    equal:
+      - 'environment'
+      - 'node_id'
+
+  # INH-02: Critical ức chế Warning cùng nhóm tài nguyên
+  - source_matchers:
+      - 'severity="critical"'
+      - 'alert_class="resource"'
+    target_matchers:
+      - 'severity="warning"'
+      - 'alert_class="resource"'
+    equal:
+      - 'environment'
+      - 'node_id'
+      - 'alert_group'
+
+  # INH-03: ContainerDown ức chế các cảnh báo Blackbox cùng service_name
+  - source_matchers:
+      - 'alertname="ContainerDown"'
+      - 'severity="critical"'
+    target_matchers:
+      - 'alertname=~"ServiceEndpointDown|BlackboxHighLatency"'
+    equal:
+      - 'environment'
+      - 'cluster'
+      - 'service_name'
+
+# ------------------------------------------------------------------------------
 # Danh sách bộ thu cảnh báo (Receivers)
+# ------------------------------------------------------------------------------
 receivers:
   - name: 'telegram-notifications'
     telegram_configs:
-      - bot_token: '0000000000:AAxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx' # Thay bằng bot_token từ @BotFather
-        chat_id: -1000000000000                                      # Thay bằng chat_id của nhóm/kênh Telegram
+      - bot_token: '${TELEGRAM_BOT_TOKEN}'
+        chat_id: ${TELEGRAM_CHAT_ID}
         parse_mode: 'HTML'
-        send_resolved: true                                          # Gửi thông báo khi sự cố đã được phục hồi
-        message: >-
+        send_resolved: true
+        message: |-
           {{ if eq .Status "firing" }}🔥 <b>[ALARM - SỰ CỐ HẠ TẦNG]</b>{{ else }}✅ <b>[RESOLVED - ĐÃ PHỤC HỒI]</b>{{ end }}
-          
+          <b>Môi trường:</b> <code>{{ .CommonLabels.environment }}</code>
+          <b>Site:</b> <code>{{ .CommonLabels.site }}</code>
+          {{ if .CommonLabels.cluster }}<b>Cluster:</b> <code>{{ .CommonLabels.cluster }}</code>{{ end }}
           <b>Mức độ:</b> <code>{{ .CommonLabels.severity }}</code>
-          <b>Cảnh báo:</b> {{ .CommonAnnotations.summary }}
-          <b>Mô tả:</b> {{ .CommonAnnotations.description }}
           <b>Target:</b> <code>{{ .CommonLabels.instance }}</code>
-          <b>Thời gian:</b> {{ .StartsAt.Format "2006-01-02 15:04:05 UTC" }}
-
+          <b>Node ID:</b> <code>{{ .CommonLabels.node_id }}</code>
+          {{ range .Alerts }}
+          ━━━━━━━━━━━━━━━━━━
+          <b>Cảnh báo:</b> {{ .Annotations.summary }}
+          <b>Mô tả:</b> {{ .Annotations.description }}
+          <b>Thời gian bắt đầu:</b> {{ .StartsAt.Format "2006-01-02 15:04:05 UTC" }}
+          {{ if eq $.Status "resolved" }}<b>Thời gian kết thúc:</b> {{ .EndsAt.Format "2006-01-02 15:04:05 UTC" }}{{ end }}
+          {{ end }}

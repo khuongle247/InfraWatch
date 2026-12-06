@@ -4,6 +4,11 @@ Thư mục này quản lý toàn bộ các kịch bản và mã nguồn kiểm t
 
 ## Phân loại các tầng kiểm thử:
 
+### Prometheus alert rules
+- Fixture `infrastructure/prometheus/tests/alert_rules.test.yml` kiểm tra labels/firing cho toàn bộ 13 rule, probe suppression theo `service_name` và recovery của `ContainerDown`.
+- Chạy từ repository root với `promtool test rules infrastructure/prometheus/tests/alert_rules.test.yml`.
+- Test Alertmanager inhibition riêng qua quy trình xác minh trong `docs/TESTING_CHECKLIST.md`; `promtool` không kiểm thử inhibition.
+
 ### 1. `integration/` (Kiểm thử tích hợp)
 - Kiểm tra tính tương thích và giao tiếp giữa các thành phần phần mềm.
 - Ví dụ:
