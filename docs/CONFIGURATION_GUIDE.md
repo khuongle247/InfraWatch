@@ -88,6 +88,7 @@ Grafana tự động kết nối với Prometheus qua mạng nội bộ Docker:
 url: http://prometheus:9090
 ```
 Không nên đổi URL này thành `localhost:9090` vì container Grafana cần giao tiếp qua tên service trong mạng Docker.
+Giữ `uid` của datasource đồng nhất với UID được tham chiếu trong các panel của dashboard; nếu lệch UID, panel có thể báo `No data` dù Prometheus vẫn có metrics.
 
 ### 3.2. Dashboard Provider (`infrastructure/grafana/provisioning/dashboards/dashboards.yml`)
 Mọi tệp JSON dashboard trong `infrastructure/grafana/dashboards/` được tự động import vào thư mục `InfraWatch`. Dashboard `InfraWatch Overview` cung cấp bộ lọc `environment`, `site`, `cluster`, `node_id`, `service_name`; các query sử dụng canonical labels của dự án.
