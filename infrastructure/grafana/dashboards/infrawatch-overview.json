@@ -280,6 +280,144 @@
       ],
       "title": "HTTP probe latency",
       "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "Prometheus scrape health, separate from Blackbox probe results. Use the job filter to inspect individual scrape jobs.",
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "DOWN"
+                },
+                "1": {
+                  "text": "UP"
+                }
+              }
+            }
+          ],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 24
+      },
+      "id": 7,
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto"
+      },
+      "targets": [
+        {
+          "expr": "up{environment=~\"$environment\",site=~\"$site\",cluster=~\"$cluster\",node_id=~\"$node_id\",job=~\"$job\"}",
+          "instant": true,
+          "legendFormat": "{{job}} / {{instance}}",
+          "refId": "A"
+        }
+      ],
+      "title": "Prometheus scrape target status",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "Freshness for CPU, memory and filesystem metrics exposed by scrapeable Node Exporter targets. No data can mean the target is down; check the scrape target status panel.",
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "STALE"
+                },
+                "1": {
+                  "text": "FRESH"
+                }
+              }
+            }
+          ],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 32
+      },
+      "id": 8,
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto"
+      },
+      "targets": [
+        {
+          "expr": "infrawatch:host_metric_freshness{environment=~\"$environment\",site=~\"$site\",cluster=~\"$cluster\",node_id=~\"$node_id\",job=~\"$job\"}",
+          "instant": true,
+          "legendFormat": "{{node_id}} / {{metric_group}}",
+          "refId": "A"
+        }
+      ],
+      "title": "Essential host metric freshness (30s)",
+      "type": "stat"
     }
   ],
   "refresh": "30s",
@@ -306,6 +444,26 @@
         "query": {
           "query": "label_values(up{job=~\"node-exporter-.*\"}, environment)",
           "refId": "Prometheus-environment-Variable-Query"
+        },
+        "refresh": 2,
+        "type": "query"
+      },
+      {
+        "current": {
+          "selected": true,
+          "text": "All",
+          "value": "$__all"
+        },
+        "definition": "label_values(up{environment=~\"$environment\"}, job)",
+        "includeAll": true,
+        "allValue": ".*",
+        "label": "Job",
+        "multi": true,
+        "name": "job",
+        "options": [],
+        "query": {
+          "query": "label_values(up{environment=~\"$environment\"}, job)",
+          "refId": "Prometheus-job-Variable-Query"
         },
         "refresh": 2,
         "type": "query"
@@ -400,6 +558,6 @@
   "timezone": "browser",
   "title": "InfraWatch Overview",
   "uid": "infrawatch-overview",
-  "version": 1,
+  "version": 2,
   "weekStart": ""
 }
