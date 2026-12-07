@@ -48,6 +48,8 @@ Truy cập `http://localhost:9090/alerts`, xác nhận các rule sau đang đư�
 
 **Host alerts:**
 - `NodeDown`
+- `ScrapeTargetDown` (non-Node-Exporter scrape jobs)
+- `HostMetricsStale` (CPU, RAM, filesystem; 30s freshness window)
 - `HostHighCpuUsageWarning`, `HostHighCpuUsageCritical`
 - `HostHighMemoryUsageWarning`, `HostHighMemoryUsageCritical`
 - `HostDiskSpaceFillingWarning`, `HostDiskSpaceFillingCritical`
@@ -73,10 +75,12 @@ curl -s http://localhost:9090/api/v1/targets | jq '.data.activeTargets[] | {job:
 curl -sG --data-urlencode 'query=probe_success{job=~"blackbox-http|blackbox-tcp"}' http://localhost:9090/api/v1/query | jq '.data.result[] | {service: .metric.service_name, target: .metric.instance, success: .value[1]}'
 ```
 
-Chạy unit tests cho 13 alert rules từ repository root (cần `promtool`):
+Chạy unit tests cho alert rules từ repository root (cần `promtool`):
 ```bash
 promtool test rules infrastructure/prometheus/tests/alert_rules.test.yml
 ```
+
+Fixtures xác nhận scrape target DOWN phát cảnh báo sau 30s, target khỏe không phát cảnh báo, metrics CPU mới không stale và CPU không cập nhật trong 30s phát `HostMetricsStale` với đúng `environment`/`node_id`. Metrics stale chỉ được đánh giá khi scrape target đang UP.
 
 ---
 
@@ -139,6 +143,7 @@ Thực hiện trong lab và dùng Telegram chat thử nghiệm. Tạo alert test
 - **INH-01:** `NodeDown` và alert host/service cùng `environment` + `node_id` phải ức chế target; alert của node khác không bị ảnh hưởng.
 - **INH-02:** critical resource và warning có cùng `environment`, `node_id`, `alert_group` phải ức chế warning; khác `alert_group` hoặc node thì không.
 - **INH-03:** `ContainerDown` phải ức chế `ServiceEndpointDown`/`BlackboxHighLatency` cùng `environment`, `cluster`, `service_name`; đổi service hoặc cluster thì target không bị ức chế.
+- **INH-04:** `ScrapeTargetDown` của job `cadvisor` phải ức chế `ContainerDown` trên cùng `environment`/`node_id`; các scrape target khác không bị ảnh hưởng.
 
 Prometheus `promtool test rules` không kiểm tra Alertmanager inhibition; lưu trạng thái API/ảnh chụp và Telegram notification làm evidence riêng.
 

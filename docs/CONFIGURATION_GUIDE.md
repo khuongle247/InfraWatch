@@ -12,11 +12,20 @@ Mặc định hệ thống thiết lập chu kỳ 15 giây:
 global:
   scrape_interval: 15s      # Khoảng thời gian cào dữ liệu từ exporters
   evaluation_interval: 15s  # Khoảng thời gian đánh giá quy tắc cảnh báo
+  scrape_timeout: 10s       # Thời gian chờ tối đa cho mỗi lần scrape
 ```
 - Nếu muốn giảm tải CPU của Prometheus trong phòng lab nhỏ: tăng lên `30s`.
 - Nếu muốn độ chi tiết cao hơn trong diễn tập sự cố: giảm xuống `10s`.
+- Hiện các scrape jobs đang hoạt động cùng kế thừa chính sách `15s` / `10s`; các target chung một job dùng chung interval và timeout. Chỉ đặt override ở cấp job hoặc tách job khi đã duyệt chính sách khác.
 
-### 1.2. Thêm VM Cloud/DC lab vào danh sách giám sát
+### 1.2. Target health và freshness
+
+- `NodeDown` theo dõi các Node Exporter. `ScrapeTargetDown` theo dõi các scrape jobs khác; `up` phản ánh khả năng Prometheus scrape target, không phải kết quả probe của dịch vụ.
+- `HostMetricsStale` kiểm tra CPU, RAM và filesystem metrics được Node Exporter xuất ra khi target đang scrape được. Recording rule `infrawatch:host_metric_freshness` trả `1` khi metric group có dữ liệu trong 30 giây, `0` khi stale.
+- Cloud/DC vẫn là placeholder cho đến khi endpoint và kết nối được xác nhận; không điền địa chỉ giả.
+- Nếu một target bị xóa khỏi cấu hình thì series `up` cũng biến mất, nên các down rules không phát hiện được việc xóa cấu hình. Hiện chưa có inventory kỳ vọng độc lập; target removal cần được kiểm tra qua review cấu hình.
+
+### 1.3. Thêm VM Cloud/DC lab vào danh sách giám sát
 1. Cài đặt Node Exporter trên VM đích và xác nhận monitoring VM có thể kết nối tới `:9100`.
 2. Thêm địa chỉ đã được xác nhận vào job tương ứng trong `infrastructure/prometheus/prometheus.yml`, giữ đúng target labels:
 ```yaml
