@@ -22,12 +22,12 @@ route:
 # Quy tắc ấn (Inhibition Rules): Tránh spam khi có sự cố liên quan
 # ------------------------------------------------------------------------------
 inhibit_rules:
-  # INH-01: NodeDown ức chế toàn bộ hệ quả trên cùng environment + node_id
+  # INH-01: NodeDown ức chế target/component alerts trên cùng environment + node_id
   - source_matchers:
       - 'alertname="NodeDown"'
       - 'severity="critical"'
     target_matchers:
-      - 'alertname=~"ServiceEndpointDown|BlackboxHighLatency|ContainerDown|HostHighCpuUsage.*|HostHighMemoryUsage.*|HostDiskSpaceFilling.*|HostHighNetworkUsage"'
+      - 'alertname=~"ScrapeTargetDown|ServiceEndpointDown|BlackboxHighLatency|ContainerDown|HostHighCpuUsage.*|HostHighMemoryUsage.*|HostDiskSpaceFilling.*|HostHighNetworkUsage"'
     equal:
       - 'environment'
       - 'node_id'
@@ -54,6 +54,17 @@ inhibit_rules:
       - 'environment'
       - 'cluster'
       - 'service_name'
+
+  # INH-04: Khi cAdvisor không scrape được, ưu tiên alert scrape thay vì heartbeat container phụ thuộc nó.
+  - source_matchers:
+      - 'alertname="ScrapeTargetDown"'
+      - 'job="cadvisor"'
+      - 'severity="critical"'
+    target_matchers:
+      - 'alertname="ContainerDown"'
+    equal:
+      - 'environment'
+      - 'node_id'
 
 # ------------------------------------------------------------------------------
 # Danh sách bộ thu cảnh báo (Receivers)

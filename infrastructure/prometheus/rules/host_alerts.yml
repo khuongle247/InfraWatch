@@ -7,6 +7,96 @@
 groups:
   - name: host_alerts
     rules:
+      # Freshness is limited to configured Node Exporter targets that are scrapeable.
+      - record: infrawatch:host_metric_freshness
+        expr: |
+          sum by (job, instance, environment, site, cluster, node_id) (
+            (
+              (up{job=~"node-exporter-.*"} == 1)
+              * on (job, instance, environment, site, cluster, node_id)
+              (
+                count by (job, instance, environment, site, cluster, node_id) (
+                  present_over_time(node_cpu_seconds_total[30s])
+                ) > bool 0
+              )
+            )
+            or on (job, instance, environment, site, cluster, node_id)
+            ((up{job=~"node-exporter-.*"} == 1) * 0)
+          )
+        labels:
+          metric_group: cpu
+
+      - record: infrawatch:host_metric_freshness
+        expr: |
+          sum by (job, instance, environment, site, cluster, node_id) (
+            (
+              (up{job=~"node-exporter-.*"} == 1)
+              * on (job, instance, environment, site, cluster, node_id)
+              (
+                (
+                  count by (job, instance, environment, site, cluster, node_id) (
+                    present_over_time(node_memory_MemAvailable_bytes[30s])
+                  ) > bool 0
+                )
+                * on (job, instance, environment, site, cluster, node_id)
+                (
+                  count by (job, instance, environment, site, cluster, node_id) (
+                    present_over_time(node_memory_MemTotal_bytes[30s])
+                  ) > bool 0
+                )
+              )
+            )
+            or on (job, instance, environment, site, cluster, node_id)
+            ((up{job=~"node-exporter-.*"} == 1) * 0)
+          )
+        labels:
+          metric_group: memory
+
+      - record: infrawatch:host_metric_freshness
+        expr: |
+          sum by (job, instance, environment, site, cluster, node_id) (
+            (
+              (up{job=~"node-exporter-.*"} == 1)
+              * on (job, instance, environment, site, cluster, node_id)
+              (
+                (
+                  count by (job, instance, environment, site, cluster, node_id) (
+                    present_over_time(node_filesystem_free_bytes[30s])
+                  ) > bool 0
+                )
+                * on (job, instance, environment, site, cluster, node_id)
+                (
+                  count by (job, instance, environment, site, cluster, node_id) (
+                    present_over_time(node_filesystem_size_bytes[30s])
+                  ) > bool 0
+                )
+              )
+            )
+            or on (job, instance, environment, site, cluster, node_id)
+            ((up{job=~"node-exporter-.*"} == 1) * 0)
+          )
+        labels:
+          metric_group: filesystem
+
+      - alert: HostMetricsStale
+        expr: infrawatch:host_metric_freshness == 0
+        labels:
+          severity: warning
+          alert_class: monitoring_health
+        annotations:
+          summary: "Metrics {{ $labels.metric_group }} stale trên {{ $labels.node_id }} [{{ $labels.environment }}]"
+          description: "Các metrics {{ $labels.metric_group }} của {{ $labels.job }} ({{ $labels.instance }}) không được cập nhật trong 30 giây."
+
+      - alert: ScrapeTargetDown
+        expr: up{job!~"node-exporter-.*"} == 0
+        for: 30s
+        labels:
+          severity: critical
+          alert_class: monitoring_health
+        annotations:
+          summary: "Scrape target {{ $labels.job }} DOWN [{{ $labels.environment }}]"
+          description: "Prometheus không scrape được {{ $labels.instance }} của job {{ $labels.job }} trong 30 giây."
+
       # ------------------------------------------------------------------------
       # 1. Node Down — Critical (FR-NODE-003, FR-CLOUD-007, FR-DC-007)
       # ------------------------------------------------------------------------

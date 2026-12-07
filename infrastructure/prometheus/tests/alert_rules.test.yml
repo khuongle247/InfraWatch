@@ -10,6 +10,10 @@ tests:
     input_series:
       - series: 'up{job="node-exporter-local",instance="node-exporter:9100",environment="local",site="lab-site-01",cluster="infrawatch-lab",node_id="monitoring-vm-01",provider="local-virtualization",hostname="InfraWatch-server"}'
         values: '0+0x24'
+      - series: 'up{job="cadvisor",instance="cadvisor:8080",environment="local",site="lab-site-01",cluster="infrawatch-lab",node_id="monitoring-vm-01"}'
+        values: '0+0x24'
+      - series: 'up{job="alertmanager",instance="alertmanager:9093",environment="local",site="lab-site-01",cluster="infrawatch-lab",node_id="monitoring-vm-01"}'
+        values: '1+0x24'
       - series: 'node_cpu_seconds_total{job="node-exporter-local",instance="node-exporter:9100",environment="local",site="lab-site-01",cluster="infrawatch-lab",node_id="monitoring-vm-01",provider="local-virtualization",hostname="InfraWatch-server",cpu="0",mode="idle"}'
         values: '0+1x24'
       - series: 'node_memory_MemAvailable_bytes{job="node-exporter-local",instance="node-exporter:9100",environment="local",site="lab-site-01",cluster="infrawatch-lab",node_id="monitoring-vm-01",provider="local-virtualization",hostname="InfraWatch-server"}'
@@ -36,8 +40,30 @@ tests:
         values: '0+0x24'
       - series: 'probe_duration_seconds{job="blackbox-http",instance="http://grafana:3000/api/health",environment="local",site="lab-site-01",cluster="infrawatch-lab",node_id="monitoring-vm-01",service_name="infrawatch-grafana"}'
         values: '3+0x24'
+      - series: 'probe_success{job="blackbox-http",instance="http://slow.example/health",environment="local",site="lab-site-01",cluster="infrawatch-lab",node_id="monitoring-vm-01",service_name="infrawatch-slow-demo"}'
+        values: '1+0x24'
+      - series: 'probe_duration_seconds{job="blackbox-http",instance="http://slow.example/health",environment="local",site="lab-site-01",cluster="infrawatch-lab",node_id="monitoring-vm-01",service_name="infrawatch-slow-demo"}'
+        values: '3+0x24'
 
     alert_rule_test:
+      - eval_time: 15s
+        alertname: ScrapeTargetDown
+        exp_alerts: []
+      - eval_time: 30s
+        alertname: ScrapeTargetDown
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              alert_class: monitoring_health
+              job: cadvisor
+              instance: cadvisor:8080
+              environment: local
+              site: lab-site-01
+              cluster: infrawatch-lab
+              node_id: monitoring-vm-01
+            exp_annotations:
+              summary: "Scrape target cadvisor DOWN [local]"
+              description: "Prometheus không scrape được cadvisor:8080 của job cadvisor trong 30 giây."
       - eval_time: 6m
         alertname: NodeDown
         exp_alerts:
@@ -235,6 +261,9 @@ tests:
       - eval_time: 7m
         alertname: ContainerDown
         exp_alerts: []
+      - eval_time: 15s
+        alertname: HostMetricsStale
+        exp_alerts: []
       - eval_time: 6m
         alertname: ServiceEndpointDown
         exp_alerts:
@@ -251,6 +280,9 @@ tests:
             exp_annotations:
               summary: "Endpoint http://grafana:3000/api/health DOWN [local]"
               description: "Dịch vụ infrawatch-grafana (http://grafana:3000/api/health) không phản hồi kiểm tra sức khỏe trong 30 giây."
+      - eval_time: 15s
+        alertname: BlackboxHighLatency
+        exp_alerts: []
       - eval_time: 6m
         alertname: BlackboxHighLatency
         exp_alerts:
@@ -258,12 +290,89 @@ tests:
               severity: warning
               alert_class: performance
               job: blackbox-http
-              instance: http://grafana:3000/api/health
+              instance: http://slow.example/health
               environment: local
               site: lab-site-01
               cluster: infrawatch-lab
               node_id: monitoring-vm-01
-              service_name: infrawatch-grafana
+              service_name: infrawatch-slow-demo
             exp_annotations:
-              summary: "Độ trễ probe cao trên http://grafana:3000/api/health"
-              description: "Thời gian phản hồi endpoint http://grafana:3000/api/health vượt quá 2 giây trong 60 giây."
+              summary: "Độ trễ probe cao trên http://slow.example/health"
+              description: "Thời gian phản hồi endpoint http://slow.example/health vượt quá 2 giây trong 60 giây."
+
+  - interval: 15s
+    input_series:
+      - series: 'up{job="node-exporter-local",instance="node-exporter:9100",environment="local",site="lab-site-01",cluster="infrawatch-lab",node_id="monitoring-vm-01"}'
+        values: '1+0x4'
+      - series: 'node_cpu_seconds_total{job="node-exporter-local",instance="node-exporter:9100",environment="local",site="lab-site-01",cluster="infrawatch-lab",node_id="monitoring-vm-01",cpu="0",mode="idle"}'
+        values: '1'
+      - series: 'node_memory_MemAvailable_bytes{job="node-exporter-local",instance="node-exporter:9100",environment="local",site="lab-site-01",cluster="infrawatch-lab",node_id="monitoring-vm-01"}'
+        values: '1'
+      - series: 'node_memory_MemTotal_bytes{job="node-exporter-local",instance="node-exporter:9100",environment="local",site="lab-site-01",cluster="infrawatch-lab",node_id="monitoring-vm-01"}'
+        values: '1+0x4'
+      - series: 'node_filesystem_free_bytes{job="node-exporter-local",instance="node-exporter:9100",environment="local",site="lab-site-01",cluster="infrawatch-lab",node_id="monitoring-vm-01",mountpoint="/data"}'
+        values: '1+0x4'
+      - series: 'node_filesystem_size_bytes{job="node-exporter-local",instance="node-exporter:9100",environment="local",site="lab-site-01",cluster="infrawatch-lab",node_id="monitoring-vm-01",mountpoint="/data"}'
+        values: '1'
+      # Synthetic healthy target verifies labels and freshness remain isolated by environment/node.
+      - series: 'up{job="node-exporter-dc",instance="dc-test:9100",environment="dc",site="lab-site-01",cluster="infrawatch-lab",node_id="dc-vm-01"}'
+        values: '1+0x4'
+      - series: 'node_cpu_seconds_total{job="node-exporter-dc",instance="dc-test:9100",environment="dc",site="lab-site-01",cluster="infrawatch-lab",node_id="dc-vm-01",cpu="0",mode="idle"}'
+        values: '1+0x4'
+      - series: 'node_memory_MemAvailable_bytes{job="node-exporter-dc",instance="dc-test:9100",environment="dc",site="lab-site-01",cluster="infrawatch-lab",node_id="dc-vm-01"}'
+        values: '1+0x4'
+      - series: 'node_memory_MemTotal_bytes{job="node-exporter-dc",instance="dc-test:9100",environment="dc",site="lab-site-01",cluster="infrawatch-lab",node_id="dc-vm-01"}'
+        values: '1+0x4'
+      - series: 'node_filesystem_free_bytes{job="node-exporter-dc",instance="dc-test:9100",environment="dc",site="lab-site-01",cluster="infrawatch-lab",node_id="dc-vm-01",mountpoint="/data"}'
+        values: '1+0x4'
+      - series: 'node_filesystem_size_bytes{job="node-exporter-dc",instance="dc-test:9100",environment="dc",site="lab-site-01",cluster="infrawatch-lab",node_id="dc-vm-01",mountpoint="/data"}'
+        values: '1+0x4'
+    alert_rule_test:
+      - eval_time: 15s
+        alertname: HostMetricsStale
+        exp_alerts: []
+      - eval_time: 30s
+        alertname: HostMetricsStale
+        exp_alerts: []
+      - eval_time: 45s
+        alertname: HostMetricsStale
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              alert_class: monitoring_health
+              metric_group: cpu
+              job: node-exporter-local
+              instance: node-exporter:9100
+              environment: local
+              site: lab-site-01
+              cluster: infrawatch-lab
+              node_id: monitoring-vm-01
+            exp_annotations:
+              summary: "Metrics cpu stale trên monitoring-vm-01 [local]"
+              description: "Các metrics cpu của node-exporter-local (node-exporter:9100) không được cập nhật trong 30 giây."
+          - exp_labels:
+              severity: warning
+              alert_class: monitoring_health
+              metric_group: memory
+              job: node-exporter-local
+              instance: node-exporter:9100
+              environment: local
+              site: lab-site-01
+              cluster: infrawatch-lab
+              node_id: monitoring-vm-01
+            exp_annotations:
+              summary: "Metrics memory stale trên monitoring-vm-01 [local]"
+              description: "Các metrics memory của node-exporter-local (node-exporter:9100) không được cập nhật trong 30 giây."
+          - exp_labels:
+              severity: warning
+              alert_class: monitoring_health
+              metric_group: filesystem
+              job: node-exporter-local
+              instance: node-exporter:9100
+              environment: local
+              site: lab-site-01
+              cluster: infrawatch-lab
+              node_id: monitoring-vm-01
+            exp_annotations:
+              summary: "Metrics filesystem stale trên monitoring-vm-01 [local]"
+              description: "Các metrics filesystem của node-exporter-local (node-exporter:9100) không được cập nhật trong 30 giây."
