@@ -177,6 +177,23 @@ Không đổi tên label trong một bước thiếu kiểm soát: PromQL dashbo
 
 ---
 
+### Đối chiếu metadata SRS với model/schema và Prometheus
+
+Bảng dưới đây đối chiếu các thuộc tính Cloud/DC nêu trong SRS với model/schema và target labels hiện có. Khả năng chứa giá trị trong JSON `metadata` không tự chứng minh dữ liệu đã được ghi, đọc hoặc gắn vào metrics; cần kiểm thử API/persistence và runtime khi có VM thật.
+
+| Thuộc tính SRS | Model/schema hiện tại | Prometheus label hiện tại | Đánh giá và việc còn lại |
+|---|---|---|---|
+| Cloud `provider` | Có field `provider` | Có trên Cloud placeholder (`vmware-lab`) | Có tên field; xác minh giá trị từ môi trường được duyệt trước khi bật target thật. |
+| Cloud `region` | Có field `region` | Chưa có trên Cloud placeholder | Bổ sung label chỉ khi region thật/được duyệt; hiện chưa có runtime mapping. |
+| Cloud `availability_zone` | Chưa có field riêng; JSON `metadata` có thể lưu | Chưa có | Gap mapping; thống nhất khóa metadata/API và quyết định có cần label trước khi triển khai Cloud target. |
+| Cloud `instance_id` | Chưa có field riêng; `node_id` và `ip_address` không tương đương | Chưa có | Gap mapping; giữ riêng định danh provider trong metadata/API, không dùng `instance` hay `node_id` thay thế. |
+| DC `dc_id`, `dc_name` | Có một field `dc`, không biểu diễn rõ đồng thời ID và tên; JSON `metadata` có thể lưu cả hai | Chưa có `dc_id`/`dc_name`; convention hiện dùng `site` cho site | Gap mapping; xác định ý nghĩa của `dc` và canonical labels trước khi ánh xạ, không gộp ID/tên vào `site` nếu khác nghĩa. |
+| DC `rack_id` | Có field `rack` | Canonical label hiện tại là `rack`; DC placeholder dùng `rack-sim-01` | Có candidate mapping `rack_id` → `rack` khi được xác nhận cùng nghĩa; chưa có giá trị/runtime mapping thật. |
+| DC `row` | Chưa có field riêng; JSON `metadata` có thể lưu | Chưa có | Gap mapping; thống nhất khóa metadata/API và chỉ thêm label nếu cần lọc/alert theo hàng. |
+| Cloud/DC `node_id` | Có field `node_id` | Có trên placeholders | Tên field khớp; vẫn cần kiểm tra node IDs duy nhất và nhất quán ở API, scrape target và alert. |
+
+**Trạng thái:** Đây là crosswalk đề xuất, không phải quyết định schema/label đã phê duyệt. Trước khi thêm cột, label, migration hoặc PromQL phụ thuộc metadata, cần chốt mapping với owner SRS/API và cập nhật model, CRUD/API tests, target labels, dashboards, rules và runbook đồng bộ. Hiện Cloud/DC scrape targets vẫn rỗng nên chưa thể tuyên bố metadata runtime đã hoàn tất.
+
 ## 8. Các bước áp dụng và tiêu chí xác nhận
 
 1. Xác nhận `site`, `region`, `cluster`, `rack` và `node_id` thực tế; không đưa IP/credential nhạy cảm vào tài liệu.

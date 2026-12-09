@@ -32,7 +32,7 @@ Truy cập `http://localhost:9090/targets`, xác nhận các job local bắt bu�
 | alertmanager | `alertmanager:9093` |
 | blackbox-exporter | `blackbox-exporter:9115` |
 | cadvisor | `cadvisor:8080` |
-| blackbox-http | backend `/health`, frontend `/`, Prometheus `/-/healthy`, Grafana `/api/health` |
+| blackbox-http | Prometheus `/-/healthy`, Grafana `/api/health` |
 | blackbox-tcp | node-exporter:9100, cadvisor:8080, alertmanager:9093, blackbox-exporter:9115 |
 
 **Lệnh kiểm tra nhanh:**
@@ -115,7 +115,7 @@ Kiểm tra nhóm Telegram đã nhận được tin nhắn định dạng HTML.
 |----------|--------|----------------|
 | Tải CPU cao | `bash scripts/chaos/high-cpu.sh 60 2` | `HostHighCpuUsageWarning`/`HostHighCpuUsageCritical` (firing → resolved) |
 | Ổ cứng đầy | `bash scripts/chaos/disk-usage.sh 1024` | `HostDiskSpaceFilling` (firing → resolved) |
-| Dừng container | `bash scripts/chaos/service-down.sh infrawatch-backend 90` | `ContainerDown` (firing → resolved); probe alert cùng service bị ức chế theo INH-03 |
+| Dừng container | `bash scripts/chaos/service-down.sh infrawatch-grafana 90` | `ContainerDown` (firing → resolved); probe alert cùng service bị ức chế theo INH-03 |
 
 **Tiêu chí thành công:**
 - Nhận được tin nhắn **FIRING** trong ngưỡng MTTD đã xác định cho alert đang kiểm thử; ghi nhận riêng mọi trường hợp vượt mục tiêu.
