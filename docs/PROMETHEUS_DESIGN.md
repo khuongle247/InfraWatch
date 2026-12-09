@@ -42,7 +42,8 @@ Chín scrape jobs được định nghĩa trong `infrastructure/prometheus/prome
 | Network Receive Bytes/s | `node_network_receive_bytes_total` | `rate(node_network_receive_bytes_total{device!~"lo\|veth.*\|br-.*\|docker0"}[5m])` |
 | Network Transmit Bytes/s | `node_network_transmit_bytes_total` | `rate(node_network_transmit_bytes_total{device!~"lo\|veth.*\|br-.*\|docker0"}[5m])` |
 | Load Average 1m | `node_load1` | `node_load1` |
-| Target Up | `up` | `up{job=~"node-exporter-.*"}` |
+| Target Up | `up` | `up` (all configured scrape jobs; Cloud/DC placeholders have no active series) |
+| Host metric freshness | `infrawatch:host_metric_freshness` | Per Node Exporter, `1` means CPU, memory, or filesystem metrics were present within `30s`; `0` means stale |
 
 ### 2.2. Metrics Container (cAdvisor)
 
@@ -70,6 +71,8 @@ Chín scrape jobs được định nghĩa trong `infrastructure/prometheus/prome
 | Alert | Expression | Ngưỡng | For | Severity | Class | Alert Group |
 |-------|------------|--------|-----|----------|-------|-------------|
 | `NodeDown` | `up{job=~"node-exporter-.*"} == 0` | `= 0` | `30s` | `critical` | `availability` | — |
+| `ScrapeTargetDown` | `up{job!~"node-exporter-.*"} == 0` | `= 0` | `30s` | `critical` | `monitoring_health` | — |
+| `HostMetricsStale` | `infrawatch:host_metric_freshness == 0` | Required metric absent for `30s` | Immediate | `warning` | `monitoring_health` | `metric_group` |
 | `HostHighCpuUsageWarning` | CPU utilization by `instance,environment,site,cluster,node_id` > 80 | `> 80%` | `60s` | `warning` | `resource` | `cpu` |
 | `HostHighCpuUsageCritical` | CPU utilization by `instance,environment,site,cluster,node_id` > 90 | `> 90%` | `30s` | `critical` | `resource` | `cpu` |
 | `HostHighMemoryUsageWarning` | `(1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100 > 85` | `> 85%` | `60s` | `warning` | `resource` | `memory` |
@@ -91,7 +94,7 @@ Chín scrape jobs được định nghĩa trong `infrastructure/prometheus/prome
 | Alert | Expression | Ngưỡng | For | Severity | Ghi chú |
 |-------|------------|--------|-----|----------|---------|
 | `ServiceEndpointDown` | `probe_success == 0 unless on(environment,cluster,service_name)` matching stale container heartbeat | `= 0` | `30s` | `critical` | `availability`; avoids duplicate local container/probe outage alerts |
-| `BlackboxHighLatency` | `probe_duration_seconds{job="blackbox-http"} > 2 unless on(environment,cluster,service_name)` matching stale container heartbeat | `> 2s` | `60s` | `warning` | `performance`; suppresses latency when the matching container heartbeat is stale |
+| `BlackboxHighLatency` | `probe_duration_seconds{job="blackbox-http"} > 2 and probe_success == 1`, excluding stale container heartbeat | `> 2s` | `60s` | `warning` | `performance`; only reports latency for successful probes |
 
 ---
 
@@ -114,9 +117,10 @@ Chín scrape jobs được định nghĩa trong `infrastructure/prometheus/prome
 
 | Mã quy tắc | Source Alert (`critical`) | Target Alert bị ẩn | Nhãn đối chiếu (`equal`) | Mục đích |
 |------------|---------------------------|--------------------|--------------------------|----------|
-| **INH-01** | `NodeDown` | `ServiceEndpointDown`, `BlackboxHighLatency`, `ContainerDown`, host resource alerts | `environment`, `node_id` | Khi cả node mất kết nối, ẩn toàn bộ cảnh báo container, endpoint và tài nguyên trên node đó |
+| **INH-01** | `NodeDown` | `ScrapeTargetDown`, `ServiceEndpointDown`, `BlackboxHighLatency`, `ContainerDown`, host resource alerts | `environment`, `node_id` | Khi cả node mất kết nối, ẩn toàn bộ cảnh báo scrape, container, endpoint và tài nguyên trên node đó |
 | **INH-02** | `severity="critical"` và `alert_class="resource"` | `severity="warning"` và `alert_class="resource"` | `environment`, `node_id`, `alert_group` | Khi tài nguyên cùng loại trên cùng node chạm mức Critical, ẩn Warning |
 | **INH-03** | `ContainerDown` | `ServiceEndpointDown`, `BlackboxHighLatency` | `environment`, `cluster`, `service_name` | Khi container đã dừng, ẩn cảnh báo probe của đúng service |
+| **INH-04** | `ScrapeTargetDown` với `job="cadvisor"` | `ContainerDown` | `environment`, `node_id` | Khi cAdvisor không scrape được, ưu tiên cảnh báo scrape thay vì các heartbeat container phụ thuộc cAdvisor |
 
 ---
 
@@ -127,7 +131,7 @@ Chín scrape jobs được định nghĩa trong `infrastructure/prometheus/prome
 | `docker-compose.yml` | Khởi chạy monitoring stack. Service `alertmanager` dùng `entrypoint` chạy `sed` để thay `${TELEGRAM_BOT_TOKEN}` và `${TELEGRAM_CHAT_ID}` từ `.env` sang `/tmp/alertmanager.yml` |
 | `infrastructure/prometheus/blackbox.yml` | Cấu hình module kiểm tra `http_2xx` và `tcp_connect` |
 | `infrastructure/prometheus/prometheus.yml` | Định nghĩa 9 scrape jobs và target labels chuẩn hóa |
-| `infrastructure/prometheus/rules/host_alerts.yml` | 8 quy tắc cảnh báo cho tài nguyên máy chủ (Host) |
+| `infrastructure/prometheus/rules/host_alerts.yml` | 10 alert rules cho Node Exporter/target health và tài nguyên host, cùng freshness recording rules |
 | `infrastructure/prometheus/rules/container_alerts.yml` | 3 quy tắc cảnh báo cho Docker Container |
 | `infrastructure/prometheus/rules/blackbox_alerts.yml` | 2 quy tắc cảnh báo cho HTTP/TCP Endpoints |
 | `infrastructure/alertmanager/alertmanager.yml.example` | Template cấu hình Alertmanager (sử dụng biến môi trường, không hardcode token) |
@@ -142,7 +146,7 @@ Chín scrape jobs được định nghĩa trong `infrastructure/prometheus/prome
 docker exec infrawatch-prometheus promtool check config /etc/prometheus/prometheus.yml
 docker exec infrawatch-prometheus promtool check rules /etc/prometheus/rules/*.yml
 
-# 2. Chạy unit tests (trên máy có promtool, từ repository root)
+# 2. Chạy unit tests, bao gồm target down và freshness (từ repository root)
 promtool test rules infrastructure/prometheus/tests/alert_rules.test.yml
 
 # 3. Reload nóng Prometheus sau khi sửa prometheus.yml hoặc rules/*.yml
@@ -152,6 +156,6 @@ docker exec infrawatch-prometheus kill -HUP 1
 docker compose up -d --force-recreate alertmanager
 docker exec infrawatch-alertmanager amtool check-config /tmp/alertmanager.yml
 
-# 5. Kiểm tra danh sách targets và rule groups đang hoạt động qua API
+# 5. Kiểm tra danh sách targets, labels và rule groups đang hoạt động qua API
 curl -s http://localhost:9090/api/v1/targets | jq '.data.activeTargets[].labels.job'
 curl -s http://localhost:9090/api/v1/rules | jq '.data.groups[].name'

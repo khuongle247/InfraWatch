@@ -31,7 +31,11 @@ groups:
       # ------------------------------------------------------------------------
       - alert: BlackboxHighLatency
         expr: |
-          probe_duration_seconds{job="blackbox-http"} > 2
+          (
+            probe_duration_seconds{job="blackbox-http"} > 2
+            and on(job, instance)
+            (probe_success{job="blackbox-http"} == 1)
+          )
           unless on(environment, cluster, service_name)
           label_replace(
             (time() - last_over_time(container_last_seen{name=~"/?infrawatch-.*"}[10m])) > 25,

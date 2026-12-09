@@ -113,7 +113,7 @@ Mỗi alert cần có `severity` và `alert_class`. `alert_group` dùng cho nhó
 | `availability` | Node/container/service không phản hồi hoặc không còn heartbeat | `NodeDown`, `ContainerDown`, `ServiceEndpointDown` | `critical` | Không bắt buộc |
 | `resource` | Host/container sử dụng tài nguyên vượt ngưỡng | `HostHighCpuUsageWarning/Critical`, `HostHighMemoryUsageWarning/Critical`, `HostDiskSpaceFillingWarning/Critical`, `HostHighNetworkUsage`, `ContainerHighCpuUsage`, `ContainerHighMemoryUsage` | `warning` hoặc `critical` theo rule | `cpu`, `memory`, `disk`, `network` |
 | `performance` | Probe/service còn phản hồi nhưng latency vượt ngưỡng | `BlackboxHighLatency` | `warning` | `latency` |
-| `monitoring_health` | Thành phần giám sát/exporter không scrape được hoặc mất health | Chưa có alert riêng đầy đủ; đánh giá bổ sung `PrometheusTargetDown`/các alert tương ứng | `warning` hoặc `critical` theo mức ảnh hưởng | Theo component nếu cần |
+| `monitoring_health` | Thành phần giám sát/exporter không scrape được hoặc metrics thiết yếu stale | `ScrapeTargetDown`, `HostMetricsStale` | `critical` (target down), `warning` (metrics stale) | `metric_group` cho freshness |
 
 Không thêm `alert_group` giống nhau cho các alert không cùng loại tài nguyên chỉ để khớp label. `alert_group` dùng cho INH-02; `alert_class` phục vụ lọc/tổng hợp dashboard và routing theo loại sự cố.
 
@@ -126,6 +126,10 @@ labels:
 ```
 
 `environment`, `site`, `cluster`, `node_id`, `instance` và `service_name` nên được giữ từ series đầu vào khi có ý nghĩa. Với alert tài nguyên, thêm `alert_group` (ví dụ `cpu`). Tránh hardcode `environment: local`/`node_id` trong alert rule có mục tiêu chạy cho cả ba môi trường.
+
+`ScrapeTargetDown` theo dõi các scrape jobs ngoài Node Exporter; `NodeDown` tiếp tục theo dõi Node Exporter. Với Blackbox, scrape `up` biểu thị Prometheus scrape được exporter/probe job, còn `probe_success` biểu thị endpoint đích phản hồi.
+
+`HostMetricsStale` chỉ áp dụng cho Node Exporter đang scrape được và kiểm tra CPU, RAM cùng các metrics filesystem được target xuất ra. `infrawatch:host_metric_freshness` có giá trị `1` khi dữ liệu hiện diện trong 30 giây, `0` khi stale; label `metric_group` phân biệt `cpu`, `memory`, `filesystem`.
 
 ---
 
