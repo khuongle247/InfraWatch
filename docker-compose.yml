@@ -165,6 +165,7 @@ services:
     restart: unless-stopped
     environment:
       - ENVIRONMENT=${ENVIRONMENT:-development}
+      - DATABASE_URL=${DATABASE_URL:-}
       - PROMETHEUS_URL=${PROMETHEUS_URL:-http://prometheus:9090}
       - ALERTMANAGER_URL=${ALERTMANAGER_URL:-http://alertmanager:9093}
     ports:
@@ -179,8 +180,8 @@ services:
   # ----------------------------------------------------------------------------
   frontend:
     build:
-      context: ./infrastructure/docker
-      dockerfile: Dockerfile.dashboard
+      context: .
+      dockerfile: infrastructure/docker/Dockerfile.dashboard
     container_name: infrawatch-frontend
     restart: unless-stopped
     environment:
