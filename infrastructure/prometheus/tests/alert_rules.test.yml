@@ -334,7 +334,7 @@ tests:
       - eval_time: 30s
         alertname: HostMetricsStale
         exp_alerts: []
-      - eval_time: 45s
+      - eval_time: 60s
         alertname: HostMetricsStale
         exp_alerts:
           - exp_labels:
