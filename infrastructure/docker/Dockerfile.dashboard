@@ -12,13 +12,13 @@ FROM node:18-alpine AS builder
 WORKDIR /app
 
 # Copy dependency specifications
-COPY ../../frontend/package.json ./
+COPY frontend/package.json ./
 
 # Install dependencies
 RUN npm install
 
 # Copy source code
-COPY ../../frontend ./
+COPY frontend/ ./
 
 # Build production bundle
 RUN npm run build
