@@ -56,3 +56,24 @@ class NotificationChannelType(str, Enum):
     EMAIL = "EMAIL"
     WEBHOOK = "WEBHOOK"
     SLACK = "SLACK"
+
+class NodeStatus(str, Enum):
+    UP = "UP"
+    DOWN = "DOWN"
+    UNKNOWN = "UNKNOWN"
+
+
+class ContainerStatus(str, Enum):
+    RUNNING = "RUNNING"
+    EXITED = "EXITED"
+    PAUSED = "PAUSED"
+    RESTARTING = "RESTARTING"
+    DEAD = "DEAD"
+    UNKNOWN = "UNKNOWN"
+
+
+class ServiceStatus(str, Enum):
+    UP = "UP"
+    DOWN = "DOWN"
+    DEGRADED = "DEGRADED"
+    UNKNOWN = "UNKNOWN"

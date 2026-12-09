@@ -19,9 +19,10 @@ async def test_list_environments_success_with_prometheus(client, seed_environmen
             json={
                 "status": "success",
                 "data": {
+                    "resultType": "matrix",
                     "result": [
-                        {"metric": {"node_id": "aws-web-01"}, "value": [now_ts, "1"]},
-                        {"metric": {"node_id": "aws-db-01"}, "value": [now_ts, "0"]},
+                        {"metric": {"node_id": "aws-web-01"}, "values": [[now_ts, "1"]]},
+                        {"metric": {"node_id": "aws-db-01"}, "values": [[now_ts, "0"]]},
                     ]
                 },
             },
@@ -68,7 +69,7 @@ async def test_list_environments_invalid_sort_422(client):
 async def test_get_environment_detail_and_404(client, seed_environments):
     """Test API-002: Xem chi tiết môi trường và trường hợp không tồn tại (404)."""
     respx.get(f"{settings.PROMETHEUS_URL}/api/v1/query").mock(
-        return_value=httpx.Response(200, json={"status": "success", "data": {"result": []}})
+        return_value=httpx.Response(200, json={"status": "success", "data": {"resultType": "matrix", "result": []}})
     )
 
     env_id = seed_environments["onprem"].id
@@ -86,7 +87,7 @@ async def test_get_environment_detail_and_404(client, seed_environments):
 async def test_update_environment_and_conflict_409(client, seed_environments):
     """Test API-003: Cập nhật môi trường thành công và lỗi trùng tên 409 CONFLICT."""
     respx.get(f"{settings.PROMETHEUS_URL}/api/v1/query").mock(
-        return_value=httpx.Response(200, json={"status": "success", "data": {"result": []}})
+        return_value=httpx.Response(200, json={"status": "success", "data": {"resultType": "matrix", "result": []}})
     )
 
     cloud_env = seed_environments["cloud"]

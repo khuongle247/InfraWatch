@@ -1,5 +1,5 @@
 from typing import List, Union
-from pydantic import AnyHttpUrl, field_validator
+from pydantic import PositiveFloat, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -9,6 +9,9 @@ class Settings(BaseSettings):
     ENVIRONMENT: str = "development"
     API_V1_STR: str = "/api/v1"
     DEBUG: bool = False
+    AUTH_ENABLED: bool = False
+    JWT_SECRET_KEY: SecretStr | None = None
+    SERVICE_LATENCY_WARNING_MS: PositiveFloat | None = None
 
 
     DATABASE_URL: str 
@@ -20,6 +23,7 @@ class Settings(BaseSettings):
 
     # Prometheus Integration Settings
     PROMETHEUS_URL: str = "http://prometheus:9090"
+    PROMETHEUS_NODE_JOB_REGEX: str = "node-exporter-(local|cloud|dc)"
     ALERTMANAGER_URL: str = "http://alertmanager:9093"
 
     # CORS Origins (Allow requests from frontend dashboard)

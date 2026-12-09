@@ -1,6 +1,9 @@
 from datetime import datetime
 from typing import Optional
 from uuid import UUID
+
+from .common import UTCDateTime
+from .enums import ContainerStatus
 from pydantic import BaseModel, ConfigDict, Field
 
 
@@ -28,3 +31,9 @@ class ContainerResponse(ContainerBase):
     updated_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
+
+class ContainerItem(ContainerResponse):
+    status: ContainerStatus
+    started_at: UTCDateTime | None = None
+    created_at: UTCDateTime
+    updated_at: UTCDateTime

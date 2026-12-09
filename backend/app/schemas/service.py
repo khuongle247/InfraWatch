@@ -2,7 +2,8 @@ from datetime import datetime
 from typing import Optional
 from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field
-from .enums import ServiceProtocol
+from .common import UTCDateTime
+from .enums import ServiceProtocol, ServiceStatus
 
 
 # --- services ---
@@ -55,3 +56,12 @@ class ServiceContainerLink(BaseModel):
     created_at: Optional[datetime] = None
 
     model_config = ConfigDict(from_attributes=True)
+
+class ServiceItem(ServiceBase):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    environment_id: UUID
+    status: ServiceStatus
+    created_at: UTCDateTime
+    updated_at: UTCDateTime
