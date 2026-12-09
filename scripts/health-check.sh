@@ -16,9 +16,25 @@ SERVICES=(
     "Node-Exporter:http://localhost:9100"
     "cAdvisor:http://localhost:8080/healthz"
     "Grafana:http://localhost:3001/api/health"
-    "Backend-API:http://localhost:8000/health"
-    "Frontend-Web:http://localhost:3000"
     "Blackbox-Exporter:http://localhost:9115"
+)
+
+EXPECTED_ALERTS=(
+    NodeDown
+    ScrapeTargetDown
+    HostMetricsStale
+    HostHighCpuUsageWarning
+    HostHighCpuUsageCritical
+    HostHighMemoryUsageWarning
+    HostHighMemoryUsageCritical
+    HostDiskSpaceFillingWarning
+    HostDiskSpaceFillingCritical
+    HostHighNetworkUsage
+    ContainerHighCpuUsage
+    ContainerHighMemoryUsage
+    ContainerDown
+    ServiceEndpointDown
+    BlackboxHighLatency
 )
 
 TOTAL=0
@@ -69,15 +85,58 @@ else
             fi
         done
 
+        MISSING_IDENTITY_LABELS="$(jq -r '
+            .data.activeTargets[]?
+            | select(
+                (.labels.environment // "") == "" or
+                (.labels.site // "") == "" or
+                (.labels.cluster // "") == "" or
+                (.labels.node_id // "") == ""
+              )
+            | "\(.labels.job // "unknown")@\(.labels.instance // "unknown")"
+        ' <<<"$TARGETS_JSON")"
+        if [ -z "$MISSING_IDENTITY_LABELS" ]; then
+            record_result "Prometheus target identity labels" 1
+        else
+            echo "$MISSING_IDENTITY_LABELS" | sed 's/^/   - /'
+            record_result "Prometheus target identity labels" 0
+        fi
+
+        MISSING_SERVICE_LABELS="$(jq -r '
+            .data.activeTargets[]?
+            | select(
+                (.labels.job == "blackbox-http" or .labels.job == "blackbox-tcp") and
+                (.labels.service_name // "") == ""
+              )
+            | "\(.labels.job)@\(.labels.instance // "unknown")"
+        ' <<<"$TARGETS_JSON")"
+        if [ -z "$MISSING_SERVICE_LABELS" ]; then
+            record_result "Blackbox target service_name labels" 1
+        else
+            echo "$MISSING_SERVICE_LABELS" | sed 's/^/   - /'
+            record_result "Blackbox target service_name labels" 0
+        fi
+
         RULES_JSON="$(curl -fsS --max-time 5 'http://localhost:9090/api/v1/rules?type=alert' 2>/dev/null)"
         if [ -z "$RULES_JSON" ]; then
             record_result "Prometheus rules API unavailable" 0
         else
             RULE_COUNT="$(jq -r '[.data.groups[]?.rules[]? | select(.type == "alerting")] | length' <<<"$RULES_JSON")"
-            if [ "$RULE_COUNT" -ge 13 ]; then
-                record_result "Prometheus alert rules loaded ($RULE_COUNT)" 1
+            MISSING_ALERTS=()
+            for alert in "${EXPECTED_ALERTS[@]}"; do
+                if ! jq -e --arg alert "$alert" '
+                    [.data.groups[]?.rules[]? | select(.type == "alerting") | .name]
+                    | index($alert) != null
+                ' <<<"$RULES_JSON" >/dev/null; then
+                    MISSING_ALERTS+=("$alert")
+                fi
+            done
+
+            if [ "${#MISSING_ALERTS[@]}" -eq 0 ]; then
+                record_result "Prometheus alert catalogue loaded ($RULE_COUNT rules)" 1
             else
-                record_result "Prometheus alert rules loaded ($RULE_COUNT; expected at least 13)" 0
+                echo "   Missing alerts: ${MISSING_ALERTS[*]}"
+                record_result "Prometheus alert catalogue incomplete ($RULE_COUNT rules)" 0
             fi
         fi
 
