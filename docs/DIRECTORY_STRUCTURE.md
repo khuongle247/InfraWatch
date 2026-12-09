@@ -58,7 +58,7 @@ InfraWatch/
 │   ├── grafana/                   # Cấu hình tự động khởi tạo Grafana (Provisioning)
 │   │   ├── provisioning/
 │   │   │   ├── datasources/       # Tự động nạp Prometheus Datasource
-│   │   │   │   └── prometheus.yml
+│   │   │   │   └── prometheus-datasource.yml
 │   │   │   └── dashboards/        # Tự động nạp các tệp Dashboard JSON
 │   │   │       └── dashboards.yml
 │   │   │

@@ -35,12 +35,12 @@ class Environment(Base, UUIDPrimaryKeyMixin, TimestampMixin):
         JSONB,
         nullable=False,
         default=dict,
-        server_default=text("'{}'::jsonb"),
+        server_default=text("'{}'::jsonb")
     )
 
     # Relationships
-    nodes: Mapped[list["Node"]] = relationship(back_populates="environment")
-    services: Mapped[list["Service"]] = relationship(back_populates="environment")
+    nodes: Mapped[list["Node"]] = relationship(back_populates="environment", lazy="selectin")
+    services: Mapped[list["Service"]] = relationship(back_populates="environment", lazy="selectin")
 
 
 class Node(Base, UUIDPrimaryKeyMixin, TimestampMixin, SoftDeleteMixin):

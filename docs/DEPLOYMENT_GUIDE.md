@@ -15,6 +15,7 @@ Tài liệu này cung cấp quy trình từng bước để cài đặt và tri�
 ### Yêu cầu phần mềm:
 - Docker Engine version 24.0 trở lên.
 - Docker Compose version 2.20 trở lên.
+- `jq` để chạy đầy đủ các kiểm tra Targets API, rule và Blackbox trong health-check.
 - Quyền quản trị `sudo` trên máy chủ.
 - Kết nối Internet (để kéo Docker images và gửi tin nhắn qua Telegram API).
 
@@ -42,7 +43,7 @@ chmod +x scripts/*.sh scripts/chaos/*.sh
    TELEGRAM_BOT_TOKEN=1234567890:ABCdefGhIJKlmNoPQRsTUVwxyZ
    TELEGRAM_CHAT_ID=-1001234567890
    ```
-3. Cập nhật file cấu hình `infrastructure/alertmanager/alertmanager.yml` tương ứng với thông tin Telegram của bạn.
+3. Compose thay `${TELEGRAM_BOT_TOKEN}` và `${TELEGRAM_CHAT_ID}` từ `.env` khi khởi động Alertmanager. Không tạo hoặc cập nhật file `alertmanager.yml` riêng.
 
 ### Bước 4: Khởi chạy toàn bộ hệ thống
 ```bash
@@ -69,6 +70,13 @@ Nếu tất cả các dịch vụ trả về `OK`, bạn có thể truy cập c�
 - **Grafana Dashboard:** `http://<IP_MAY_CHU>:3001` (Tài khoản: `admin` / `admin`)
 - **Prometheus UI:** `http://<IP_MAY_CHU>:9090`
 - **Alertmanager UI:** `http://<IP_MAY_CHU>:9093`
+
+Health-check cũng xác nhận các scrape jobs local đang `UP`, alert rules đã load và Blackbox trả kết quả probe. Các job Cloud/DC vẫn là placeholder cho đến khi điền địa chỉ VM.
+
+Sau khi cập nhật cấu hình hoặc `.env`, áp dụng bằng:
+```bash
+docker compose up -d --force-recreate alertmanager
+```
 
 ---
 

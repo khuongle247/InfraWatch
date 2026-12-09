@@ -1,0 +1,269 @@
+rule_files:
+  - ../rules/host_alerts.yml
+  - ../rules/container_alerts.yml
+  - ../rules/blackbox_alerts.yml
+
+evaluation_interval: 15s
+
+tests:
+  - interval: 15s
+    input_series:
+      - series: 'up{job="node-exporter-local",instance="node-exporter:9100",environment="local",site="lab-site-01",cluster="infrawatch-lab",node_id="monitoring-vm-01",provider="local-virtualization",hostname="InfraWatch-server"}'
+        values: '0+0x24'
+      - series: 'node_cpu_seconds_total{job="node-exporter-local",instance="node-exporter:9100",environment="local",site="lab-site-01",cluster="infrawatch-lab",node_id="monitoring-vm-01",provider="local-virtualization",hostname="InfraWatch-server",cpu="0",mode="idle"}'
+        values: '0+1x24'
+      - series: 'node_memory_MemAvailable_bytes{job="node-exporter-local",instance="node-exporter:9100",environment="local",site="lab-site-01",cluster="infrawatch-lab",node_id="monitoring-vm-01",provider="local-virtualization",hostname="InfraWatch-server"}'
+        values: '40+0x24'
+      - series: 'node_memory_MemTotal_bytes{job="node-exporter-local",instance="node-exporter:9100",environment="local",site="lab-site-01",cluster="infrawatch-lab",node_id="monitoring-vm-01",provider="local-virtualization",hostname="InfraWatch-server"}'
+        values: '1000+0x24'
+      - series: 'node_filesystem_free_bytes{job="node-exporter-local",instance="node-exporter:9100",environment="local",site="lab-site-01",cluster="infrawatch-lab",node_id="monitoring-vm-01",provider="local-virtualization",hostname="InfraWatch-server",device="/dev/sda1",fstype="ext4",mountpoint="/"}'
+        values: '40+0x24'
+      - series: 'node_filesystem_size_bytes{job="node-exporter-local",instance="node-exporter:9100",environment="local",site="lab-site-01",cluster="infrawatch-lab",node_id="monitoring-vm-01",provider="local-virtualization",hostname="InfraWatch-server",device="/dev/sda1",fstype="ext4",mountpoint="/"}'
+        values: '1000+0x24'
+      - series: 'node_network_receive_bytes_total{job="node-exporter-local",instance="node-exporter:9100",environment="local",site="lab-site-01",cluster="infrawatch-lab",node_id="monitoring-vm-01",provider="local-virtualization",hostname="InfraWatch-server",device="eth0"}'
+        values: '0+2000000000x24'
+      - series: 'container_cpu_usage_seconds_total{instance="cadvisor:8080",environment="local",site="lab-site-01",cluster="infrawatch-lab",node_id="monitoring-vm-01",name="infrawatch-backend"}'
+        values: '0+20x24'
+      - series: 'container_memory_working_set_bytes{instance="cadvisor:8080",environment="local",site="lab-site-01",cluster="infrawatch-lab",node_id="monitoring-vm-01",name="infrawatch-backend"}'
+        values: '600000000+0x24'
+      - series: 'container_last_seen{instance="cadvisor:8080",environment="local",site="lab-site-01",cluster="infrawatch-lab",node_id="monitoring-vm-01",name="infrawatch-backend"}'
+        values: '0+0x26 405'
+      - series: 'probe_success{job="blackbox-http",instance="http://backend:8000/health",environment="local",site="lab-site-01",cluster="infrawatch-lab",node_id="monitoring-vm-01",service_name="infrawatch-backend"}'
+        values: '0+0x24'
+      - series: 'probe_duration_seconds{job="blackbox-http",instance="http://backend:8000/health",environment="local",site="lab-site-01",cluster="infrawatch-lab",node_id="monitoring-vm-01",service_name="infrawatch-backend"}'
+        values: '3+0x24'
+      - series: 'probe_success{job="blackbox-http",instance="http://grafana:3000/api/health",environment="local",site="lab-site-01",cluster="infrawatch-lab",node_id="monitoring-vm-01",service_name="infrawatch-grafana"}'
+        values: '0+0x24'
+      - series: 'probe_duration_seconds{job="blackbox-http",instance="http://grafana:3000/api/health",environment="local",site="lab-site-01",cluster="infrawatch-lab",node_id="monitoring-vm-01",service_name="infrawatch-grafana"}'
+        values: '3+0x24'
+
+    alert_rule_test:
+      - eval_time: 6m
+        alertname: NodeDown
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              alert_class: availability
+              job: node-exporter-local
+              instance: node-exporter:9100
+              environment: local
+              site: lab-site-01
+              cluster: infrawatch-lab
+              node_id: monitoring-vm-01
+              provider: local-virtualization
+              hostname: InfraWatch-server
+            exp_annotations:
+              summary: "Node monitoring-vm-01 DOWN [local]"
+              description: "Target node-exporter:9100 trong môi trường local không phản hồi trong 30 giây."
+      - eval_time: 6m
+        alertname: HostHighCpuUsageWarning
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              alert_class: resource
+              alert_group: cpu
+              instance: node-exporter:9100
+              environment: local
+              site: lab-site-01
+              cluster: infrawatch-lab
+              node_id: monitoring-vm-01
+            exp_annotations:
+              summary: "CPU cao trên node-exporter:9100 [local]"
+              description: "Máy chủ node-exporter:9100 (instance: node-exporter:9100) CPU sử dụng vượt quá 80% trong 60 giây."
+      - eval_time: 6m
+        alertname: HostHighCpuUsageCritical
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              alert_class: resource
+              alert_group: cpu
+              instance: node-exporter:9100
+              environment: local
+              site: lab-site-01
+              cluster: infrawatch-lab
+              node_id: monitoring-vm-01
+            exp_annotations:
+              summary: "CPU Critical trên node-exporter:9100 [local]"
+              description: "Máy chủ node-exporter:9100 (instance: node-exporter:9100) CPU sử dụng vượt quá 90% trong 30 giây."
+      - eval_time: 6m
+        alertname: HostHighMemoryUsageWarning
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              alert_class: resource
+              alert_group: memory
+              instance: node-exporter:9100
+              job: node-exporter-local
+              environment: local
+              site: lab-site-01
+              cluster: infrawatch-lab
+              node_id: monitoring-vm-01
+              provider: local-virtualization
+              hostname: InfraWatch-server
+            exp_annotations:
+              summary: "RAM cao trên node-exporter:9100 [local]"
+              description: "Máy chủ node-exporter:9100 RAM sử dụng vượt quá 85% trong 60 giây."
+      - eval_time: 6m
+        alertname: HostHighMemoryUsageCritical
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              alert_class: resource
+              alert_group: memory
+              instance: node-exporter:9100
+              job: node-exporter-local
+              environment: local
+              site: lab-site-01
+              cluster: infrawatch-lab
+              node_id: monitoring-vm-01
+              provider: local-virtualization
+              hostname: InfraWatch-server
+            exp_annotations:
+              summary: "RAM Critical trên node-exporter:9100 [local]"
+              description: "Máy chủ node-exporter:9100 RAM sử dụng vượt quá 95% trong 30 giây."
+      - eval_time: 6m
+        alertname: HostDiskSpaceFillingWarning
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              alert_class: resource
+              alert_group: disk
+              instance: node-exporter:9100
+              job: node-exporter-local
+              environment: local
+              site: lab-site-01
+              cluster: infrawatch-lab
+              node_id: monitoring-vm-01
+              provider: local-virtualization
+              hostname: InfraWatch-server
+              device: /dev/sda1
+              fstype: ext4
+              mountpoint: /
+            exp_annotations:
+              summary: "Ổ cứng thấp trên node-exporter:9100 [local]"
+              description: "Phân vùng / trên node-exporter:9100 sử dụng vượt quá 85% trong 60 giây."
+      - eval_time: 6m
+        alertname: HostDiskSpaceFillingCritical
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              alert_class: resource
+              alert_group: disk
+              instance: node-exporter:9100
+              job: node-exporter-local
+              environment: local
+              site: lab-site-01
+              cluster: infrawatch-lab
+              node_id: monitoring-vm-01
+              provider: local-virtualization
+              hostname: InfraWatch-server
+              device: /dev/sda1
+              fstype: ext4
+              mountpoint: /
+            exp_annotations:
+              summary: "Ổ cứng cực kỳ thấp trên node-exporter:9100 [local]"
+              description: "Phân vùng / trên node-exporter:9100 sử dụng vượt quá 95% trong 30 giây."
+      - eval_time: 6m
+        alertname: HostHighNetworkUsage
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              alert_class: resource
+              alert_group: network
+              instance: node-exporter:9100
+              job: node-exporter-local
+              environment: local
+              site: lab-site-01
+              cluster: infrawatch-lab
+              node_id: monitoring-vm-01
+              provider: local-virtualization
+              hostname: InfraWatch-server
+              device: eth0
+            exp_annotations:
+              summary: "Lưu lượng mạng nhận cao trên node-exporter:9100 [local]"
+              description: "Interface mạng trên node-exporter:9100 nhận dữ liệu vượt quá 100 MB/s trong 120 giây."
+      - eval_time: 6m
+        alertname: ContainerHighCpuUsage
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              alert_class: resource
+              alert_group: cpu
+              name: infrawatch-backend
+              instance: cadvisor:8080
+              environment: local
+              site: lab-site-01
+              cluster: infrawatch-lab
+              node_id: monitoring-vm-01
+              service_name: infrawatch-backend
+            exp_annotations:
+              summary: "CPU container cao trên infrawatch-backend"
+              description: "Container infrawatch-backend sử dụng vượt quá 1 CPU core trong 60 giây."
+      - eval_time: 6m
+        alertname: ContainerHighMemoryUsage
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              alert_class: resource
+              alert_group: memory
+              name: infrawatch-backend
+              instance: cadvisor:8080
+              environment: local
+              site: lab-site-01
+              cluster: infrawatch-lab
+              node_id: monitoring-vm-01
+              service_name: infrawatch-backend
+            exp_annotations:
+              summary: "RAM container cao trên infrawatch-backend"
+              description: "Container infrawatch-backend sử dụng RAM vượt quá 512 MiB trong 60 giây."
+      - eval_time: 6m
+        alertname: ContainerDown
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              alert_class: availability
+              name: infrawatch-backend
+              instance: cadvisor:8080
+              environment: local
+              site: lab-site-01
+              cluster: infrawatch-lab
+              node_id: monitoring-vm-01
+              service_name: infrawatch-backend
+            exp_annotations:
+              summary: "ContainerDown trên infrawatch-backend"
+              description: "Container infrawatch-backend mất heartbeat hơn 25 giây; điều kiện này được duy trì thêm 30 giây trước khi cảnh báo."
+      - eval_time: 7m
+        alertname: ContainerDown
+        exp_alerts: []
+      - eval_time: 6m
+        alertname: ServiceEndpointDown
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              alert_class: availability
+              job: blackbox-http
+              instance: http://grafana:3000/api/health
+              environment: local
+              site: lab-site-01
+              cluster: infrawatch-lab
+              node_id: monitoring-vm-01
+              service_name: infrawatch-grafana
+            exp_annotations:
+              summary: "Endpoint http://grafana:3000/api/health DOWN [local]"
+              description: "Dịch vụ infrawatch-grafana (http://grafana:3000/api/health) không phản hồi kiểm tra sức khỏe trong 30 giây."
+      - eval_time: 6m
+        alertname: BlackboxHighLatency
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              alert_class: performance
+              job: blackbox-http
+              instance: http://grafana:3000/api/health
+              environment: local
+              site: lab-site-01
+              cluster: infrawatch-lab
+              node_id: monitoring-vm-01
+              service_name: infrawatch-grafana
+            exp_annotations:
+              summary: "Độ trễ probe cao trên http://grafana:3000/api/health"
+              description: "Thời gian phản hồi endpoint http://grafana:3000/api/health vượt quá 2 giây trong 60 giây."

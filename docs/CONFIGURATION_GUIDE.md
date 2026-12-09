@@ -16,25 +16,31 @@ global:
 - Nếu muốn giảm tải CPU của Prometheus trong phòng lab nhỏ: tăng lên `30s`.
 - Nếu muốn độ chi tiết cao hơn trong diễn tập sự cố: giảm xuống `10s`.
 
-### 1.2. Thêm một máy chủ Linux mới vào danh sách giám sát
-Để giám sát thêm một máy chủ Linux khác ngoài host hiện tại:
-1. Cài đặt Node Exporter trên máy chủ đích (ví dụ IP: `192.168.1.50`).
-2. Mở file `infrastructure/prometheus/prometheus.yml`, thêm target vào job `node-exporter`:
+### 1.2. Thêm VM Cloud/DC lab vào danh sách giám sát
+1. Cài đặt Node Exporter trên VM đích và xác nhận monitoring VM có thể kết nối tới `:9100`.
+2. Thêm địa chỉ đã được xác nhận vào job tương ứng trong `infrastructure/prometheus/prometheus.yml`, giữ đúng target labels:
 ```yaml
-  - job_name: 'node-exporter'
+  - job_name: 'node-exporter-cloud'
     static_configs:
-      - targets: 
-          - 'node-exporter:9100'        # Máy chủ cục bộ
-          - '192.168.1.50:9100'         # Máy chủ từ xa
+      - targets: ['<CLOUD_VM_ADDRESS>:9100']
+        labels:
+          environment: 'cloud'
+          site: 'lab-site-01'
+          cluster: 'infrawatch-lab'
+          node_id: 'cloud-vm-01'
+          provider: 'vmware-lab'
 ```
+Với VM DC dùng job `node-exporter-dc`, `environment: 'dc'`, `node_id: 'dc-vm-01'` và `rack: 'rack-sim-01'` nếu rack mô phỏng được sử dụng. Không gán AWS region/provider cho VM mô phỏng.
 3. Nạp lại cấu hình Prometheus mà không cần dừng container:
 ```bash
 curl -X POST http://localhost:9090/-/reload
 ```
 
+Probe targets dùng service mapping tường minh trong cùng file; gán `service_name` ổn định và `node_id` của node sở hữu service. Với Compose, dùng cổng container (frontend `:80`, Grafana `:3000`), không dùng host-published port.
+
 ---
 
-## 2. Cấu hình Alertmanager & Telegram (`infrastructure/alertmanager/alertmanager.yml`)
+## 2. Cấu hình Alertmanager & Telegram (`.env` và `infrastructure/alertmanager/alertmanager.yml.example`)
 
 ### 2.1. Lấy thông tin Telegram Bot Token và Chat ID
 1. **Tạo Bot:** Mở ứng dụng Telegram, tìm bot `@BotFather`, gửi lệnh `/newbot` và làm theo hướng dẫn để nhận API Token.
@@ -45,19 +51,21 @@ curl -X POST http://localhost:9090/-/reload
    - Tìm giá trị `"chat":{"id": -100xxxxxxxxxx}`.
 
 ### 2.2. Tùy biến định dạng tin nhắn Telegram
-Trong tệp cấu hình `alertmanager.yml`, bạn có thể tùy biến mẫu thông báo qua trường `message`:
+Compose đọc `alertmanager.yml.example`, thay token/chat ID từ `.env` vào file tạm trong container rồi chạy Alertmanager. Sửa template `message` trong file `.example` nếu cần; không lưu secret trực tiếp vào file cấu hình:
 ```yaml
 receivers:
   - name: 'telegram-notifications'
     telegram_configs:
-      - bot_token: '<YOUR_BOT_TOKEN>'
-        chat_id: <YOUR_CHAT_ID>
+      - bot_token: '${TELEGRAM_BOT_TOKEN}'
+        chat_id: ${TELEGRAM_CHAT_ID}
         parse_mode: 'HTML'
         send_resolved: true
         message: >-
           {{ if eq .Status "firing" }}🔥 <b>[SỰ CỐ HẠ TẦNG PHÁT HIỆN]</b>{{ else }}✅ <b>[SỰ CỐ ĐÃ ĐƯỢC GIẢI QUYẾT]</b>{{ end }}
           <b>Tên cảnh báo:</b> {{ .CommonLabels.alertname }}
           <b>Mức độ:</b> {{ .CommonLabels.severity }}
+          <b>Site:</b> {{ .CommonLabels.site }}
+          {{ if .CommonLabels.cluster }}<b>Cluster:</b> {{ .CommonLabels.cluster }}{{ end }}
           <b>Chi tiết:</b> {{ .CommonAnnotations.description }}
 ```
 
@@ -65,7 +73,7 @@ receivers:
 
 ## 3. Cấu hình Grafana Provisioning
 
-### 3.1. Datasource (`infrastructure/grafana/provisioning/datasources/prometheus.yml`)
+### 3.1. Datasource (`infrastructure/grafana/provisioning/datasources/prometheus-datasource.yml`)
 Grafana tự động kết nối với Prometheus qua mạng nội bộ Docker:
 ```yaml
 url: http://prometheus:9090
@@ -73,5 +81,5 @@ url: http://prometheus:9090
 Không nên đổi URL này thành `localhost:9090` vì container Grafana cần giao tiếp qua tên service trong mạng Docker.
 
 ### 3.2. Dashboard Provider (`infrastructure/grafana/provisioning/dashboards/dashboards.yml`)
-Mọi tệp JSON dashboard đặt trong thư mục `infrastructure/grafana/dashboards/` sẽ tự động được import vào thư mục "InfraWatch" trên giao diện Grafana mỗi khi container khởi động hoặc sau mỗi 30 giây.
+Mọi tệp JSON dashboard trong `infrastructure/grafana/dashboards/` được tự động import vào thư mục `InfraWatch`. Dashboard `InfraWatch Overview` cung cấp bộ lọc `environment`, `site`, `cluster`, `node_id`, `service_name`; các query sử dụng canonical labels của dự án.
 
