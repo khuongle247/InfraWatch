@@ -1,12 +1,9 @@
-import time
 from typing import Any
 from uuid import UUID
-import httpx
 from fastapi import HTTPException, status
 from sqlalchemy import asc, desc, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.config import settings
 from app.models.infrastructure import (Environment, Node)
 from app.schemas.environment import (
     EnvironmentDetail,
@@ -15,66 +12,17 @@ from app.schemas.environment import (
     NodeCounts,
 )
 
-STALE_THRESHOLD_SECONDS = 120
+from app.services.node_telemetry import NodeTelemetry, PrometheusClient
+
 
 async def _fetch_node_statuses_from_prometheus() -> tuple[dict[str, str] | None, list[dict[str, str]]]:
-    """
-        Truy vấn Prometheus API (/api/v1/query?query=up{job="node"}) để lấy trạng thái mới nhất của các node.
-        Áp dụng Degraded Mode (Mục 2.3) và Quy tắc suy diễn trạng thái (Mục 9.2).
-    """
-    warnings: list[dict[str, str]] = []
-    prometheus_url = f"{settings.PROMETHEUS_URL}/api/v1/query"
-
-    try:
-        # Timeout mặc định 5s theo Mục 2.3
-        async with httpx.AsyncClient(timeout=5.0) as client:
-            response = await client.get(prometheus_url, params={"query": 'up{job="node"}'})
-            response.raise_for_status()
-            payload = response.json()
-
-        if payload.get("status") != "success":
-            raise ValueError("Prometheus trả về trạng thái không thành công.")
-
-        results = payload.get("data", {}).get("result", [])
-        now_ts = time.time()
-        node_status_map: dict[str, str] = {}
-
-        for item in results:
-            metric_labels = item.get("metric", {})
-            # Khớp khóa định danh node_id hoặc instance (Mục 1.3)
-            node_key = metric_labels.get("node_id") or metric_labels.get("instance")
-            if not node_key:
-                continue
-
-            value_pair = item.get("value", [])  # [timestamp, "1" | "0"]
-            if len(value_pair) < 2:
-                node_status_map[node_key] = "UNKNOWN"
-                continue
-
-            sample_ts = float(value_pair[0])
-            up_val = str(value_pair[1])
-
-            # Kiểm tra ngưỡng stale > 120 giây (Mục 9.2)
-            if (now_ts - sample_ts) > STALE_THRESHOLD_SECONDS:
-                node_status_map[node_key] = "UNKNOWN"
-            elif up_val == "1":
-                node_status_map[node_key] = "UP"
-            elif up_val == "0":
-                node_status_map[node_key] = "DOWN"
-            else:
-                node_status_map[node_key] = "UNKNOWN"
-
-        return node_status_map, warnings
-
-    except Exception:
-        # Degraded Mode (Mục 2.3): Không sập API, gắn warning và đặt trạng thái UNKNOWN
-        warnings.append(
-            {
-                "code": "PROMETHEUS_UNAVAILABLE",
-                "message": "Không truy vấn được Prometheus; trạng thái node được đặt UNKNOWN.",
-            }
-        )
-        return None, warnings
+    telemetry = NodeTelemetry(PrometheusClient())
+    samples = await telemetry.nodes()
+    statuses = (
+        {key: telemetry.node_status(samples, key).value for key in samples}
+        if samples is not None else None
+    )
+    return statuses, [warning.model_dump() for warning in telemetry.warnings]
 
 
 async def _calculate_node_counts_by_env(
