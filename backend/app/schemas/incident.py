@@ -28,6 +28,13 @@ class IncidentEventCreate(BaseModel):
     to_status: Optional[IncidentStatus] = None
     note: Optional[str] = None
 
+    @model_validator(mode="after")
+    def validate_transition(self) -> "IncidentEventCreate":
+        if self.event_type in {IncidentEventType.STATUS_CHANGED, IncidentEventType.REOPENED}:
+            if self.from_status is None or self.to_status is None or self.from_status == self.to_status:
+                raise ValueError("Sự kiện chuyển trạng thái cần hai trạng thái khác nhau")
+        return self
+
 
 class IncidentEventResponse(IncidentEventCreate):
     id: int  # BIGSERIAL
@@ -62,7 +69,7 @@ class IncidentUpdate(BaseModel):
 
     @model_validator(mode="after")
     def validate_resolution_note(self) -> "IncidentUpdate":
-        if self.status == IncidentStatus.RESOLVED and not (self.resolution_note and self.resolution_note.strip()):
+        if self.status == IncidentStatus.RESOLVED and len((self.resolution_note or "").strip()) < 5:
             raise ValueError("Bắt buộc phải nhập resolution_note khi chuyển trạng thái sự cố sang RESOLVED")
         return self
 

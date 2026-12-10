@@ -3,7 +3,10 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.dependencies import get_db
+from app.api.dependencies import get_current_user, get_db
+from app.core.exceptions import AppForbiddenError
+from app.models.enums import UserRoleEnum
+from app.models.user import User
 from app.schemas.environment import (
     EnvironmentDetail,
     EnvironmentSummary,
@@ -120,9 +123,13 @@ async def update_environment(
     payload: EnvironmentUpdateRequest,
     request: Request,
     db: AsyncSession = Depends(get_db),
-    # Chỉ ADMIN, CLOUD_OPERATOR, ONPREM_OPERATOR được phép cập nhật 
-    #current_user=Depends(require_roles(["ADMIN", "CLOUD_OPERATOR", "ONPREM_OPERATOR"])),
+    current_user: User | None = Depends(get_current_user),
 ):
+    if current_user and current_user.role not in {
+        UserRoleEnum.ADMIN, UserRoleEnum.CLOUD_OPERATOR, UserRoleEnum.ONPREM_OPERATOR,
+    }:
+        raise AppForbiddenError()
+
     # Loại bỏ các trường không được gửi lên (None) để thực hiện Partial Update
     update_data = payload.model_dump(exclude_unset=True)
 
@@ -130,6 +137,8 @@ async def update_environment(
         db=db,
         env_id=id,
         update_data=update_data,
+        request_id=UUID(request.state.request_id),
+        actor_id=current_user.id if current_user else None,
     )
 
     return SingleResponse(

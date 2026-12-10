@@ -1,15 +1,15 @@
 from datetime import datetime
-from typing import Any, Optional
+from typing import Any, Literal, Optional
 from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field
 from .enums import AlertState, Severity
 
 
 class AlertHistoryBase(BaseModel):
-    fingerprint: str = Field(..., max_length=64)
+    fingerprint: str = Field(pattern=r"^[0-9A-Fa-f]{16}$")
     alertname: str = Field(..., max_length=150)
     severity: Severity
-    status: AlertState
+    status: Literal[AlertState.FIRING, AlertState.RESOLVED]
     instance: str = Field(..., max_length=255)
     summary: str
     description: Optional[str] = None
@@ -26,7 +26,7 @@ class AlertHistoryCreate(AlertHistoryBase):
 
 
 class AlertHistoryUpdate(BaseModel):
-    status: Optional[AlertState] = None
+    status: Literal[AlertState.FIRING, AlertState.RESOLVED] | None = None
     ends_at: Optional[datetime] = None
 
 

@@ -4,6 +4,7 @@ from typing import Any
 
 from sqlalchemy import (
     BigInteger,
+    CheckConstraint,
     DateTime,
     Enum,
     ForeignKey,
@@ -25,6 +26,10 @@ from .enums import IncidentEventTypeEnum, IncidentStatusEnum, SeverityEnum
 class Incident(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     __tablename__ = "incidents"
     __table_args__ = (
+        CheckConstraint(
+            "status <> 'RESOLVED' OR (resolution_note IS NOT NULL AND length(btrim(resolution_note)) >= 5)",
+            name="ck_incidents_resolution_note",
+        ),
         Index("idx_incidents_env_status_created", "environment_id", "status", desc("created_at")),
     )
 
@@ -72,7 +77,7 @@ class Incident(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     events: Mapped[list["IncidentEvent"]] = relationship(
         back_populates="incident",
         cascade="all, delete-orphan",
-        order_by="IncidentEvent.created_at.asc()",
+        order_by=lambda: (IncidentEvent.created_at.asc(), IncidentEvent.id.asc()),
     )
 
 
@@ -112,6 +117,11 @@ class IncidentAlert(Base, UUIDPrimaryKeyMixin):
 class IncidentEvent(Base, CreatedAtMixin):
     __tablename__ = "incident_events"
     __table_args__ = (
+        CheckConstraint(
+            "event_type NOT IN ('STATUS_CHANGED', 'REOPENED') OR "
+            "(from_status IS NOT NULL AND to_status IS NOT NULL AND from_status <> to_status)",
+            name="ck_incident_events_transition",
+        ),
         Index("idx_incident_events_incident_created", "incident_id", asc("created_at")),
     )
 

@@ -1,7 +1,7 @@
 import uuid
 from typing import Any
 
-from sqlalchemy import BigInteger, Boolean, ForeignKey, Index, String, text
+from sqlalchemy import BigInteger, Boolean, CheckConstraint, ForeignKey, Index, String, text
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -33,6 +33,12 @@ class AuditLog(Base, CreatedAtMixin):
 
 class NotificationChannel(Base, UUIDPrimaryKeyMixin, CreatedAtMixin):
     __tablename__ = "notification_channels"
+    __table_args__ = (
+        CheckConstraint(
+            "channel_type IN ('TELEGRAM', 'EMAIL', 'WEBHOOK', 'SLACK')",
+            name="ck_notification_channels_type",
+        ),
+    )
 
     name: Mapped[str] = mapped_column(String(100), unique=True, nullable=False)
     channel_type: Mapped[str] = mapped_column(String(30), nullable=False)

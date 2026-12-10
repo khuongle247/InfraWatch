@@ -1,0 +1,32 @@
+name: infrawatch-clean-migration
+
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: ${CLEAN_POSTGRES_DB:-infra_watch_clean}
+      POSTGRES_USER: ${CLEAN_POSTGRES_USER:-infrawatch_clean}
+      POSTGRES_PASSWORD: ${CLEAN_POSTGRES_PASSWORD:?Set CLEAN_POSTGRES_PASSWORD}
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - clean_migration_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", 'pg_isready -h 127.0.0.1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+
+  backend:
+    build:
+      context: ./backend
+    environment:
+      DATABASE_URL: &clean_database_url "postgresql+asyncpg://${CLEAN_POSTGRES_USER:-infrawatch_clean}:${CLEAN_POSTGRES_PASSWORD_URI:?Set CLEAN_POSTGRES_PASSWORD_URI}@postgres:5432/${CLEAN_POSTGRES_DB:-infra_watch_clean}"
+      ALEMBIC_DATABASE_URL: *clean_database_url
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  clean_migration_postgres_data:

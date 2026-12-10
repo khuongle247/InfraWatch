@@ -17,7 +17,7 @@ app = FastAPI()
 
 @app.middleware("http")
 async def add_test_request_id(request: Request, call_next):
-    request.state.request_id = "test-req-12345"
+    request.state.request_id = "00000000-0000-4000-8000-000000000001"
     return await call_next(request)
 
 
@@ -88,7 +88,7 @@ async def test_list_environments_success(client: AsyncClient):
         body = response.json()
         assert len(body["data"]) == 1
         assert body["data"][0]["name"] == "prod-aws-ap-southeast-1"
-        assert body["meta"]["request_id"] == "test-req-12345"
+        assert body["meta"]["request_id"] == "00000000-0000-4000-8000-000000000001"
         assert body["meta"]["pagination"] == {
             "page": 2,
             "page_size": 10,
