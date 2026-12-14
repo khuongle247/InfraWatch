@@ -210,7 +210,7 @@ class NodeService:
         containers = await self.select_all(statement)
         samples = await self.telemetry.nodes() if containers else {}
         parent_status = self.telemetry.node_status(samples, node.node_id)
-        telemetry = await self.telemetry.containers() if parent_status == "UP" else (None, None)
+        telemetry = await self.telemetry.containers() if parent_status == "UP" else (None, None, None)
         rows = [
             (container, self.telemetry.container_status(
                 telemetry, parent_status, (node.node_id, container.runtime_id)

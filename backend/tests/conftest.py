@@ -1,4 +1,9 @@
 import uuid
+import os
+from pathlib import Path
+
+from alembic import command
+from alembic.config import Config
 import pytest
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
@@ -8,38 +13,65 @@ from sqlalchemy.pool import NullPool
 
 from app.main import app
 from app.api.dependencies import get_db
-from app.models.infrastructure import Base, Environment, Node
+from app.models.infrastructure import Environment, Node
 from app.schemas.environment import EnvironmentType
 
 # Dùng database test riêng
-TEST_DATABASE_URL = "postgresql+asyncpg://postgres:123456@localhost:5432/infra_watch_test"
+TEST_DATABASE_URL = os.getenv(
+    "TEST_DATABASE_URL", "postgresql+asyncpg://postgres:123456@localhost:5432/infra_watch_test"
+)
 
+TEST_SCHEMA = f"infrawatch_test_{uuid.uuid4().hex}"
 engine_test = create_async_engine(
     TEST_DATABASE_URL,
-    poolclass=NullPool, 
-    future=True,
+    poolclass=NullPool,
 )
-TestingSessionLocal = sessionmaker(engine_test, class_=AsyncSession, expire_on_commit=False)
+schema_engine = create_async_engine(
+    TEST_DATABASE_URL,
+    poolclass=NullPool,
+    connect_args={"server_settings": {"search_path": TEST_SCHEMA}},
+)
+TestingSessionLocal = sessionmaker(
+    class_=AsyncSession, expire_on_commit=False, join_transaction_mode="create_savepoint"
+)
 
 
 @pytest_asyncio.fixture(scope="session", autouse=True)
 async def setup_database():
-    """Tạo bảng trước khi chạy toàn bộ test suite và xóa sau khi xong."""
+    """Run the real migration lifecycle in a fresh, disposable schema."""
     async with engine_test.begin() as conn:
-        await conn.run_sync(Base.metadata.create_all)
-    yield
-    async with engine_test.begin() as conn:
-        await conn.run_sync(Base.metadata.drop_all)
+        await conn.exec_driver_sql(f'CREATE SCHEMA "{TEST_SCHEMA}"')
+
+    def migrate(connection, migration, revision=None):
+        config = Config(Path(__file__).resolve().parents[1] / "alembic.ini")
+        config.attributes["connection"] = connection
+        if revision is None:
+            migration(config)
+        else:
+            migration(config, revision)
+
+    try:
+        async with schema_engine.begin() as conn:
+            await conn.run_sync(migrate, command.upgrade, "head")
+            await conn.run_sync(migrate, command.check)
+        yield
+    finally:
+        async with schema_engine.begin() as conn:
+            await conn.run_sync(migrate, command.downgrade, "base")
+            await conn.exec_driver_sql("DROP TABLE IF EXISTS alembic_version")
+        async with engine_test.begin() as conn:
+            await conn.exec_driver_sql(f'DROP SCHEMA "{TEST_SCHEMA}"')
+        await schema_engine.dispose()
+        await engine_test.dispose()
 
 
 @pytest_asyncio.fixture
 async def db_session():
     """Mỗi test case chạy trong 1 transaction riêng và rollback sau khi xong."""
-    async with engine_test.connect() as connection:
+    async with schema_engine.connect() as connection:
         transaction = await connection.begin()
-        session = TestingSessionLocal(bind=connection)
-        yield session
-        await session.close()
+        async with TestingSessionLocal(bind=connection, info={"schema": TEST_SCHEMA}) as session:
+            yield session
         await transaction.rollback()
 
 

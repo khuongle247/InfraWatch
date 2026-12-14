@@ -1,9 +1,10 @@
 from fastapi import APIRouter
-from app.api.v1.endpoints import environments, nodes
+from app.api.v1.endpoints import environments, nodes, webhooks
 
 api_router = APIRouter()
 api_router.include_router(environments.router, prefix="/environments", tags=["Environments"])
 api_router.include_router(nodes.router)
+api_router.include_router(webhooks.router)
 
 # ------------------------------------------------------------------------------
 # API v1 Router Registration

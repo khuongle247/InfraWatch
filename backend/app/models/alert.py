@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import DateTime, Enum, ForeignKey, Index, String, Text, desc, text
+from sqlalchemy import CheckConstraint, DateTime, Enum, ForeignKey, Index, String, Text, UniqueConstraint, desc, text
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -13,6 +13,9 @@ from .enums import AlertStateEnum, SeverityEnum
 class AlertHistory(Base, UUIDPrimaryKeyMixin, CreatedAtMixin):
     __tablename__ = "alert_history"
     __table_args__ = (
+        CheckConstraint("status IN ('FIRING', 'RESOLVED')", name="ck_alert_history_status"),
+        CheckConstraint("fingerprint ~ '^[0-9A-Fa-f]{16}$'", name="ck_alert_history_fingerprint"),
+        UniqueConstraint("fingerprint", "starts_at", name="uq_alert_history_occurrence"),
         Index("idx_alert_history_fingerprint_status", "fingerprint", "status"),
         Index("idx_alert_history_env_starts_at", "environment_id", desc("starts_at")),
     )

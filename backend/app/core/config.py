@@ -11,6 +11,7 @@ class Settings(BaseSettings):
     DEBUG: bool = False
     AUTH_ENABLED: bool = False
     JWT_SECRET_KEY: SecretStr | None = None
+    ALERTMANAGER_WEBHOOK_TOKEN: SecretStr | None = None
     SERVICE_LATENCY_WARNING_MS: PositiveFloat | None = None
 
 

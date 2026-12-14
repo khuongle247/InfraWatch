@@ -1,0 +1,2978 @@
+{
+  "capture": {
+    "captured_at": "2026-12-11T22:50:39+07:00",
+    "branch": "feat/infrastructure-db-integration",
+    "commit": "9bbb292",
+    "source_database": "infra_watch_clean",
+    "alembic_revision": "0002_integrity",
+    "capture_base_url": "http://127.0.0.1:18080",
+    "api_prefix": "/api/v1",
+    "health": {
+      "status": "healthy",
+      "service": "InfraWatch Backend API",
+      "version": "0.1.0",
+      "environment": "test"
+    },
+    "capture_mechanism": "HTTP responses from FastAPI backed by a disposable PostgreSQL clone of test seed",
+    "live_prometheus": {
+      "url": "http://127.0.0.1:9090/-/ready",
+      "observation": "ConnectError: [WinError 10061] No connection could be made because the target machine actively refused it"
+    },
+    "telemetry_modes": {
+      "degraded": "Dedicated loopback upstream unreachable during capture",
+      "controlled_metrics": "Running backend supplied by controlled Prometheus HTTP fixture with aligned labels",
+      "controlled_mismatch": "Running backend supplied by controlled fixture with aws-web-01 labelled environment=dc and region=eu-west-1"
+    },
+    "fixtures": {
+      "node_ids": [
+        "aws-web-01",
+        "dc-web-01"
+      ],
+      "container_prefix": "qa-stage4-container-",
+      "container_runtime_id": "qa-stage4-runtime",
+      "service_prefix": "qa-stage4-service-"
+    },
+    "seed_profile": "AWS Cloud description and metadata reset to scripts/seed-local-cloud-dc.sql on the clone before capture; source contained prior QA edits.",
+    "source_snapshot_unchanged": true,
+    "capture_database_removed": true,
+    "references": {
+      "srs": "InfraWatch - SRS.docx, UI-002/003/004, TC-018, TC-022, FR-ENV-004/005, DR-010, NFR-018",
+      "api_contract": "API_Contract.docx, §3 Host API; runtime OpenAPI prefix /api/v1",
+      "field_mapping": "environment_node_field_mapping.md",
+      "qa_cases": "../reports/environment_node_test_cases.csv"
+    },
+    "results": {
+      "executed": 48,
+      "pass": 47,
+      "fail": 1
+    }
+  },
+  "seed": {
+    "environment_ids": {
+      "AWS Cloud": "e4c9d421-8f11-4e1d-ac33-3fddbff5104b",
+      "HCM Core DC": "463c8e57-a4ef-469c-a537-dcea2b8004dc",
+      "Local Server": "125b4a02-b745-49af-b07a-5238a543e792"
+    },
+    "node_ids": {
+      "aws-db-01": "ede3a865-c2cb-4fa9-b269-5c2e5841d837",
+      "aws-web-01": "c2f86918-2bbc-4711-8365-af8548470940",
+      "dc-db-01": "dbeeb667-03c0-4dfb-ad9e-3720eec87b41",
+      "dc-web-01": "02bd3ca7-ae5a-4695-bacf-7bdf3b36fbda",
+      "local-node-01": "e5a962b4-bf65-4c1b-abe3-f5168e0069a1"
+    },
+    "node_ids_by_environment": {
+      "Local Server": [
+        "local-node-01"
+      ],
+      "AWS Cloud": [
+        "aws-db-01",
+        "aws-web-01"
+      ],
+      "HCM Core DC": [
+        "dc-db-01",
+        "dc-web-01"
+      ]
+    }
+  },
+  "endpoints": {
+    "API-001": {
+      "route": "GET /api/v1/environments",
+      "examples": [
+        {
+          "case_id": "ENV-001-LIST",
+          "srs": "TC-018",
+          "api_id": "API-001",
+          "title": "Danh sách Environment đã seed",
+          "primary_example": true,
+          "telemetry_mode": "degraded",
+          "request": {
+            "method": "GET",
+            "path": "/api/v1/environments",
+            "query": {}
+          },
+          "expected": {
+            "http_status": 200,
+            "response": "3 Environment đúng UUID/type; totals Local=1, Cloud=2, DC=2"
+          },
+          "response": {
+            "http_status": 200,
+            "headers": {
+              "content-type": "application/json",
+              "x-request-id": "43767042-1797-4825-b736-fb189da45dfb"
+            },
+            "json": {
+              "data": [
+                {
+                  "id": "e4c9d421-8f11-4e1d-ac33-3fddbff5104b",
+                  "name": "AWS Cloud",
+                  "type": "CLOUD",
+                  "description": "Sample AWS environment",
+                  "node_counts": {
+                    "total": 2,
+                    "up": 0,
+                    "down": 0,
+                    "unknown": 2
+                  },
+                  "created_at": "2026-12-10T12:18:20.697066Z",
+                  "updated_at": "2026-12-11T15:50:20.141651Z"
+                },
+                {
+                  "id": "463c8e57-a4ef-469c-a537-dcea2b8004dc",
+                  "name": "HCM Core DC",
+                  "type": "ON_PREM",
+                  "description": "Sample data center",
+                  "node_counts": {
+                    "total": 2,
+                    "up": 0,
+                    "down": 0,
+                    "unknown": 2
+                  },
+                  "created_at": "2026-12-10T12:18:20.697066Z",
+                  "updated_at": "2026-12-10T12:18:20.697066Z"
+                },
+                {
+                  "id": "125b4a02-b745-49af-b07a-5238a543e792",
+                  "name": "Local Server",
+                  "type": "ON_PREM",
+                  "description": "Local test host",
+                  "node_counts": {
+                    "total": 1,
+                    "up": 0,
+                    "down": 0,
+                    "unknown": 1
+                  },
+                  "created_at": "2026-12-10T12:18:20.697066Z",
+                  "updated_at": "2026-12-10T12:18:20.697066Z"
+                }
+              ],
+              "meta": {
+                "request_id": "43767042-1797-4825-b736-fb189da45dfb",
+                "pagination": {
+                  "page": 1,
+                  "page_size": 20,
+                  "total_items": 3,
+                  "total_pages": 1
+                },
+                "warnings": [
+                  {
+                    "code": "PROMETHEUS_UNAVAILABLE",
+                    "message": "Không truy vấn được dữ liệu giám sát từ Prometheus."
+                  }
+                ]
+              }
+            }
+          },
+          "actual": "AWS Cloud CLOUD=2; HCM Core DC ON_PREM=2; Local Server ON_PREM=1",
+          "result": "PASS"
+        },
+        {
+          "case_id": "ENV-001-BAD-TYPE",
+          "srs": "",
+          "api_id": "API-001",
+          "title": "Environment type sai enum",
+          "primary_example": false,
+          "telemetry_mode": "degraded",
+          "request": {
+            "method": "GET",
+            "path": "/api/v1/environments",
+            "query": {
+              "type": "DC"
+            }
+          },
+          "expected": {
+            "http_status": 422,
+            "response": "VALIDATION_ERROR"
+          },
+          "response": {
+            "http_status": 422,
+            "headers": {
+              "content-type": "application/json",
+              "x-request-id": "389fe17d-54e8-4e00-9a15-3c24dd934357"
+            },
+            "json": {
+              "error": {
+                "code": "VALIDATION_ERROR",
+                "message": "Tham số đầu vào không hợp lệ.",
+                "request_id": "389fe17d-54e8-4e00-9a15-3c24dd934357",
+                "details": [
+                  {
+                    "field": "type",
+                    "issue": "Input should be 'CLOUD' or 'ON_PREM'"
+                  }
+                ]
+              }
+            }
+          },
+          "actual": "VALIDATION_ERROR; fields=type",
+          "result": "PASS"
+        },
+        {
+          "case_id": "ENV-001-PAGE-1",
+          "srs": "",
+          "api_id": "API-001",
+          "title": "Phân trang 1, kích thước 2",
+          "primary_example": false,
+          "telemetry_mode": "degraded",
+          "request": {
+            "method": "GET",
+            "path": "/api/v1/environments",
+            "query": {
+              "page": 1,
+              "page_size": 2
+            }
+          },
+          "expected": {
+            "http_status": 200,
+            "response": "Trang 1 có 2 dòng; tổng 3, 2 trang"
+          },
+          "response": {
+            "http_status": 200,
+            "headers": {
+              "content-type": "application/json",
+              "x-request-id": "05b41a09-5170-47bf-9152-a5c3505e6872"
+            },
+            "json": {
+              "data": [
+                {
+                  "id": "e4c9d421-8f11-4e1d-ac33-3fddbff5104b",
+                  "name": "AWS Cloud",
+                  "type": "CLOUD",
+                  "description": "Sample AWS environment",
+                  "node_counts": {
+                    "total": 2,
+                    "up": 0,
+                    "down": 0,
+                    "unknown": 2
+                  },
+                  "created_at": "2026-12-10T12:18:20.697066Z",
+                  "updated_at": "2026-12-11T15:50:20.141651Z"
+                },
+                {
+                  "id": "463c8e57-a4ef-469c-a537-dcea2b8004dc",
+                  "name": "HCM Core DC",
+                  "type": "ON_PREM",
+                  "description": "Sample data center",
+                  "node_counts": {
+                    "total": 2,
+                    "up": 0,
+                    "down": 0,
+                    "unknown": 2
+                  },
+                  "created_at": "2026-12-10T12:18:20.697066Z",
+                  "updated_at": "2026-12-10T12:18:20.697066Z"
+                }
+              ],
+              "meta": {
+                "request_id": "05b41a09-5170-47bf-9152-a5c3505e6872",
+                "pagination": {
+                  "page": 1,
+                  "page_size": 2,
+                  "total_items": 3,
+                  "total_pages": 2
+                },
+                "warnings": [
+                  {
+                    "code": "PROMETHEUS_UNAVAILABLE",
+                    "message": "Không truy vấn được dữ liệu giám sát từ Prometheus."
+                  }
+                ]
+              }
+            }
+          },
+          "actual": "{'page': 1, 'page_size': 2, 'total_items': 3, 'total_pages': 2}; AWS Cloud, HCM Core DC",
+          "result": "PASS"
+        },
+        {
+          "case_id": "ENV-001-PAGE-2",
+          "srs": "",
+          "api_id": "API-001",
+          "title": "Phân trang 2, kích thước 2",
+          "primary_example": false,
+          "telemetry_mode": "degraded",
+          "request": {
+            "method": "GET",
+            "path": "/api/v1/environments",
+            "query": {
+              "page": 2,
+              "page_size": 2
+            }
+          },
+          "expected": {
+            "http_status": 200,
+            "response": "Trang 2 có 1 dòng; tổng 3, 2 trang"
+          },
+          "response": {
+            "http_status": 200,
+            "headers": {
+              "content-type": "application/json",
+              "x-request-id": "9406d160-6afb-4287-a324-f51572958941"
+            },
+            "json": {
+              "data": [
+                {
+                  "id": "125b4a02-b745-49af-b07a-5238a543e792",
+                  "name": "Local Server",
+                  "type": "ON_PREM",
+                  "description": "Local test host",
+                  "node_counts": {
+                    "total": 1,
+                    "up": 0,
+                    "down": 0,
+                    "unknown": 1
+                  },
+                  "created_at": "2026-12-10T12:18:20.697066Z",
+                  "updated_at": "2026-12-10T12:18:20.697066Z"
+                }
+              ],
+              "meta": {
+                "request_id": "9406d160-6afb-4287-a324-f51572958941",
+                "pagination": {
+                  "page": 2,
+                  "page_size": 2,
+                  "total_items": 3,
+                  "total_pages": 2
+                },
+                "warnings": [
+                  {
+                    "code": "PROMETHEUS_UNAVAILABLE",
+                    "message": "Không truy vấn được dữ liệu giám sát từ Prometheus."
+                  }
+                ]
+              }
+            }
+          },
+          "actual": "{'page': 2, 'page_size': 2, 'total_items': 3, 'total_pages': 2}; Local Server",
+          "result": "PASS"
+        },
+        {
+          "case_id": "ENV-001-TYPE-SEARCH",
+          "srs": "",
+          "api_id": "API-001",
+          "title": "Filter type và tìm tên",
+          "primary_example": false,
+          "telemetry_mode": "degraded",
+          "request": {
+            "method": "GET",
+            "path": "/api/v1/environments",
+            "query": {
+              "type": "CLOUD",
+              "q": "aws"
+            }
+          },
+          "expected": {
+            "http_status": 200,
+            "response": "Chỉ AWS Cloud; total_items=1"
+          },
+          "response": {
+            "http_status": 200,
+            "headers": {
+              "content-type": "application/json",
+              "x-request-id": "abd6bd8f-400d-4f5f-aa2a-027d499fea70"
+            },
+            "json": {
+              "data": [
+                {
+                  "id": "e4c9d421-8f11-4e1d-ac33-3fddbff5104b",
+                  "name": "AWS Cloud",
+                  "type": "CLOUD",
+                  "description": "Sample AWS environment",
+                  "node_counts": {
+                    "total": 2,
+                    "up": 0,
+                    "down": 0,
+                    "unknown": 2
+                  },
+                  "created_at": "2026-12-10T12:18:20.697066Z",
+                  "updated_at": "2026-12-11T15:50:20.141651Z"
+                }
+              ],
+              "meta": {
+                "request_id": "abd6bd8f-400d-4f5f-aa2a-027d499fea70",
+                "pagination": {
+                  "page": 1,
+                  "page_size": 20,
+                  "total_items": 1,
+                  "total_pages": 1
+                },
+                "warnings": [
+                  {
+                    "code": "PROMETHEUS_UNAVAILABLE",
+                    "message": "Không truy vấn được dữ liệu giám sát từ Prometheus."
+                  }
+                ]
+              }
+            }
+          },
+          "actual": "AWS Cloud; total=1",
+          "result": "PASS"
+        }
+      ]
+    },
+    "API-002": {
+      "route": "GET /api/v1/environments/{id}",
+      "examples": [
+        {
+          "case_id": "ENV-002-AWS",
+          "srs": "",
+          "api_id": "API-002",
+          "title": "Metadata và node_counts của AWS Cloud",
+          "primary_example": true,
+          "telemetry_mode": "degraded",
+          "request": {
+            "method": "GET",
+            "path": "/api/v1/environments/e4c9d421-8f11-4e1d-ac33-3fddbff5104b",
+            "query": {}
+          },
+          "expected": {
+            "http_status": 200,
+            "response": "Metadata đúng seed; tổng 2 Node"
+          },
+          "response": {
+            "http_status": 200,
+            "headers": {
+              "content-type": "application/json",
+              "x-request-id": "5ccd9670-9442-4721-bdb7-61a48d1cf126"
+            },
+            "json": {
+              "data": {
+                "id": "e4c9d421-8f11-4e1d-ac33-3fddbff5104b",
+                "name": "AWS Cloud",
+                "type": "CLOUD",
+                "description": "Sample AWS environment",
+                "node_counts": {
+                  "total": 2,
+                  "up": 0,
+                  "down": 0,
+                  "unknown": 2
+                },
+                "created_at": "2026-12-10T12:18:20.697066Z",
+                "updated_at": "2026-12-11T15:50:20.141651Z",
+                "metadata": {
+                  "region": "ap-southeast-1",
+                  "provider": "aws"
+                }
+              },
+              "meta": {
+                "request_id": "5ccd9670-9442-4721-bdb7-61a48d1cf126",
+                "pagination": null,
+                "warnings": [
+                  {
+                    "code": "PROMETHEUS_UNAVAILABLE",
+                    "message": "Không truy vấn được dữ liệu giám sát từ Prometheus."
+                  }
+                ]
+              }
+            }
+          },
+          "actual": "AWS Cloud; metadata={\"region\": \"ap-southeast-1\", \"provider\": \"aws\"}; node_counts={'total': 2, 'up': 0, 'down': 0, 'unknown': 2}",
+          "result": "PASS"
+        },
+        {
+          "case_id": "ENV-002-BAD-UUID",
+          "srs": "",
+          "api_id": "API-002",
+          "title": "Environment UUID sai định dạng",
+          "primary_example": false,
+          "telemetry_mode": "degraded",
+          "request": {
+            "method": "GET",
+            "path": "/api/v1/environments/not-a-uuid",
+            "query": {}
+          },
+          "expected": {
+            "http_status": 422,
+            "response": "VALIDATION_ERROR"
+          },
+          "response": {
+            "http_status": 422,
+            "headers": {
+              "content-type": "application/json",
+              "x-request-id": "f066f79c-3836-486a-852c-98ad6c8e94f3"
+            },
+            "json": {
+              "error": {
+                "code": "VALIDATION_ERROR",
+                "message": "Tham số đầu vào không hợp lệ.",
+                "request_id": "f066f79c-3836-486a-852c-98ad6c8e94f3",
+                "details": [
+                  {
+                    "field": "id",
+                    "issue": "Input should be a valid UUID, invalid character: found `n` at 0"
+                  }
+                ]
+              }
+            }
+          },
+          "actual": "VALIDATION_ERROR; fields=id",
+          "result": "PASS"
+        },
+        {
+          "case_id": "ENV-002-DC",
+          "srs": "",
+          "api_id": "API-002",
+          "title": "Metadata và node_counts của HCM Core DC",
+          "primary_example": false,
+          "telemetry_mode": "degraded",
+          "request": {
+            "method": "GET",
+            "path": "/api/v1/environments/463c8e57-a4ef-469c-a537-dcea2b8004dc",
+            "query": {}
+          },
+          "expected": {
+            "http_status": 200,
+            "response": "Metadata đúng seed; tổng 2 Node"
+          },
+          "response": {
+            "http_status": 200,
+            "headers": {
+              "content-type": "application/json",
+              "x-request-id": "5e737480-2971-4dff-b5ba-52d95cee2461"
+            },
+            "json": {
+              "data": {
+                "id": "463c8e57-a4ef-469c-a537-dcea2b8004dc",
+                "name": "HCM Core DC",
+                "type": "ON_PREM",
+                "description": "Sample data center",
+                "node_counts": {
+                  "total": 2,
+                  "up": 0,
+                  "down": 0,
+                  "unknown": 2
+                },
+                "created_at": "2026-12-10T12:18:20.697066Z",
+                "updated_at": "2026-12-10T12:18:20.697066Z",
+                "metadata": {
+                  "dc": "DC-HCM-01"
+                }
+              },
+              "meta": {
+                "request_id": "5e737480-2971-4dff-b5ba-52d95cee2461",
+                "pagination": null,
+                "warnings": [
+                  {
+                    "code": "PROMETHEUS_UNAVAILABLE",
+                    "message": "Không truy vấn được dữ liệu giám sát từ Prometheus."
+                  }
+                ]
+              }
+            }
+          },
+          "actual": "HCM Core DC; metadata={\"dc\": \"DC-HCM-01\"}; node_counts={'total': 2, 'up': 0, 'down': 0, 'unknown': 2}",
+          "result": "PASS"
+        },
+        {
+          "case_id": "ENV-002-LOCAL",
+          "srs": "",
+          "api_id": "API-002",
+          "title": "Metadata và node_counts của Local Server",
+          "primary_example": false,
+          "telemetry_mode": "degraded",
+          "request": {
+            "method": "GET",
+            "path": "/api/v1/environments/125b4a02-b745-49af-b07a-5238a543e792",
+            "query": {}
+          },
+          "expected": {
+            "http_status": 200,
+            "response": "Metadata đúng seed; tổng 1 Node"
+          },
+          "response": {
+            "http_status": 200,
+            "headers": {
+              "content-type": "application/json",
+              "x-request-id": "17903e6c-5b28-4bdb-ad11-7af4d00cce77"
+            },
+            "json": {
+              "data": {
+                "id": "125b4a02-b745-49af-b07a-5238a543e792",
+                "name": "Local Server",
+                "type": "ON_PREM",
+                "description": "Local test host",
+                "node_counts": {
+                  "total": 1,
+                  "up": 0,
+                  "down": 0,
+                  "unknown": 1
+                },
+                "created_at": "2026-12-10T12:18:20.697066Z",
+                "updated_at": "2026-12-10T12:18:20.697066Z",
+                "metadata": {}
+              },
+              "meta": {
+                "request_id": "17903e6c-5b28-4bdb-ad11-7af4d00cce77",
+                "pagination": null,
+                "warnings": [
+                  {
+                    "code": "PROMETHEUS_UNAVAILABLE",
+                    "message": "Không truy vấn được dữ liệu giám sát từ Prometheus."
+                  }
+                ]
+              }
+            }
+          },
+          "actual": "Local Server; metadata={}; node_counts={'total': 1, 'up': 0, 'down': 0, 'unknown': 1}",
+          "result": "PASS"
+        },
+        {
+          "case_id": "ENV-002-MISSING",
+          "srs": "",
+          "api_id": "API-002",
+          "title": "UUID Environment hợp lệ, không tồn tại",
+          "primary_example": false,
+          "telemetry_mode": "degraded",
+          "request": {
+            "method": "GET",
+            "path": "/api/v1/environments/00000000-0000-0000-0000-000000000999",
+            "query": {}
+          },
+          "expected": {
+            "http_status": 404,
+            "response": "NOT_FOUND"
+          },
+          "response": {
+            "http_status": 404,
+            "headers": {
+              "content-type": "application/json",
+              "x-request-id": "b4697dc4-a755-48d8-aad2-241debf39e70"
+            },
+            "json": {
+              "error": {
+                "code": "NOT_FOUND",
+                "message": "Không tìm thấy môi trường với id '00000000-0000-0000-0000-000000000999'.",
+                "details": null,
+                "request_id": "b4697dc4-a755-48d8-aad2-241debf39e70"
+              }
+            }
+          },
+          "actual": "NOT_FOUND",
+          "result": "PASS"
+        }
+      ]
+    },
+    "API-003": {
+      "route": "PATCH /api/v1/environments/{id}",
+      "examples": [
+        {
+          "case_id": "ENV-003-PATCH",
+          "srs": "",
+          "api_id": "API-003",
+          "title": "Cập nhật tên, mô tả, metadata",
+          "primary_example": true,
+          "telemetry_mode": "degraded",
+          "request": {
+            "method": "PATCH",
+            "path": "/api/v1/environments/e4c9d421-8f11-4e1d-ac33-3fddbff5104b",
+            "query": {},
+            "json": {
+              "name": "AWS Cloud QA Stage 4",
+              "description": "QA fixture update on disposable database",
+              "metadata": {
+                "region": "ap-southeast-1",
+                "provider": "aws",
+                "qa_marker": "stage4"
+              }
+            }
+          },
+          "expected": {
+            "http_status": 200,
+            "response": "Tên, mô tả và metadata trả về đúng payload gửi"
+          },
+          "response": {
+            "http_status": 200,
+            "headers": {
+              "content-type": "application/json",
+              "x-request-id": "2424a668-3c94-44cc-b917-c0601a8c2ea0"
+            },
+            "json": {
+              "data": {
+                "id": "e4c9d421-8f11-4e1d-ac33-3fddbff5104b",
+                "name": "AWS Cloud QA Stage 4",
+                "type": "CLOUD",
+                "description": "QA fixture update on disposable database",
+                "node_counts": {
+                  "total": 2,
+                  "up": 0,
+                  "down": 0,
+                  "unknown": 2
+                },
+                "created_at": "2026-12-10T12:18:20.697066Z",
+                "updated_at": "2026-12-11T15:50:34.393985Z",
+                "metadata": {
+                  "region": "ap-southeast-1",
+                  "provider": "aws",
+                  "qa_marker": "stage4"
+                }
+              },
+              "meta": {
+                "request_id": "2424a668-3c94-44cc-b917-c0601a8c2ea0",
+                "pagination": null,
+                "warnings": [
+                  {
+                    "code": "PROMETHEUS_UNAVAILABLE",
+                    "message": "Không truy vấn được dữ liệu giám sát từ Prometheus."
+                  }
+                ]
+              }
+            }
+          },
+          "actual": "{\"name\": \"AWS Cloud QA Stage 4\", \"description\": \"QA fixture update on disposable database\", \"metadata\": {\"region\": \"ap-southeast-1\", \"provider\": \"aws\", \"qa_marker\": \"stage4\"}}",
+          "result": "PASS"
+        },
+        {
+          "case_id": "ENV-003-BAD-NAME",
+          "srs": "",
+          "api_id": "API-003",
+          "title": "PATCH VALIDATION_ERROR",
+          "primary_example": false,
+          "telemetry_mode": "degraded",
+          "request": {
+            "method": "PATCH",
+            "path": "/api/v1/environments/e4c9d421-8f11-4e1d-ac33-3fddbff5104b",
+            "query": {},
+            "json": {
+              "name": "A"
+            }
+          },
+          "expected": {
+            "http_status": 422,
+            "response": "VALIDATION_ERROR"
+          },
+          "response": {
+            "http_status": 422,
+            "headers": {
+              "content-type": "application/json",
+              "x-request-id": "9adb2d10-e1f3-4f42-afa6-04e056687391"
+            },
+            "json": {
+              "error": {
+                "code": "VALIDATION_ERROR",
+                "message": "Tham số đầu vào không hợp lệ.",
+                "request_id": "9adb2d10-e1f3-4f42-afa6-04e056687391",
+                "details": [
+                  {
+                    "field": "name",
+                    "issue": "String should have at least 2 characters"
+                  }
+                ]
+              }
+            }
+          },
+          "actual": "VALIDATION_ERROR; fields=name",
+          "result": "PASS"
+        },
+        {
+          "case_id": "ENV-003-CONFLICT",
+          "srs": "",
+          "api_id": "API-003",
+          "title": "PATCH CONFLICT",
+          "primary_example": false,
+          "telemetry_mode": "degraded",
+          "request": {
+            "method": "PATCH",
+            "path": "/api/v1/environments/e4c9d421-8f11-4e1d-ac33-3fddbff5104b",
+            "query": {},
+            "json": {
+              "name": "HCM Core DC"
+            }
+          },
+          "expected": {
+            "http_status": 409,
+            "response": "CONFLICT"
+          },
+          "response": {
+            "http_status": 409,
+            "headers": {
+              "content-type": "application/json",
+              "x-request-id": "4badc28d-ac04-4105-ab44-849a46808d2d"
+            },
+            "json": {
+              "error": {
+                "code": "CONFLICT",
+                "message": "Tên môi trường 'HCM Core DC' đã tồn tại trong hệ thống.",
+                "details": null,
+                "request_id": "4badc28d-ac04-4105-ab44-849a46808d2d"
+              }
+            }
+          },
+          "actual": "CONFLICT",
+          "result": "PASS"
+        },
+        {
+          "case_id": "ENV-003-MISSING",
+          "srs": "",
+          "api_id": "API-003",
+          "title": "PATCH NOT_FOUND",
+          "primary_example": false,
+          "telemetry_mode": "degraded",
+          "request": {
+            "method": "PATCH",
+            "path": "/api/v1/environments/00000000-0000-0000-0000-000000000999",
+            "query": {},
+            "json": {
+              "description": "QA"
+            }
+          },
+          "expected": {
+            "http_status": 404,
+            "response": "NOT_FOUND"
+          },
+          "response": {
+            "http_status": 404,
+            "headers": {
+              "content-type": "application/json",
+              "x-request-id": "86d7fb71-6103-4766-8d58-8fc4b1571c0f"
+            },
+            "json": {
+              "error": {
+                "code": "NOT_FOUND",
+                "message": "Không tìm thấy môi trường với id '00000000-0000-0000-0000-000000000999'.",
+                "details": null,
+                "request_id": "86d7fb71-6103-4766-8d58-8fc4b1571c0f"
+              }
+            }
+          },
+          "actual": "NOT_FOUND",
+          "result": "PASS"
+        },
+        {
+          "case_id": "ENV-003-READ-BACK",
+          "srs": "",
+          "api_id": "API-003",
+          "title": "Đọc lại sau PATCH",
+          "primary_example": false,
+          "telemetry_mode": "degraded",
+          "request": {
+            "method": "GET",
+            "path": "/api/v1/environments/e4c9d421-8f11-4e1d-ac33-3fddbff5104b",
+            "query": {}
+          },
+          "expected": {
+            "http_status": 200,
+            "response": "GET cùng UUID phản ánh cả ba trường vừa cập nhật"
+          },
+          "response": {
+            "http_status": 200,
+            "headers": {
+              "content-type": "application/json",
+              "x-request-id": "f5f7c3e9-9ea5-4ff5-b60d-2193d6a3f6c1"
+            },
+            "json": {
+              "data": {
+                "id": "e4c9d421-8f11-4e1d-ac33-3fddbff5104b",
+                "name": "AWS Cloud QA Stage 4",
+                "type": "CLOUD",
+                "description": "QA fixture update on disposable database",
+                "node_counts": {
+                  "total": 2,
+                  "up": 0,
+                  "down": 0,
+                  "unknown": 2
+                },
+                "created_at": "2026-12-10T12:18:20.697066Z",
+                "updated_at": "2026-12-11T15:50:34.393985Z",
+                "metadata": {
+                  "region": "ap-southeast-1",
+                  "provider": "aws",
+                  "qa_marker": "stage4"
+                }
+              },
+              "meta": {
+                "request_id": "f5f7c3e9-9ea5-4ff5-b60d-2193d6a3f6c1",
+                "pagination": null,
+                "warnings": [
+                  {
+                    "code": "PROMETHEUS_UNAVAILABLE",
+                    "message": "Không truy vấn được dữ liệu giám sát từ Prometheus."
+                  }
+                ]
+              }
+            }
+          },
+          "actual": "{\"name\": \"AWS Cloud QA Stage 4\", \"description\": \"QA fixture update on disposable database\", \"metadata\": {\"region\": \"ap-southeast-1\", \"provider\": \"aws\", \"qa_marker\": \"stage4\"}}",
+          "result": "PASS"
+        },
+        {
+          "case_id": "ENV-003-RESTORE",
+          "srs": "",
+          "api_id": "API-003",
+          "title": "Khôi phục giá trị gốc trên bản sao",
+          "primary_example": false,
+          "telemetry_mode": "degraded",
+          "request": {
+            "method": "PATCH",
+            "path": "/api/v1/environments/e4c9d421-8f11-4e1d-ac33-3fddbff5104b",
+            "query": {},
+            "json": {
+              "name": "AWS Cloud",
+              "description": "Sample AWS environment",
+              "metadata": {
+                "region": "ap-southeast-1",
+                "provider": "aws"
+              }
+            }
+          },
+          "expected": {
+            "http_status": 200,
+            "response": "Khôi phục name/description/metadata gốc"
+          },
+          "response": {
+            "http_status": 200,
+            "headers": {
+              "content-type": "application/json",
+              "x-request-id": "d2975c70-38a6-47ed-a5c5-5dd88181f258"
+            },
+            "json": {
+              "data": {
+                "id": "e4c9d421-8f11-4e1d-ac33-3fddbff5104b",
+                "name": "AWS Cloud",
+                "type": "CLOUD",
+                "description": "Sample AWS environment",
+                "node_counts": {
+                  "total": 2,
+                  "up": 0,
+                  "down": 0,
+                  "unknown": 2
+                },
+                "created_at": "2026-12-10T12:18:20.697066Z",
+                "updated_at": "2026-12-11T15:50:38.174506Z",
+                "metadata": {
+                  "region": "ap-southeast-1",
+                  "provider": "aws"
+                }
+              },
+              "meta": {
+                "request_id": "d2975c70-38a6-47ed-a5c5-5dd88181f258",
+                "pagination": null,
+                "warnings": [
+                  {
+                    "code": "PROMETHEUS_UNAVAILABLE",
+                    "message": "Không truy vấn được dữ liệu giám sát từ Prometheus."
+                  }
+                ]
+              }
+            }
+          },
+          "actual": "{\"name\": \"AWS Cloud\", \"description\": \"Sample AWS environment\", \"metadata\": {\"region\": \"ap-southeast-1\", \"provider\": \"aws\"}}",
+          "result": "PASS"
+        },
+        {
+          "case_id": "ENV-003-RESTORE-CHECK",
+          "srs": "",
+          "api_id": "API-003",
+          "title": "Đọc lại sau hoàn nguyên",
+          "primary_example": false,
+          "telemetry_mode": "degraded",
+          "request": {
+            "method": "GET",
+            "path": "/api/v1/environments/e4c9d421-8f11-4e1d-ac33-3fddbff5104b",
+            "query": {}
+          },
+          "expected": {
+            "http_status": 200,
+            "response": "GET đúng UUID, name/description/metadata gốc"
+          },
+          "response": {
+            "http_status": 200,
+            "headers": {
+              "content-type": "application/json",
+              "x-request-id": "486cf69e-b83e-4b33-9a48-56d5580e54f4"
+            },
+            "json": {
+              "data": {
+                "id": "e4c9d421-8f11-4e1d-ac33-3fddbff5104b",
+                "name": "AWS Cloud",
+                "type": "CLOUD",
+                "description": "Sample AWS environment",
+                "node_counts": {
+                  "total": 2,
+                  "up": 0,
+                  "down": 0,
+                  "unknown": 2
+                },
+                "created_at": "2026-12-10T12:18:20.697066Z",
+                "updated_at": "2026-12-11T15:50:38.174506Z",
+                "metadata": {
+                  "region": "ap-southeast-1",
+                  "provider": "aws"
+                }
+              },
+              "meta": {
+                "request_id": "486cf69e-b83e-4b33-9a48-56d5580e54f4",
+                "pagination": null,
+                "warnings": [
+                  {
+                    "code": "PROMETHEUS_UNAVAILABLE",
+                    "message": "Không truy vấn được dữ liệu giám sát từ Prometheus."
+                  }
+                ]
+              }
+            }
+          },
+          "actual": "{\"name\": \"AWS Cloud\", \"description\": \"Sample AWS environment\", \"metadata\": {\"region\": \"ap-southeast-1\", \"provider\": \"aws\"}}",
+          "result": "PASS"
+        }
+      ]
+    },
+    "API-004": {
+      "route": "GET /api/v1/nodes",
+      "examples": [
+        {
+          "case_id": "NODE-004-LIST",
+          "srs": "",
+          "api_id": "API-004",
+          "title": "Danh sách Node từ PostgreSQL",
+          "primary_example": true,
+          "telemetry_mode": "degraded",
+          "request": {
+            "method": "GET",
+            "path": "/api/v1/nodes",
+            "query": {}
+          },
+          "expected": {
+            "http_status": 200,
+            "response": "Đủ 5 Node duy nhất; UUID Environment đúng cho từng Node; khóa latest_metrics được lược bỏ"
+          },
+          "response": {
+            "http_status": 200,
+            "headers": {
+              "content-type": "application/json",
+              "x-request-id": "c1fd3b46-95e5-4dd5-a245-a4db5f5892d9"
+            },
+            "json": {
+              "data": [
+                {
+                  "id": "ede3a865-c2cb-4fa9-b269-5c2e5841d837",
+                  "node_id": "aws-db-01",
+                  "hostname": "aws-db-01",
+                  "status": "UNKNOWN",
+                  "ip_address": "10.0.1.11",
+                  "environment_id": "e4c9d421-8f11-4e1d-ac33-3fddbff5104b",
+                  "env_type": "CLOUD",
+                  "provider": "aws",
+                  "region": "ap-southeast-1",
+                  "dc": null,
+                  "rack": null,
+                  "os_info": null,
+                  "last_seen_at": null
+                },
+                {
+                  "id": "c2f86918-2bbc-4711-8365-af8548470940",
+                  "node_id": "aws-web-01",
+                  "hostname": "aws-web-01",
+                  "status": "UNKNOWN",
+                  "ip_address": "10.0.1.10",
+                  "environment_id": "e4c9d421-8f11-4e1d-ac33-3fddbff5104b",
+                  "env_type": "CLOUD",
+                  "provider": "aws",
+                  "region": "ap-southeast-1",
+                  "dc": null,
+                  "rack": null,
+                  "os_info": null,
+                  "last_seen_at": null
+                },
+                {
+                  "id": "dbeeb667-03c0-4dfb-ad9e-3720eec87b41",
+                  "node_id": "dc-db-01",
+                  "hostname": "dc-db-01",
+                  "status": "UNKNOWN",
+                  "ip_address": "10.20.2.10",
+                  "environment_id": "463c8e57-a4ef-469c-a537-dcea2b8004dc",
+                  "env_type": "ON_PREM",
+                  "provider": null,
+                  "region": null,
+                  "dc": "DC-HCM-01",
+                  "rack": "RACK-A02",
+                  "os_info": null,
+                  "last_seen_at": null
+                },
+                {
+                  "id": "02bd3ca7-ae5a-4695-bacf-7bdf3b36fbda",
+                  "node_id": "dc-web-01",
+                  "hostname": "dc-web-01",
+                  "status": "UNKNOWN",
+                  "ip_address": "10.20.1.10",
+                  "environment_id": "463c8e57-a4ef-469c-a537-dcea2b8004dc",
+                  "env_type": "ON_PREM",
+                  "provider": null,
+                  "region": null,
+                  "dc": "DC-HCM-01",
+                  "rack": "RACK-A01",
+                  "os_info": null,
+                  "last_seen_at": null
+                },
+                {
+                  "id": "e5a962b4-bf65-4c1b-abe3-f5168e0069a1",
+                  "node_id": "local-node-01",
+                  "hostname": "local-node-01",
+                  "status": "UNKNOWN",
+                  "ip_address": "127.0.0.1",
+                  "environment_id": "125b4a02-b745-49af-b07a-5238a543e792",
+                  "env_type": "ON_PREM",
+                  "provider": null,
+                  "region": null,
+                  "dc": null,
+                  "rack": null,
+                  "os_info": null,
+                  "last_seen_at": null
+                }
+              ],
+              "meta": {
+                "request_id": "c1fd3b46-95e5-4dd5-a245-a4db5f5892d9",
+                "warnings": [
+                  {
+                    "code": "PROMETHEUS_UNAVAILABLE",
+                    "message": "Không truy vấn được dữ liệu giám sát từ Prometheus."
+                  }
+                ],
+                "pagination": {
+                  "page": 1,
+                  "page_size": 20,
+                  "total_items": 5,
+                  "total_pages": 1
+                }
+              }
+            }
+          },
+          "actual": "aws-db-01, aws-web-01, dc-db-01, dc-web-01, local-node-01",
+          "result": "PASS"
+        },
+        {
+          "case_id": "NODE-004-BAD-PAGE",
+          "srs": "",
+          "api_id": "API-004",
+          "title": "Trang/kích thước sai",
+          "primary_example": false,
+          "telemetry_mode": "degraded",
+          "request": {
+            "method": "GET",
+            "path": "/api/v1/nodes",
+            "query": {
+              "page_size": 0
+            }
+          },
+          "expected": {
+            "http_status": 422,
+            "response": "VALIDATION_ERROR"
+          },
+          "response": {
+            "http_status": 422,
+            "headers": {
+              "content-type": "application/json",
+              "x-request-id": "10fe3336-b963-490a-8774-614ff61a76c7"
+            },
+            "json": {
+              "error": {
+                "code": "VALIDATION_ERROR",
+                "message": "Tham số đầu vào không hợp lệ.",
+                "request_id": "10fe3336-b963-490a-8774-614ff61a76c7",
+                "details": [
+                  {
+                    "field": "page_size",
+                    "issue": "Input should be greater than or equal to 1"
+                  }
+                ]
+              }
+            }
+          },
+          "actual": "VALIDATION_ERROR; fields=page_size",
+          "result": "PASS"
+        },
+        {
+          "case_id": "NODE-004-BAD-SORT",
+          "srs": "",
+          "api_id": "API-004",
+          "title": "Trường sắp xếp ngoài whitelist",
+          "primary_example": false,
+          "telemetry_mode": "degraded",
+          "request": {
+            "method": "GET",
+            "path": "/api/v1/nodes",
+            "query": {
+              "sort": "ip_address"
+            }
+          },
+          "expected": {
+            "http_status": 422,
+            "response": "VALIDATION_ERROR"
+          },
+          "response": {
+            "http_status": 422,
+            "headers": {
+              "content-type": "application/json",
+              "x-request-id": "a408f4e9-d5da-4e2c-bc67-7c964775fee9"
+            },
+            "json": {
+              "error": {
+                "code": "VALIDATION_ERROR",
+                "message": "Tham số đầu vào không hợp lệ.",
+                "request_id": "a408f4e9-d5da-4e2c-bc67-7c964775fee9",
+                "details": [
+                  {
+                    "field": "sort",
+                    "issue": "Trường sắp xếp cho phép: created_at, dc, hostname, node_id, status."
+                  }
+                ]
+              }
+            }
+          },
+          "actual": "VALIDATION_ERROR; fields=sort",
+          "result": "PASS"
+        },
+        {
+          "case_id": "NODE-004-DEGRADED",
+          "srs": "",
+          "api_id": "API-004",
+          "title": "Inventory khi upstream mất kết nối",
+          "primary_example": false,
+          "telemetry_mode": "degraded",
+          "request": {
+            "method": "GET",
+            "path": "/api/v1/nodes",
+            "query": {
+              "include": "latest_metrics"
+            }
+          },
+          "expected": {
+            "http_status": 200,
+            "response": "5 Node UNKNOWN, có latest_metrics=null, warning PROMETHEUS_UNAVAILABLE"
+          },
+          "response": {
+            "http_status": 200,
+            "headers": {
+              "content-type": "application/json",
+              "x-request-id": "6c79d0df-dfb2-4d29-93b9-c14675cb2227"
+            },
+            "json": {
+              "data": [
+                {
+                  "id": "ede3a865-c2cb-4fa9-b269-5c2e5841d837",
+                  "node_id": "aws-db-01",
+                  "hostname": "aws-db-01",
+                  "status": "UNKNOWN",
+                  "ip_address": "10.0.1.11",
+                  "environment_id": "e4c9d421-8f11-4e1d-ac33-3fddbff5104b",
+                  "env_type": "CLOUD",
+                  "provider": "aws",
+                  "region": "ap-southeast-1",
+                  "dc": null,
+                  "rack": null,
+                  "os_info": null,
+                  "last_seen_at": null,
+                  "latest_metrics": null
+                },
+                {
+                  "id": "c2f86918-2bbc-4711-8365-af8548470940",
+                  "node_id": "aws-web-01",
+                  "hostname": "aws-web-01",
+                  "status": "UNKNOWN",
+                  "ip_address": "10.0.1.10",
+                  "environment_id": "e4c9d421-8f11-4e1d-ac33-3fddbff5104b",
+                  "env_type": "CLOUD",
+                  "provider": "aws",
+                  "region": "ap-southeast-1",
+                  "dc": null,
+                  "rack": null,
+                  "os_info": null,
+                  "last_seen_at": null,
+                  "latest_metrics": null
+                },
+                {
+                  "id": "dbeeb667-03c0-4dfb-ad9e-3720eec87b41",
+                  "node_id": "dc-db-01",
+                  "hostname": "dc-db-01",
+                  "status": "UNKNOWN",
+                  "ip_address": "10.20.2.10",
+                  "environment_id": "463c8e57-a4ef-469c-a537-dcea2b8004dc",
+                  "env_type": "ON_PREM",
+                  "provider": null,
+                  "region": null,
+                  "dc": "DC-HCM-01",
+                  "rack": "RACK-A02",
+                  "os_info": null,
+                  "last_seen_at": null,
+                  "latest_metrics": null
+                },
+                {
+                  "id": "02bd3ca7-ae5a-4695-bacf-7bdf3b36fbda",
+                  "node_id": "dc-web-01",
+                  "hostname": "dc-web-01",
+                  "status": "UNKNOWN",
+                  "ip_address": "10.20.1.10",
+                  "environment_id": "463c8e57-a4ef-469c-a537-dcea2b8004dc",
+                  "env_type": "ON_PREM",
+                  "provider": null,
+                  "region": null,
+                  "dc": "DC-HCM-01",
+                  "rack": "RACK-A01",
+                  "os_info": null,
+                  "last_seen_at": null,
+                  "latest_metrics": null
+                },
+                {
+                  "id": "e5a962b4-bf65-4c1b-abe3-f5168e0069a1",
+                  "node_id": "local-node-01",
+                  "hostname": "local-node-01",
+                  "status": "UNKNOWN",
+                  "ip_address": "127.0.0.1",
+                  "environment_id": "125b4a02-b745-49af-b07a-5238a543e792",
+                  "env_type": "ON_PREM",
+                  "provider": null,
+                  "region": null,
+                  "dc": null,
+                  "rack": null,
+                  "os_info": null,
+                  "last_seen_at": null,
+                  "latest_metrics": null
+                }
+              ],
+              "meta": {
+                "request_id": "6c79d0df-dfb2-4d29-93b9-c14675cb2227",
+                "warnings": [
+                  {
+                    "code": "PROMETHEUS_UNAVAILABLE",
+                    "message": "Không truy vấn được dữ liệu giám sát từ Prometheus."
+                  }
+                ],
+                "pagination": {
+                  "page": 1,
+                  "page_size": 20,
+                  "total_items": 5,
+                  "total_pages": 1
+                }
+              }
+            }
+          },
+          "actual": "5 Node; status=['UNKNOWN']; latest_metrics null=5; ['PROMETHEUS_UNAVAILABLE']",
+          "result": "PASS"
+        },
+        {
+          "case_id": "NODE-004-METRICS",
+          "srs": "",
+          "api_id": "API-004",
+          "title": "CPU/RAM và status từ upstream fixture",
+          "primary_example": false,
+          "telemetry_mode": "controlled_metrics",
+          "request": {
+            "method": "GET",
+            "path": "/api/v1/nodes",
+            "query": {
+              "include": "latest_metrics"
+            }
+          },
+          "expected": {
+            "http_status": 200,
+            "response": "AWS web UP CPU=42.5 RAM=68.1; AWS db DOWN; DC db UNKNOWN; Local CPU=0 và RAM=null"
+          },
+          "response": {
+            "http_status": 200,
+            "headers": {
+              "content-type": "application/json",
+              "x-request-id": "73cef53e-f35f-4210-a121-b2dbe863a5cd"
+            },
+            "json": {
+              "data": [
+                {
+                  "id": "ede3a865-c2cb-4fa9-b269-5c2e5841d837",
+                  "node_id": "aws-db-01",
+                  "hostname": "aws-db-01",
+                  "status": "DOWN",
+                  "ip_address": "10.0.1.11",
+                  "environment_id": "e4c9d421-8f11-4e1d-ac33-3fddbff5104b",
+                  "env_type": "CLOUD",
+                  "provider": "aws",
+                  "region": "ap-southeast-1",
+                  "dc": null,
+                  "rack": null,
+                  "os_info": null,
+                  "last_seen_at": null,
+                  "latest_metrics": null
+                },
+                {
+                  "id": "c2f86918-2bbc-4711-8365-af8548470940",
+                  "node_id": "aws-web-01",
+                  "hostname": "aws-web-01",
+                  "status": "UP",
+                  "ip_address": "10.0.1.10",
+                  "environment_id": "e4c9d421-8f11-4e1d-ac33-3fddbff5104b",
+                  "env_type": "CLOUD",
+                  "provider": "aws",
+                  "region": "ap-southeast-1",
+                  "dc": null,
+                  "rack": null,
+                  "os_info": null,
+                  "last_seen_at": null,
+                  "latest_metrics": {
+                    "cpu_usage_percent": 42.5,
+                    "memory_usage_percent": 68.1,
+                    "collected_at": "2026-12-11T15:50:36.397278Z"
+                  }
+                },
+                {
+                  "id": "dbeeb667-03c0-4dfb-ad9e-3720eec87b41",
+                  "node_id": "dc-db-01",
+                  "hostname": "dc-db-01",
+                  "status": "UNKNOWN",
+                  "ip_address": "10.20.2.10",
+                  "environment_id": "463c8e57-a4ef-469c-a537-dcea2b8004dc",
+                  "env_type": "ON_PREM",
+                  "provider": null,
+                  "region": null,
+                  "dc": "DC-HCM-01",
+                  "rack": "RACK-A02",
+                  "os_info": null,
+                  "last_seen_at": null,
+                  "latest_metrics": null
+                },
+                {
+                  "id": "02bd3ca7-ae5a-4695-bacf-7bdf3b36fbda",
+                  "node_id": "dc-web-01",
+                  "hostname": "dc-web-01",
+                  "status": "UP",
+                  "ip_address": "10.20.1.10",
+                  "environment_id": "463c8e57-a4ef-469c-a537-dcea2b8004dc",
+                  "env_type": "ON_PREM",
+                  "provider": null,
+                  "region": null,
+                  "dc": "DC-HCM-01",
+                  "rack": "RACK-A01",
+                  "os_info": null,
+                  "last_seen_at": null,
+                  "latest_metrics": null
+                },
+                {
+                  "id": "e5a962b4-bf65-4c1b-abe3-f5168e0069a1",
+                  "node_id": "local-node-01",
+                  "hostname": "local-node-01",
+                  "status": "UP",
+                  "ip_address": "127.0.0.1",
+                  "environment_id": "125b4a02-b745-49af-b07a-5238a543e792",
+                  "env_type": "ON_PREM",
+                  "provider": null,
+                  "region": null,
+                  "dc": null,
+                  "rack": null,
+                  "os_info": null,
+                  "last_seen_at": null,
+                  "latest_metrics": {
+                    "cpu_usage_percent": 0.0,
+                    "memory_usage_percent": null,
+                    "collected_at": "2026-12-11T15:50:36.397278Z"
+                  }
+                }
+              ],
+              "meta": {
+                "request_id": "73cef53e-f35f-4210-a121-b2dbe863a5cd",
+                "warnings": null,
+                "pagination": {
+                  "page": 1,
+                  "page_size": 20,
+                  "total_items": 5,
+                  "total_pages": 1
+                }
+              }
+            }
+          },
+          "actual": "aws-db-01=DOWN/None; aws-web-01=UP/{'cpu_usage_percent': 42.5, 'memory_usage_percent': 68.1, 'collected_at': '2026-12-11T15:50:36.397278Z'}; dc-db-01=UNKNOWN/None; dc-web-01=UP/None; local-node-01=UP/{'cpu_usage_percent': 0.0, 'memory_usage_percent': None, 'collected_at': '2026-12-11T15:50:36.397278Z'}",
+          "result": "PASS"
+        },
+        {
+          "case_id": "NODE-004-SEARCH-SORT-P1",
+          "srs": "",
+          "api_id": "API-004",
+          "title": "Phân trang 1, kích thước 1",
+          "primary_example": false,
+          "telemetry_mode": "degraded",
+          "request": {
+            "method": "GET",
+            "path": "/api/v1/nodes",
+            "query": {
+              "page": 1,
+              "page_size": 1,
+              "environment_id": "e4c9d421-8f11-4e1d-ac33-3fddbff5104b",
+              "q": "aws",
+              "sort": "-node_id"
+            }
+          },
+          "expected": {
+            "http_status": 200,
+            "response": "Trang 1 có 1 dòng; tổng 2, 2 trang; Node aws-web-01"
+          },
+          "response": {
+            "http_status": 200,
+            "headers": {
+              "content-type": "application/json",
+              "x-request-id": "7e9592f3-4322-431d-a4bc-a08c0fa6a98d"
+            },
+            "json": {
+              "data": [
+                {
+                  "id": "c2f86918-2bbc-4711-8365-af8548470940",
+                  "node_id": "aws-web-01",
+                  "hostname": "aws-web-01",
+                  "status": "UNKNOWN",
+                  "ip_address": "10.0.1.10",
+                  "environment_id": "e4c9d421-8f11-4e1d-ac33-3fddbff5104b",
+                  "env_type": "CLOUD",
+                  "provider": "aws",
+                  "region": "ap-southeast-1",
+                  "dc": null,
+                  "rack": null,
+                  "os_info": null,
+                  "last_seen_at": null
+                }
+              ],
+              "meta": {
+                "request_id": "7e9592f3-4322-431d-a4bc-a08c0fa6a98d",
+                "warnings": [
+                  {
+                    "code": "PROMETHEUS_UNAVAILABLE",
+                    "message": "Không truy vấn được dữ liệu giám sát từ Prometheus."
+                  }
+                ],
+                "pagination": {
+                  "page": 1,
+                  "page_size": 1,
+                  "total_items": 2,
+                  "total_pages": 2
+                }
+              }
+            }
+          },
+          "actual": "{'page': 1, 'page_size': 1, 'total_items': 2, 'total_pages': 2}; aws-web-01",
+          "result": "PASS"
+        },
+        {
+          "case_id": "NODE-004-SEARCH-SORT-P2",
+          "srs": "",
+          "api_id": "API-004",
+          "title": "Phân trang 2, kích thước 1",
+          "primary_example": false,
+          "telemetry_mode": "degraded",
+          "request": {
+            "method": "GET",
+            "path": "/api/v1/nodes",
+            "query": {
+              "page": 2,
+              "page_size": 1,
+              "environment_id": "e4c9d421-8f11-4e1d-ac33-3fddbff5104b",
+              "q": "aws",
+              "sort": "-node_id"
+            }
+          },
+          "expected": {
+            "http_status": 200,
+            "response": "Trang 2 có 1 dòng; tổng 2, 2 trang; Node aws-db-01"
+          },
+          "response": {
+            "http_status": 200,
+            "headers": {
+              "content-type": "application/json",
+              "x-request-id": "6a6be928-ab0f-4d6a-add2-e63e867b2bb3"
+            },
+            "json": {
+              "data": [
+                {
+                  "id": "ede3a865-c2cb-4fa9-b269-5c2e5841d837",
+                  "node_id": "aws-db-01",
+                  "hostname": "aws-db-01",
+                  "status": "UNKNOWN",
+                  "ip_address": "10.0.1.11",
+                  "environment_id": "e4c9d421-8f11-4e1d-ac33-3fddbff5104b",
+                  "env_type": "CLOUD",
+                  "provider": "aws",
+                  "region": "ap-southeast-1",
+                  "dc": null,
+                  "rack": null,
+                  "os_info": null,
+                  "last_seen_at": null
+                }
+              ],
+              "meta": {
+                "request_id": "6a6be928-ab0f-4d6a-add2-e63e867b2bb3",
+                "warnings": [
+                  {
+                    "code": "PROMETHEUS_UNAVAILABLE",
+                    "message": "Không truy vấn được dữ liệu giám sát từ Prometheus."
+                  }
+                ],
+                "pagination": {
+                  "page": 2,
+                  "page_size": 1,
+                  "total_items": 2,
+                  "total_pages": 2
+                }
+              }
+            }
+          },
+          "actual": "{'page': 2, 'page_size': 1, 'total_items': 2, 'total_pages': 2}; aws-db-01",
+          "result": "PASS"
+        },
+        {
+          "case_id": "TC-018-AWS",
+          "srs": "TC-018",
+          "api_id": "API-004",
+          "title": "Cô lập Node theo Environment AWS Cloud",
+          "primary_example": false,
+          "telemetry_mode": "degraded",
+          "request": {
+            "method": "GET",
+            "path": "/api/v1/nodes",
+            "query": {
+              "environment_id": "e4c9d421-8f11-4e1d-ac33-3fddbff5104b"
+            }
+          },
+          "expected": {
+            "http_status": 200,
+            "response": "Chỉ aws-db-01, aws-web-01; tất cả environment_id đúng scope"
+          },
+          "response": {
+            "http_status": 200,
+            "headers": {
+              "content-type": "application/json",
+              "x-request-id": "4eb22d90-3eb0-43ef-b5bb-727b3228cd8f"
+            },
+            "json": {
+              "data": [
+                {
+                  "id": "ede3a865-c2cb-4fa9-b269-5c2e5841d837",
+                  "node_id": "aws-db-01",
+                  "hostname": "aws-db-01",
+                  "status": "UNKNOWN",
+                  "ip_address": "10.0.1.11",
+                  "environment_id": "e4c9d421-8f11-4e1d-ac33-3fddbff5104b",
+                  "env_type": "CLOUD",
+                  "provider": "aws",
+                  "region": "ap-southeast-1",
+                  "dc": null,
+                  "rack": null,
+                  "os_info": null,
+                  "last_seen_at": null
+                },
+                {
+                  "id": "c2f86918-2bbc-4711-8365-af8548470940",
+                  "node_id": "aws-web-01",
+                  "hostname": "aws-web-01",
+                  "status": "UNKNOWN",
+                  "ip_address": "10.0.1.10",
+                  "environment_id": "e4c9d421-8f11-4e1d-ac33-3fddbff5104b",
+                  "env_type": "CLOUD",
+                  "provider": "aws",
+                  "region": "ap-southeast-1",
+                  "dc": null,
+                  "rack": null,
+                  "os_info": null,
+                  "last_seen_at": null
+                }
+              ],
+              "meta": {
+                "request_id": "4eb22d90-3eb0-43ef-b5bb-727b3228cd8f",
+                "warnings": [
+                  {
+                    "code": "PROMETHEUS_UNAVAILABLE",
+                    "message": "Không truy vấn được dữ liệu giám sát từ Prometheus."
+                  }
+                ],
+                "pagination": {
+                  "page": 1,
+                  "page_size": 20,
+                  "total_items": 2,
+                  "total_pages": 1
+                }
+              }
+            }
+          },
+          "actual": "aws-db-01, aws-web-01; total=2",
+          "result": "PASS"
+        },
+        {
+          "case_id": "TC-018-DC",
+          "srs": "TC-018",
+          "api_id": "API-004",
+          "title": "Cô lập Node theo Environment HCM Core DC",
+          "primary_example": false,
+          "telemetry_mode": "degraded",
+          "request": {
+            "method": "GET",
+            "path": "/api/v1/nodes",
+            "query": {
+              "environment_id": "463c8e57-a4ef-469c-a537-dcea2b8004dc"
+            }
+          },
+          "expected": {
+            "http_status": 200,
+            "response": "Chỉ dc-db-01, dc-web-01; tất cả environment_id đúng scope"
+          },
+          "response": {
+            "http_status": 200,
+            "headers": {
+              "content-type": "application/json",
+              "x-request-id": "35c7f6f5-a6b6-4ad8-bc10-c54ad223a5c6"
+            },
+            "json": {
+              "data": [
+                {
+                  "id": "dbeeb667-03c0-4dfb-ad9e-3720eec87b41",
+                  "node_id": "dc-db-01",
+                  "hostname": "dc-db-01",
+                  "status": "UNKNOWN",
+                  "ip_address": "10.20.2.10",
+                  "environment_id": "463c8e57-a4ef-469c-a537-dcea2b8004dc",
+                  "env_type": "ON_PREM",
+                  "provider": null,
+                  "region": null,
+                  "dc": "DC-HCM-01",
+                  "rack": "RACK-A02",
+                  "os_info": null,
+                  "last_seen_at": null
+                },
+                {
+                  "id": "02bd3ca7-ae5a-4695-bacf-7bdf3b36fbda",
+                  "node_id": "dc-web-01",
+                  "hostname": "dc-web-01",
+                  "status": "UNKNOWN",
+                  "ip_address": "10.20.1.10",
+                  "environment_id": "463c8e57-a4ef-469c-a537-dcea2b8004dc",
+                  "env_type": "ON_PREM",
+                  "provider": null,
+                  "region": null,
+                  "dc": "DC-HCM-01",
+                  "rack": "RACK-A01",
+                  "os_info": null,
+                  "last_seen_at": null
+                }
+              ],
+              "meta": {
+                "request_id": "35c7f6f5-a6b6-4ad8-bc10-c54ad223a5c6",
+                "warnings": [
+                  {
+                    "code": "PROMETHEUS_UNAVAILABLE",
+                    "message": "Không truy vấn được dữ liệu giám sát từ Prometheus."
+                  }
+                ],
+                "pagination": {
+                  "page": 1,
+                  "page_size": 20,
+                  "total_items": 2,
+                  "total_pages": 1
+                }
+              }
+            }
+          },
+          "actual": "dc-db-01, dc-web-01; total=2",
+          "result": "PASS"
+        },
+        {
+          "case_id": "TC-018-DRIFT-SCOPE",
+          "srs": "TC-018; TC-022",
+          "api_id": "API-004",
+          "title": "Nhãn upstream sai môi trường không đổi scope PostgreSQL",
+          "primary_example": false,
+          "telemetry_mode": "controlled_mismatch",
+          "request": {
+            "method": "GET",
+            "path": "/api/v1/nodes",
+            "query": {
+              "environment_id": "463c8e57-a4ef-469c-a537-dcea2b8004dc",
+              "include": "latest_metrics"
+            }
+          },
+          "expected": {
+            "http_status": 200,
+            "response": "Scope DC vẫn chỉ có dc-db-01 và dc-web-01 dù fixture gắn AWS web nhãn dc"
+          },
+          "response": {
+            "http_status": 200,
+            "headers": {
+              "content-type": "application/json",
+              "x-request-id": "92e69388-728b-4785-8ee0-c5c62e3ece4c"
+            },
+            "json": {
+              "data": [
+                {
+                  "id": "dbeeb667-03c0-4dfb-ad9e-3720eec87b41",
+                  "node_id": "dc-db-01",
+                  "hostname": "dc-db-01",
+                  "status": "UNKNOWN",
+                  "ip_address": "10.20.2.10",
+                  "environment_id": "463c8e57-a4ef-469c-a537-dcea2b8004dc",
+                  "env_type": "ON_PREM",
+                  "provider": null,
+                  "region": null,
+                  "dc": "DC-HCM-01",
+                  "rack": "RACK-A02",
+                  "os_info": null,
+                  "last_seen_at": null,
+                  "latest_metrics": null
+                },
+                {
+                  "id": "02bd3ca7-ae5a-4695-bacf-7bdf3b36fbda",
+                  "node_id": "dc-web-01",
+                  "hostname": "dc-web-01",
+                  "status": "UP",
+                  "ip_address": "10.20.1.10",
+                  "environment_id": "463c8e57-a4ef-469c-a537-dcea2b8004dc",
+                  "env_type": "ON_PREM",
+                  "provider": null,
+                  "region": null,
+                  "dc": "DC-HCM-01",
+                  "rack": "RACK-A01",
+                  "os_info": null,
+                  "last_seen_at": null,
+                  "latest_metrics": null
+                }
+              ],
+              "meta": {
+                "request_id": "92e69388-728b-4785-8ee0-c5c62e3ece4c",
+                "warnings": null,
+                "pagination": {
+                  "page": 1,
+                  "page_size": 20,
+                  "total_items": 2,
+                  "total_pages": 1
+                }
+              }
+            }
+          },
+          "actual": "dc-db-01, dc-web-01",
+          "result": "PASS"
+        },
+        {
+          "case_id": "TC-018-LOCAL",
+          "srs": "TC-018",
+          "api_id": "API-004",
+          "title": "Cô lập Node theo Environment Local Server",
+          "primary_example": false,
+          "telemetry_mode": "degraded",
+          "request": {
+            "method": "GET",
+            "path": "/api/v1/nodes",
+            "query": {
+              "environment_id": "125b4a02-b745-49af-b07a-5238a543e792"
+            }
+          },
+          "expected": {
+            "http_status": 200,
+            "response": "Chỉ local-node-01; tất cả environment_id đúng scope"
+          },
+          "response": {
+            "http_status": 200,
+            "headers": {
+              "content-type": "application/json",
+              "x-request-id": "1bda3c24-2eb5-4503-a51e-4909706b53f9"
+            },
+            "json": {
+              "data": [
+                {
+                  "id": "e5a962b4-bf65-4c1b-abe3-f5168e0069a1",
+                  "node_id": "local-node-01",
+                  "hostname": "local-node-01",
+                  "status": "UNKNOWN",
+                  "ip_address": "127.0.0.1",
+                  "environment_id": "125b4a02-b745-49af-b07a-5238a543e792",
+                  "env_type": "ON_PREM",
+                  "provider": null,
+                  "region": null,
+                  "dc": null,
+                  "rack": null,
+                  "os_info": null,
+                  "last_seen_at": null
+                }
+              ],
+              "meta": {
+                "request_id": "1bda3c24-2eb5-4503-a51e-4909706b53f9",
+                "warnings": [
+                  {
+                    "code": "PROMETHEUS_UNAVAILABLE",
+                    "message": "Không truy vấn được dữ liệu giám sát từ Prometheus."
+                  }
+                ],
+                "pagination": {
+                  "page": 1,
+                  "page_size": 20,
+                  "total_items": 1,
+                  "total_pages": 1
+                }
+              }
+            }
+          },
+          "actual": "local-node-01; total=1",
+          "result": "PASS"
+        },
+        {
+          "case_id": "TC-018-METRICS-SCOPE",
+          "srs": "TC-018",
+          "api_id": "API-004",
+          "title": "Metrics và IDs trong scope DC",
+          "primary_example": false,
+          "telemetry_mode": "controlled_metrics",
+          "request": {
+            "method": "GET",
+            "path": "/api/v1/nodes",
+            "query": {
+              "environment_id": "463c8e57-a4ef-469c-a537-dcea2b8004dc",
+              "include": "latest_metrics"
+            }
+          },
+          "expected": {
+            "http_status": 200,
+            "response": "Chỉ 2 Node của DC dù upstream trả cả 3 môi trường"
+          },
+          "response": {
+            "http_status": 200,
+            "headers": {
+              "content-type": "application/json",
+              "x-request-id": "c056eb32-dee8-4a50-be41-6f0664af6fc0"
+            },
+            "json": {
+              "data": [
+                {
+                  "id": "dbeeb667-03c0-4dfb-ad9e-3720eec87b41",
+                  "node_id": "dc-db-01",
+                  "hostname": "dc-db-01",
+                  "status": "UNKNOWN",
+                  "ip_address": "10.20.2.10",
+                  "environment_id": "463c8e57-a4ef-469c-a537-dcea2b8004dc",
+                  "env_type": "ON_PREM",
+                  "provider": null,
+                  "region": null,
+                  "dc": "DC-HCM-01",
+                  "rack": "RACK-A02",
+                  "os_info": null,
+                  "last_seen_at": null,
+                  "latest_metrics": null
+                },
+                {
+                  "id": "02bd3ca7-ae5a-4695-bacf-7bdf3b36fbda",
+                  "node_id": "dc-web-01",
+                  "hostname": "dc-web-01",
+                  "status": "UP",
+                  "ip_address": "10.20.1.10",
+                  "environment_id": "463c8e57-a4ef-469c-a537-dcea2b8004dc",
+                  "env_type": "ON_PREM",
+                  "provider": null,
+                  "region": null,
+                  "dc": "DC-HCM-01",
+                  "rack": "RACK-A01",
+                  "os_info": null,
+                  "last_seen_at": null,
+                  "latest_metrics": null
+                }
+              ],
+              "meta": {
+                "request_id": "c056eb32-dee8-4a50-be41-6f0664af6fc0",
+                "warnings": null,
+                "pagination": {
+                  "page": 1,
+                  "page_size": 20,
+                  "total_items": 2,
+                  "total_pages": 1
+                }
+              }
+            }
+          },
+          "actual": "dc-db-01, dc-web-01",
+          "result": "PASS"
+        }
+      ]
+    },
+    "API-005": {
+      "route": "GET /api/v1/nodes/filter-options",
+      "examples": [
+        {
+          "case_id": "NODE-005-ALL",
+          "srs": "",
+          "api_id": "API-005",
+          "title": "Các lựa chọn dropdown",
+          "primary_example": true,
+          "telemetry_mode": "degraded",
+          "request": {
+            "method": "GET",
+            "path": "/api/v1/nodes/filter-options",
+            "query": {}
+          },
+          "expected": {
+            "http_status": 200,
+            "response": "aws; ap-southeast-1; DC-HCM-01; RACK-A01/A02; UNKNOWN trong môi trường degraded"
+          },
+          "response": {
+            "http_status": 200,
+            "headers": {
+              "content-type": "application/json",
+              "x-request-id": "ec588576-ca79-47ff-bb79-95a784fea7e6"
+            },
+            "json": {
+              "data": {
+                "providers": [
+                  "aws"
+                ],
+                "regions": [
+                  "ap-southeast-1"
+                ],
+                "dcs": [
+                  "DC-HCM-01"
+                ],
+                "racks": [
+                  "RACK-A01",
+                  "RACK-A02"
+                ],
+                "statuses": [
+                  "UNKNOWN"
+                ]
+              },
+              "meta": {
+                "request_id": "ec588576-ca79-47ff-bb79-95a784fea7e6",
+                "warnings": [
+                  {
+                    "code": "PROMETHEUS_UNAVAILABLE",
+                    "message": "Không truy vấn được dữ liệu giám sát từ Prometheus."
+                  }
+                ]
+              }
+            }
+          },
+          "actual": "{\"providers\": [\"aws\"], \"regions\": [\"ap-southeast-1\"], \"dcs\": [\"DC-HCM-01\"], \"racks\": [\"RACK-A01\", \"RACK-A02\"], \"statuses\": [\"UNKNOWN\"]}",
+          "result": "PASS"
+        },
+        {
+          "case_id": "NODE-005-BAD-UUID",
+          "srs": "",
+          "api_id": "API-005",
+          "title": "environment_id không phải UUID",
+          "primary_example": false,
+          "telemetry_mode": "degraded",
+          "request": {
+            "method": "GET",
+            "path": "/api/v1/nodes/filter-options",
+            "query": {
+              "environment_id": "aws"
+            }
+          },
+          "expected": {
+            "http_status": 422,
+            "response": "VALIDATION_ERROR"
+          },
+          "response": {
+            "http_status": 422,
+            "headers": {
+              "content-type": "application/json",
+              "x-request-id": "869a92c0-0f80-4306-b0af-7b886ced3c46"
+            },
+            "json": {
+              "error": {
+                "code": "VALIDATION_ERROR",
+                "message": "Tham số đầu vào không hợp lệ.",
+                "request_id": "869a92c0-0f80-4306-b0af-7b886ced3c46",
+                "details": [
+                  {
+                    "field": "environment_id",
+                    "issue": "Giá trị phải là UUID hợp lệ."
+                  }
+                ]
+              }
+            }
+          },
+          "actual": "VALIDATION_ERROR; fields=environment_id",
+          "result": "PASS"
+        },
+        {
+          "case_id": "NODE-005-CASCADE",
+          "srs": "",
+          "api_id": "API-005",
+          "title": "Dropdown theo AWS",
+          "primary_example": false,
+          "telemetry_mode": "degraded",
+          "request": {
+            "method": "GET",
+            "path": "/api/v1/nodes/filter-options",
+            "query": {
+              "environment_id": "e4c9d421-8f11-4e1d-ac33-3fddbff5104b"
+            }
+          },
+          "expected": {
+            "http_status": 200,
+            "response": "provider aws/region ap-southeast-1; cả dcs và racks rỗng"
+          },
+          "response": {
+            "http_status": 200,
+            "headers": {
+              "content-type": "application/json",
+              "x-request-id": "dcea570e-e320-4986-b8f8-cf2257b0056d"
+            },
+            "json": {
+              "data": {
+                "providers": [
+                  "aws"
+                ],
+                "regions": [
+                  "ap-southeast-1"
+                ],
+                "dcs": [],
+                "racks": [],
+                "statuses": [
+                  "UNKNOWN"
+                ]
+              },
+              "meta": {
+                "request_id": "dcea570e-e320-4986-b8f8-cf2257b0056d",
+                "warnings": [
+                  {
+                    "code": "PROMETHEUS_UNAVAILABLE",
+                    "message": "Không truy vấn được dữ liệu giám sát từ Prometheus."
+                  }
+                ]
+              }
+            }
+          },
+          "actual": "{\"providers\": [\"aws\"], \"regions\": [\"ap-southeast-1\"], \"dcs\": [], \"racks\": [], \"statuses\": [\"UNKNOWN\"]}",
+          "result": "PASS"
+        }
+      ]
+    },
+    "API-006": {
+      "route": "GET /api/v1/nodes/grouped",
+      "examples": [
+        {
+          "case_id": "NODE-006-DC",
+          "srs": "",
+          "api_id": "API-006",
+          "title": "Nhóm DC → Rack",
+          "primary_example": true,
+          "telemetry_mode": "degraded",
+          "request": {
+            "method": "GET",
+            "path": "/api/v1/nodes/grouped",
+            "query": {
+              "environment_id": "463c8e57-a4ef-469c-a537-dcea2b8004dc",
+              "group_by": "dc_rack"
+            }
+          },
+          "expected": {
+            "http_status": 200,
+            "response": "DC-HCM-01; RACK-A01=dc-web-01 và RACK-A02=dc-db-01; mỗi rack có 1 Node"
+          },
+          "response": {
+            "http_status": 200,
+            "headers": {
+              "content-type": "application/json",
+              "x-request-id": "035f57b8-6230-49a5-b45b-5bafa44a9a01"
+            },
+            "json": {
+              "data": {
+                "group_by": "dc_rack",
+                "groups": [
+                  {
+                    "dc": "DC-HCM-01",
+                    "racks": [
+                      {
+                        "total": 1,
+                        "up": 0,
+                        "down": 0,
+                        "unknown": 1,
+                        "nodes": [
+                          {
+                            "id": "02bd3ca7-ae5a-4695-bacf-7bdf3b36fbda",
+                            "node_id": "dc-web-01",
+                            "hostname": "dc-web-01",
+                            "status": "UNKNOWN"
+                          }
+                        ],
+                        "rack": "RACK-A01"
+                      },
+                      {
+                        "total": 1,
+                        "up": 0,
+                        "down": 0,
+                        "unknown": 1,
+                        "nodes": [
+                          {
+                            "id": "dbeeb667-03c0-4dfb-ad9e-3720eec87b41",
+                            "node_id": "dc-db-01",
+                            "hostname": "dc-db-01",
+                            "status": "UNKNOWN"
+                          }
+                        ],
+                        "rack": "RACK-A02"
+                      }
+                    ]
+                  }
+                ]
+              },
+              "meta": {
+                "request_id": "035f57b8-6230-49a5-b45b-5bafa44a9a01",
+                "warnings": [
+                  {
+                    "code": "PROMETHEUS_UNAVAILABLE",
+                    "message": "Không truy vấn được dữ liệu giám sát từ Prometheus."
+                  }
+                ]
+              }
+            }
+          },
+          "actual": "DC-HCM-01 RACK-A01=1; DC-HCM-01 RACK-A02=1",
+          "result": "PASS"
+        },
+        {
+          "case_id": "NODE-006-BAD-GROUP",
+          "srs": "",
+          "api_id": "API-006",
+          "title": "group_by sai enum",
+          "primary_example": false,
+          "telemetry_mode": "degraded",
+          "request": {
+            "method": "GET",
+            "path": "/api/v1/nodes/grouped",
+            "query": {
+              "group_by": "hostname"
+            }
+          },
+          "expected": {
+            "http_status": 422,
+            "response": "VALIDATION_ERROR"
+          },
+          "response": {
+            "http_status": 422,
+            "headers": {
+              "content-type": "application/json",
+              "x-request-id": "49f5f722-39f2-4b99-b861-8ee28da2df47"
+            },
+            "json": {
+              "error": {
+                "code": "VALIDATION_ERROR",
+                "message": "Tham số đầu vào không hợp lệ.",
+                "request_id": "49f5f722-39f2-4b99-b861-8ee28da2df47",
+                "details": [
+                  {
+                    "field": "group_by",
+                    "issue": "Input should be 'dc_rack' or 'provider_region'"
+                  }
+                ]
+              }
+            }
+          },
+          "actual": "VALIDATION_ERROR; fields=group_by",
+          "result": "PASS"
+        },
+        {
+          "case_id": "NODE-006-CLOUD",
+          "srs": "",
+          "api_id": "API-006",
+          "title": "Nhóm Provider → Region",
+          "primary_example": false,
+          "telemetry_mode": "degraded",
+          "request": {
+            "method": "GET",
+            "path": "/api/v1/nodes/grouped",
+            "query": {
+              "environment_id": "e4c9d421-8f11-4e1d-ac33-3fddbff5104b",
+              "group_by": "provider_region"
+            }
+          },
+          "expected": {
+            "http_status": 200,
+            "response": "aws → ap-southeast-1: 2 Node AWS"
+          },
+          "response": {
+            "http_status": 200,
+            "headers": {
+              "content-type": "application/json",
+              "x-request-id": "d2e1d3de-9a59-41d5-9b1b-0e1d8d991e01"
+            },
+            "json": {
+              "data": {
+                "group_by": "provider_region",
+                "groups": [
+                  {
+                    "provider": "aws",
+                    "regions": [
+                      {
+                        "total": 2,
+                        "up": 0,
+                        "down": 0,
+                        "unknown": 2,
+                        "nodes": [
+                          {
+                            "id": "ede3a865-c2cb-4fa9-b269-5c2e5841d837",
+                            "node_id": "aws-db-01",
+                            "hostname": "aws-db-01",
+                            "status": "UNKNOWN"
+                          },
+                          {
+                            "id": "c2f86918-2bbc-4711-8365-af8548470940",
+                            "node_id": "aws-web-01",
+                            "hostname": "aws-web-01",
+                            "status": "UNKNOWN"
+                          }
+                        ],
+                        "region": "ap-southeast-1"
+                      }
+                    ]
+                  }
+                ]
+              },
+              "meta": {
+                "request_id": "d2e1d3de-9a59-41d5-9b1b-0e1d8d991e01",
+                "warnings": [
+                  {
+                    "code": "PROMETHEUS_UNAVAILABLE",
+                    "message": "Không truy vấn được dữ liệu giám sát từ Prometheus."
+                  }
+                ]
+              }
+            }
+          },
+          "actual": "aws ap-southeast-1=2",
+          "result": "PASS"
+        }
+      ]
+    },
+    "API-007": {
+      "route": "GET /api/v1/nodes/{id}",
+      "examples": [
+        {
+          "case_id": "NODE-007-DETAIL",
+          "srs": "",
+          "api_id": "API-007",
+          "title": "Chi tiết Node AWS",
+          "primary_example": true,
+          "telemetry_mode": "degraded",
+          "request": {
+            "method": "GET",
+            "path": "/api/v1/nodes/c2f86918-2bbc-4711-8365-af8548470940",
+            "query": {}
+          },
+          "expected": {
+            "http_status": 200,
+            "response": "UUID aws-web-01, Environment AWS, provider aws, region ap-southeast-1, metadata {}, UNKNOWN"
+          },
+          "response": {
+            "http_status": 200,
+            "headers": {
+              "content-type": "application/json",
+              "x-request-id": "1dccaac1-252c-4fb0-a266-b50304e38120"
+            },
+            "json": {
+              "data": {
+                "id": "c2f86918-2bbc-4711-8365-af8548470940",
+                "node_id": "aws-web-01",
+                "hostname": "aws-web-01",
+                "status": "UNKNOWN",
+                "ip_address": "10.0.1.10",
+                "environment_id": "e4c9d421-8f11-4e1d-ac33-3fddbff5104b",
+                "env_type": "CLOUD",
+                "provider": "aws",
+                "region": "ap-southeast-1",
+                "dc": null,
+                "rack": null,
+                "os_info": null,
+                "last_seen_at": null,
+                "agent_version": null,
+                "is_monitored": true,
+                "metadata": {},
+                "tags": [],
+                "labels": {},
+                "created_at": "2026-12-10T12:18:20.697066Z",
+                "updated_at": "2026-12-10T12:18:20.697066Z"
+              },
+              "meta": {
+                "request_id": "1dccaac1-252c-4fb0-a266-b50304e38120",
+                "warnings": [
+                  {
+                    "code": "PROMETHEUS_UNAVAILABLE",
+                    "message": "Không truy vấn được dữ liệu giám sát từ Prometheus."
+                  }
+                ]
+              }
+            }
+          },
+          "actual": "aws-web-01; aws/ap-southeast-1; status=UNKNOWN; labels={}",
+          "result": "PASS"
+        },
+        {
+          "case_id": "NODE-007-BAD-UUID",
+          "srs": "",
+          "api_id": "API-007",
+          "title": "Node UUID sai định dạng",
+          "primary_example": false,
+          "telemetry_mode": "degraded",
+          "request": {
+            "method": "GET",
+            "path": "/api/v1/nodes/aws-web-01",
+            "query": {}
+          },
+          "expected": {
+            "http_status": 422,
+            "response": "VALIDATION_ERROR"
+          },
+          "response": {
+            "http_status": 422,
+            "headers": {
+              "content-type": "application/json",
+              "x-request-id": "c43c4f2b-8800-4e59-8d3c-0d6f91f87307"
+            },
+            "json": {
+              "error": {
+                "code": "VALIDATION_ERROR",
+                "message": "Tham số đầu vào không hợp lệ.",
+                "request_id": "c43c4f2b-8800-4e59-8d3c-0d6f91f87307",
+                "details": [
+                  {
+                    "field": "id",
+                    "issue": "Input should be a valid UUID, invalid character: found `w` at 1"
+                  }
+                ]
+              }
+            }
+          },
+          "actual": "VALIDATION_ERROR; fields=id",
+          "result": "PASS"
+        },
+        {
+          "case_id": "NODE-007-MISSING",
+          "srs": "",
+          "api_id": "API-007",
+          "title": "Node UUID hợp lệ, không tồn tại",
+          "primary_example": false,
+          "telemetry_mode": "degraded",
+          "request": {
+            "method": "GET",
+            "path": "/api/v1/nodes/00000000-0000-0000-0000-000000000999",
+            "query": {}
+          },
+          "expected": {
+            "http_status": 404,
+            "response": "NOT_FOUND"
+          },
+          "response": {
+            "http_status": 404,
+            "headers": {
+              "content-type": "application/json",
+              "x-request-id": "2e5b5d9d-faa7-4e2a-8c6e-cc1e98510cf9"
+            },
+            "json": {
+              "error": {
+                "code": "NOT_FOUND",
+                "message": "Không tìm thấy node 00000000-0000-0000-0000-000000000999.",
+                "request_id": "2e5b5d9d-faa7-4e2a-8c6e-cc1e98510cf9"
+              }
+            }
+          },
+          "actual": "NOT_FOUND",
+          "result": "PASS"
+        },
+        {
+          "case_id": "TC-022-ALIGNED",
+          "srs": "TC-022",
+          "api_id": "API-007",
+          "title": "Bộ nhãn khớp metadata database",
+          "primary_example": false,
+          "telemetry_mode": "controlled_metrics",
+          "request": {
+            "method": "GET",
+            "path": "/api/v1/nodes/c2f86918-2bbc-4711-8365-af8548470940",
+            "query": {}
+          },
+          "expected": {
+            "http_status": 200,
+            "response": "DB/API/fixture cùng provider aws, region ap-southeast-1 và nhãn environment=cloud"
+          },
+          "response": {
+            "http_status": 200,
+            "headers": {
+              "content-type": "application/json",
+              "x-request-id": "584ef6b1-5352-4c64-8325-f63757440ce1"
+            },
+            "json": {
+              "data": {
+                "id": "c2f86918-2bbc-4711-8365-af8548470940",
+                "node_id": "aws-web-01",
+                "hostname": "aws-web-01",
+                "status": "UP",
+                "ip_address": "10.0.1.10",
+                "environment_id": "e4c9d421-8f11-4e1d-ac33-3fddbff5104b",
+                "env_type": "CLOUD",
+                "provider": "aws",
+                "region": "ap-southeast-1",
+                "dc": null,
+                "rack": null,
+                "os_info": null,
+                "last_seen_at": null,
+                "agent_version": null,
+                "is_monitored": true,
+                "metadata": {},
+                "tags": [],
+                "labels": {
+                  "node_id": "aws-web-01",
+                  "environment": "cloud",
+                  "provider": "aws",
+                  "region": "ap-southeast-1",
+                  "job": "node-exporter-cloud"
+                },
+                "created_at": "2026-12-10T12:18:20.697066Z",
+                "updated_at": "2026-12-10T12:18:20.697066Z"
+              },
+              "meta": {
+                "request_id": "584ef6b1-5352-4c64-8325-f63757440ce1",
+                "warnings": null
+              }
+            }
+          },
+          "actual": "API=ap-southeast-1; fixture=ap-southeast-1; environment=cloud",
+          "result": "PASS"
+        },
+        {
+          "case_id": "TC-022-DRIFT",
+          "srs": "TC-022",
+          "api_id": "API-007",
+          "title": "Phát hiện bất nhất nhãn region và environment",
+          "primary_example": false,
+          "telemetry_mode": "controlled_mismatch",
+          "request": {
+            "method": "GET",
+            "path": "/api/v1/nodes/c2f86918-2bbc-4711-8365-af8548470940",
+            "query": {}
+          },
+          "expected": {
+            "http_status": 200,
+            "response": "HTTP 200 giữ nguyên metadata PostgreSQL và workflow API có tín hiệu phát hiện drift có thể quan sát khi cùng node_id mang nhãn khác region/environment"
+          },
+          "response": {
+            "http_status": 200,
+            "headers": {
+              "content-type": "application/json",
+              "x-request-id": "98c1feaa-8449-4e56-be8c-f4ba91d06563"
+            },
+            "json": {
+              "data": {
+                "id": "c2f86918-2bbc-4711-8365-af8548470940",
+                "node_id": "aws-web-01",
+                "hostname": "aws-web-01",
+                "status": "UP",
+                "ip_address": "10.0.1.10",
+                "environment_id": "e4c9d421-8f11-4e1d-ac33-3fddbff5104b",
+                "env_type": "CLOUD",
+                "provider": "aws",
+                "region": "ap-southeast-1",
+                "dc": null,
+                "rack": null,
+                "os_info": null,
+                "last_seen_at": null,
+                "agent_version": null,
+                "is_monitored": true,
+                "metadata": {},
+                "tags": [],
+                "labels": {
+                  "node_id": "aws-web-01",
+                  "environment": "dc",
+                  "provider": "aws",
+                  "region": "eu-west-1",
+                  "job": "node-exporter-cloud"
+                },
+                "created_at": "2026-12-10T12:18:20.697066Z",
+                "updated_at": "2026-12-10T12:18:20.697066Z"
+              },
+              "meta": {
+                "request_id": "98c1feaa-8449-4e56-be8c-f4ba91d06563",
+                "warnings": null
+              }
+            }
+          },
+          "actual": "DB/API region=ap-southeast-1; fixture region=eu-west-1; fixture environment=dc; warnings=None",
+          "result": "FAIL"
+        }
+      ]
+    },
+    "API-008": {
+      "route": "GET /api/v1/nodes/{id}/containers",
+      "examples": [
+        {
+          "case_id": "NODE-008-AWS-WEB-01",
+          "srs": "",
+          "api_id": "API-008",
+          "title": "Cô lập container của aws-web-01",
+          "primary_example": true,
+          "telemetry_mode": "degraded",
+          "request": {
+            "method": "GET",
+            "path": "/api/v1/nodes/c2f86918-2bbc-4711-8365-af8548470940/containers",
+            "query": {
+              "q": "qa-stage4-container-"
+            }
+          },
+          "expected": {
+            "http_status": 200,
+            "response": "Chỉ qa-stage4-container-aws-web-01; total_items=1"
+          },
+          "response": {
+            "http_status": 200,
+            "headers": {
+              "content-type": "application/json",
+              "x-request-id": "e0602413-c613-468d-ac1d-080e08349cdf"
+            },
+            "json": {
+              "data": [
+                {
+                  "runtime_id": "qa-stage4-runtime",
+                  "name": "qa-stage4-container-aws-web-01",
+                  "image": null,
+                  "started_at": null,
+                  "id": "bebf96b3-6004-427a-aa78-247915012589",
+                  "node_id": "c2f86918-2bbc-4711-8365-af8548470940",
+                  "created_at": "2026-12-11T15:50:20.671319Z",
+                  "updated_at": "2026-12-11T15:50:20.671319Z",
+                  "status": "UNKNOWN"
+                }
+              ],
+              "meta": {
+                "request_id": "e0602413-c613-468d-ac1d-080e08349cdf",
+                "warnings": [
+                  {
+                    "code": "PROMETHEUS_UNAVAILABLE",
+                    "message": "Không truy vấn được dữ liệu giám sát từ Prometheus."
+                  }
+                ],
+                "pagination": {
+                  "page": 1,
+                  "page_size": 20,
+                  "total_items": 1,
+                  "total_pages": 1
+                }
+              }
+            }
+          },
+          "actual": "qa-stage4-container-aws-web-01; total=1",
+          "result": "PASS"
+        },
+        {
+          "case_id": "NODE-008-DC-WEB-01",
+          "srs": "",
+          "api_id": "API-008",
+          "title": "Cô lập container của dc-web-01",
+          "primary_example": false,
+          "telemetry_mode": "degraded",
+          "request": {
+            "method": "GET",
+            "path": "/api/v1/nodes/02bd3ca7-ae5a-4695-bacf-7bdf3b36fbda/containers",
+            "query": {
+              "q": "qa-stage4-container-"
+            }
+          },
+          "expected": {
+            "http_status": 200,
+            "response": "Chỉ qa-stage4-container-dc-web-01; total_items=1"
+          },
+          "response": {
+            "http_status": 200,
+            "headers": {
+              "content-type": "application/json",
+              "x-request-id": "78e2436b-c854-4a9e-9d85-818be657d0c4"
+            },
+            "json": {
+              "data": [
+                {
+                  "runtime_id": "qa-stage4-runtime",
+                  "name": "qa-stage4-container-dc-web-01",
+                  "image": null,
+                  "started_at": null,
+                  "id": "54974075-b110-4b39-a7f7-22db62c3d76d",
+                  "node_id": "02bd3ca7-ae5a-4695-bacf-7bdf3b36fbda",
+                  "created_at": "2026-12-11T15:50:20.671319Z",
+                  "updated_at": "2026-12-11T15:50:20.671319Z",
+                  "status": "UNKNOWN"
+                }
+              ],
+              "meta": {
+                "request_id": "78e2436b-c854-4a9e-9d85-818be657d0c4",
+                "warnings": [
+                  {
+                    "code": "PROMETHEUS_UNAVAILABLE",
+                    "message": "Không truy vấn được dữ liệu giám sát từ Prometheus."
+                  }
+                ],
+                "pagination": {
+                  "page": 1,
+                  "page_size": 20,
+                  "total_items": 1,
+                  "total_pages": 1
+                }
+              }
+            }
+          },
+          "actual": "qa-stage4-container-dc-web-01; total=1",
+          "result": "PASS"
+        },
+        {
+          "case_id": "NODE-008-EMPTY",
+          "srs": "",
+          "api_id": "API-008",
+          "title": "Danh sách container rỗng theo fixture",
+          "primary_example": false,
+          "telemetry_mode": "degraded",
+          "request": {
+            "method": "GET",
+            "path": "/api/v1/nodes/e5a962b4-bf65-4c1b-abe3-f5168e0069a1/containers",
+            "query": {
+              "q": "qa-stage4-container-"
+            }
+          },
+          "expected": {
+            "http_status": 200,
+            "response": "data=[]; total_items=0; total_pages=0"
+          },
+          "response": {
+            "http_status": 200,
+            "headers": {
+              "content-type": "application/json",
+              "x-request-id": "b75b34a8-ffad-45e8-b091-831c9e151dea"
+            },
+            "json": {
+              "data": [],
+              "meta": {
+                "request_id": "b75b34a8-ffad-45e8-b091-831c9e151dea",
+                "warnings": null,
+                "pagination": {
+                  "page": 1,
+                  "page_size": 20,
+                  "total_items": 0,
+                  "total_pages": 0
+                }
+              }
+            }
+          },
+          "actual": "data=[]; pagination={'page': 1, 'page_size': 20, 'total_items': 0, 'total_pages': 0}",
+          "result": "PASS"
+        },
+        {
+          "case_id": "NODE-008-MISSING",
+          "srs": "",
+          "api_id": "API-008",
+          "title": "Node UUID không tồn tại",
+          "primary_example": false,
+          "telemetry_mode": "degraded",
+          "request": {
+            "method": "GET",
+            "path": "/api/v1/nodes/00000000-0000-0000-0000-000000000999/containers",
+            "query": {}
+          },
+          "expected": {
+            "http_status": 404,
+            "response": "NOT_FOUND"
+          },
+          "response": {
+            "http_status": 404,
+            "headers": {
+              "content-type": "application/json",
+              "x-request-id": "cc6bd373-007c-42c2-a338-c053a219d0ec"
+            },
+            "json": {
+              "error": {
+                "code": "NOT_FOUND",
+                "message": "Không tìm thấy node 00000000-0000-0000-0000-000000000999.",
+                "request_id": "cc6bd373-007c-42c2-a338-c053a219d0ec"
+              }
+            }
+          },
+          "actual": "NOT_FOUND",
+          "result": "PASS"
+        }
+      ]
+    },
+    "API-009": {
+      "route": "GET /api/v1/nodes/{id}/services",
+      "examples": [
+        {
+          "case_id": "NODE-009-AWS-WEB-01",
+          "srs": "",
+          "api_id": "API-009",
+          "title": "Cô lập service của aws-web-01",
+          "primary_example": true,
+          "telemetry_mode": "degraded",
+          "request": {
+            "method": "GET",
+            "path": "/api/v1/nodes/c2f86918-2bbc-4711-8365-af8548470940/services",
+            "query": {
+              "q": "qa-stage4-service-"
+            }
+          },
+          "expected": {
+            "http_status": 200,
+            "response": "Chỉ qa-stage4-service-aws-web-01; total_items=1"
+          },
+          "response": {
+            "http_status": 200,
+            "headers": {
+              "content-type": "application/json",
+              "x-request-id": "9cfa15c0-70d3-43d7-ae5f-353c4c888e6c"
+            },
+            "json": {
+              "data": [
+                {
+                  "name": "qa-stage4-service-aws-web-01",
+                  "protocol": "HTTP",
+                  "endpoint_url": null,
+                  "description": null,
+                  "is_monitored": true,
+                  "id": "dd76f83e-934a-483c-a5ad-e041f5c67ff4",
+                  "environment_id": "e4c9d421-8f11-4e1d-ac33-3fddbff5104b",
+                  "status": "UNKNOWN",
+                  "created_at": "2026-12-11T15:50:20.671319Z",
+                  "updated_at": "2026-12-11T15:50:20.671319Z"
+                }
+              ],
+              "meta": {
+                "request_id": "9cfa15c0-70d3-43d7-ae5f-353c4c888e6c",
+                "warnings": [
+                  {
+                    "code": "PROMETHEUS_UNAVAILABLE",
+                    "message": "Không truy vấn được dữ liệu giám sát từ Prometheus."
+                  }
+                ],
+                "pagination": {
+                  "page": 1,
+                  "page_size": 20,
+                  "total_items": 1,
+                  "total_pages": 1
+                }
+              }
+            }
+          },
+          "actual": "qa-stage4-service-aws-web-01; total=1",
+          "result": "PASS"
+        },
+        {
+          "case_id": "NODE-009-DC-WEB-01",
+          "srs": "",
+          "api_id": "API-009",
+          "title": "Cô lập service của dc-web-01",
+          "primary_example": false,
+          "telemetry_mode": "degraded",
+          "request": {
+            "method": "GET",
+            "path": "/api/v1/nodes/02bd3ca7-ae5a-4695-bacf-7bdf3b36fbda/services",
+            "query": {
+              "q": "qa-stage4-service-"
+            }
+          },
+          "expected": {
+            "http_status": 200,
+            "response": "Chỉ qa-stage4-service-dc-web-01; total_items=1"
+          },
+          "response": {
+            "http_status": 200,
+            "headers": {
+              "content-type": "application/json",
+              "x-request-id": "57f63bc9-d551-455b-9af9-6262fd52819a"
+            },
+            "json": {
+              "data": [
+                {
+                  "name": "qa-stage4-service-dc-web-01",
+                  "protocol": "HTTP",
+                  "endpoint_url": null,
+                  "description": null,
+                  "is_monitored": true,
+                  "id": "82a0fea0-1e9e-4364-ac2d-10b04c12cf07",
+                  "environment_id": "463c8e57-a4ef-469c-a537-dcea2b8004dc",
+                  "status": "UNKNOWN",
+                  "created_at": "2026-12-11T15:50:20.671319Z",
+                  "updated_at": "2026-12-11T15:50:20.671319Z"
+                }
+              ],
+              "meta": {
+                "request_id": "57f63bc9-d551-455b-9af9-6262fd52819a",
+                "warnings": [
+                  {
+                    "code": "PROMETHEUS_UNAVAILABLE",
+                    "message": "Không truy vấn được dữ liệu giám sát từ Prometheus."
+                  }
+                ],
+                "pagination": {
+                  "page": 1,
+                  "page_size": 20,
+                  "total_items": 1,
+                  "total_pages": 1
+                }
+              }
+            }
+          },
+          "actual": "qa-stage4-service-dc-web-01; total=1",
+          "result": "PASS"
+        },
+        {
+          "case_id": "NODE-009-EMPTY",
+          "srs": "",
+          "api_id": "API-009",
+          "title": "Danh sách service rỗng theo fixture",
+          "primary_example": false,
+          "telemetry_mode": "degraded",
+          "request": {
+            "method": "GET",
+            "path": "/api/v1/nodes/e5a962b4-bf65-4c1b-abe3-f5168e0069a1/services",
+            "query": {
+              "q": "qa-stage4-service-"
+            }
+          },
+          "expected": {
+            "http_status": 200,
+            "response": "data=[]; total_items=0; total_pages=0"
+          },
+          "response": {
+            "http_status": 200,
+            "headers": {
+              "content-type": "application/json",
+              "x-request-id": "6ce203bf-e0a4-4924-a8d0-11e6e6c8e570"
+            },
+            "json": {
+              "data": [],
+              "meta": {
+                "request_id": "6ce203bf-e0a4-4924-a8d0-11e6e6c8e570",
+                "warnings": null,
+                "pagination": {
+                  "page": 1,
+                  "page_size": 20,
+                  "total_items": 0,
+                  "total_pages": 0
+                }
+              }
+            }
+          },
+          "actual": "data=[]; pagination={'page': 1, 'page_size': 20, 'total_items': 0, 'total_pages': 0}",
+          "result": "PASS"
+        },
+        {
+          "case_id": "NODE-009-MISSING",
+          "srs": "",
+          "api_id": "API-009",
+          "title": "Node UUID không tồn tại",
+          "primary_example": false,
+          "telemetry_mode": "degraded",
+          "request": {
+            "method": "GET",
+            "path": "/api/v1/nodes/00000000-0000-0000-0000-000000000999/services",
+            "query": {}
+          },
+          "expected": {
+            "http_status": 404,
+            "response": "NOT_FOUND"
+          },
+          "response": {
+            "http_status": 404,
+            "headers": {
+              "content-type": "application/json",
+              "x-request-id": "27cdc905-1fe7-4588-be8c-7c442593f4dd"
+            },
+            "json": {
+              "error": {
+                "code": "NOT_FOUND",
+                "message": "Không tìm thấy node 00000000-0000-0000-0000-000000000999.",
+                "request_id": "27cdc905-1fe7-4588-be8c-7c442593f4dd"
+              }
+            }
+          },
+          "actual": "NOT_FOUND",
+          "result": "PASS"
+        }
+      ]
+    }
+  }
+}
