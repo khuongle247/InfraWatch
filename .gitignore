@@ -73,6 +73,8 @@ Thumbs.db
 
 # Docker volumes and persistent data mounts (Local Lab Data)
 data/
+!frontend/src/data/
+!frontend/src/data/monitoringDemo.js
 prometheus_data/
 grafana_data/
 alertmanager_data/
