@@ -357,7 +357,10 @@ async def test_inventory_with_sync_postgresql_session(db_session):
     from sqlalchemy.orm import Session
     from app.main import create_application
 
-    engine = create_engine(db_session.bind.engine.url.set(drivername="postgresql+psycopg2"))
+    engine = create_engine(
+        db_session.bind.engine.url.set(drivername="postgresql+psycopg2"),
+        connect_args={"options": f"-csearch_path={db_session.info['schema']}"},
+    )
     application = create_application()
 
     def get_test_db():

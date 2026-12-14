@@ -5,6 +5,7 @@ from sqlalchemy import asc, desc, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.infrastructure import (Environment, Node)
+from app.models.system import AuditLog
 from app.schemas.environment import (
     EnvironmentDetail,
     EnvironmentSummary,
@@ -170,11 +171,14 @@ async def update_environment(
     db: AsyncSession,
     env_id: UUID,
     update_data: dict[str, Any],
+    *,
+    request_id: UUID | None = None,
+    actor_id: UUID | None = None,
 ) -> tuple[EnvironmentDetail, list[dict[str, str]]]:
     """
     API-003: PATCH /api/environments/{id}
     """
-    stmt = select(Environment).where(Environment.id == env_id)
+    stmt = select(Environment).where(Environment.id == env_id).with_for_update()
     env = (await db.execute(stmt)).scalar_one_or_none()
 
     # Lỗi 404 NOT_FOUND nếu không tồn tại (Mục 3.1)
@@ -186,6 +190,8 @@ async def update_environment(
                 "message": f"Không tìm thấy môi trường với id '{env_id}'.",
             },
         )
+
+    before = {"name": env.name, "description": env.description, "metadata": env.metadata_}
 
     # Kiểm tra trùng tên môi trường -> 409 CONFLICT (Mục 2.3)
     if "name" in update_data and update_data["name"] is not None:
@@ -213,6 +219,15 @@ async def update_environment(
         # Gộp hoặc ghi đè metadata JSONB
         env.metadata_ = update_data["metadata"]
 
+    after = {"name": env.name, "description": env.description, "metadata": env.metadata_}
+    if before != after:
+        db.add(AuditLog(
+            user_id=actor_id,
+            action="ENVIRONMENT_UPDATED",
+            target_resource=f"environment:{env_id}",
+            details={"before": before, "after": after},
+            request_id=request_id,
+        ))
     await db.commit()
     await db.refresh(env)
 
