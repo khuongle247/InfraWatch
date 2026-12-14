@@ -131,6 +131,18 @@ class NodeTelemetry:
             self.fetch(memory, raw=False, keys=keys),
         )
 
+    async def container_metrics(self, keys: set[tuple[str, str]]):
+        cpu_series = 'container_cpu_usage_seconds_total{job="cadvisor"}'
+        cpu = (
+            '100 * sum by (node_id, instance, runtime_id, container_id, id) ('
+            f'rate({cpu_series}[5m]) and (time() - timestamp({cpu_series}) <= {FRESHNESS_SECONDS}))'
+        )
+        memory = 'container_memory_working_set_bytes{job="cadvisor"}'
+        return await asyncio.gather(
+            self.fetch(cpu, container_key, raw=False, keys=keys),
+            self.fetch(memory, container_key, keys=keys),
+        )
+
     async def containers(self):
         return await asyncio.gather(
             self.fetch("container_last_seen", container_key),

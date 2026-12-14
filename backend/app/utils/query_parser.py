@@ -18,13 +18,13 @@ def invalid(field: str, issue: str) -> AppValidationError:
     return AppValidationError(details=[{"field": field, "issue": issue}])
 
 
-def parse_uuid_list(raw: str | None) -> list[UUID] | None:
+def parse_uuid_list(raw: str | None, field_name: str = "environment_id") -> list[UUID] | None:
     if raw is None:
         return None
     try:
         return [UUID(value.strip()) for value in raw.split(",")]
     except ValueError as exc:
-        raise invalid("environment_id", "Giá trị phải là UUID hợp lệ.") from exc
+        raise invalid(field_name, "Giá trị phải là UUID hợp lệ.") from exc
 
 
 def parse_enum_list(raw: str | None, enum_cls: type[E], field_name: str) -> list[E] | None:

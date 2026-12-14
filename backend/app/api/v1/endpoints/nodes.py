@@ -5,8 +5,9 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.api.dependencies import get_current_user, get_node_service, get_request_id
-from app.schemas.common import PaginatedResponse, PaginationMeta, ResponseMeta, SingleResponse
+from app.api.dependencies import get_current_user, get_node_service
+from app.api.responses import paginated_response, single_response
+from app.schemas.common import PaginatedResponse, SingleResponse
 from app.schemas.container import ContainerItem
 from app.schemas.enums import ContainerStatus, EnvironmentType, NodeStatus, ServiceStatus
 from app.schemas.node import NodeDetail, NodeFilterOptions, NodeGroupedResponse, NodeItem, NodeListQuery
@@ -40,23 +41,6 @@ class ChildListQuery(BaseModel):
     status: str | None = None
     q: str | None = None
     sort: str = "name"
-
-
-def paginated_response(request, result):
-    return PaginatedResponse(
-        data=result.items,
-        meta=PaginationMeta(
-            request_id=get_request_id(request), pagination=result.pagination,
-            warnings=result.warnings or None,
-        ),
-    )
-
-
-def single_response(request, result):
-    data, warnings = result
-    return SingleResponse(
-        data=data, meta=ResponseMeta(request_id=get_request_id(request), warnings=warnings or None)
-    )
 
 
 @router.get("", response_model=PaginatedResponse[NodeItem], response_model_exclude_unset=True)
@@ -94,7 +78,11 @@ async def get_node_detail(request: Request, id: UUID, service: Inventory):
     return single_response(request, await service.get_node_by_id(node_id=id))
 
 
-@router.get("/{id}/containers", response_model=PaginatedResponse[ContainerItem])
+@router.get(
+    "/{id}/containers",
+    response_model=PaginatedResponse[ContainerItem],
+    response_model_exclude={"data": {"__all__": {"latest_metrics"}}},
+)
 async def list_node_containers(request: Request, id: UUID, service: Inventory, query: Annotated[ChildListQuery, Query()]):
     result = await service.list_node_containers(
         node_id=id, page=query.page, page_size=query.page_size,

@@ -149,12 +149,30 @@
 
 | API ID | Method & Endpoint | Mục đích & Req | Ưu tiên | Filter / Sort / Search (`q`) | Request & Response Schema |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **API-010** | `GET /api/containers` | Danh sách container, hỗ trợ đính kèm CPU/RAM tức thời (`FR-CON-001, 002, 005`) | Must | **Filter:** `node_id`, `environment_id`, `status`<br>**Query phụ:** `include=latest_metrics`<br>**Search (`q`):** `name`, `container_id`, `image`<br>**Sort:** `name`, `status`, `started_at` (mặc định: `name`) | **Query:** `ContainerListQuery`<br>**Res 200:** `PaginatedResponse<ContainerItem>` |
+| **API-010** | `GET /api/containers` | Danh sách container, hỗ trợ đính kèm CPU/RAM tức thời (`FR-CON-001, 002, 005`) | Must | **Filter:** `node_id`, `environment_id`, `status`<br>**Query phụ:** `include=latest_metrics`<br>**Search (`q`):** `name`, `runtime_id`, `image`<br>**Sort:** `name`, `status`, `started_at` (mặc định: `name`) | **Query:** `ContainerListQuery`<br>**Res 200:** `PaginatedResponse<ContainerItem>` |
 | **API-011** | `GET /api/containers/{id}` | Chi tiết container và thông tin node vật lý/ảo đang chứa (`FR-CON-007`) | Should | **Path:** `id` (UUID) | **Res 200:** `SingleResponse<ContainerDetail>`<br>**Res 404:** `NOT_FOUND` |
 | **API-012** | `GET /api/services` | Danh sách dịch vụ giám sát, trạng thái khả dụng & số alert mở (`FR-SVC-001, 002, 003`) | Must | **Filter:** `environment_id`, `status`, `protocol`<br>**Search (`q`):** `name`, `endpoint_url`<br>**Sort:** `name`, `status`, `created_at` (mặc định: `name`) | **Query:** `ServiceListQuery`<br>**Res 200:** `PaginatedResponse<ServiceItem>` |
 | **API-013** | `GET /api/services/{id}` | Chi tiết dịch vụ, danh sách node/container ánh xạ & alert liên quan (`FR-SVC-004, 006`) | Should | **Path:** `id` (UUID) | **Res 200:** `SingleResponse<ServiceDetail>`<br>**Res 404:** `NOT_FOUND` |
 | **API-014** | `POST /api/services` | Khai báo dịch vụ mới cần giám sát & ánh xạ tài nguyên (`FR-SVC-001`) | Must | `–` | **Body:** `ServiceCreateRequest`<br>**Res 201:** `SingleResponse<ServiceDetail>`<br>**Res 409** (trùng tên) / **422** |
 | **API-015** | `PATCH /api/services/{id}` | Cập nhật endpoint kiểm tra, ánh xạ node/container hoặc mô tả (`FR-SVC-004`) | Must | **Path:** `id` (UUID) | **Body:** `ServiceUpdateRequest`<br>**Res 200:** `SingleResponse<ServiceDetail>`<br>**Res 404 / 409 / 422** |
+
+### 4.1. Dữ liệu cho màn hình danh sách và chi tiết Container
+
+API-010 tìm theo `name`, `image` và `runtime_id`. `runtime_id` là ID của Docker/Containerd, tương ứng với ID container từ cAdvisor. Bộ lọc `node_id` nhận UUID của node (`nodes.id`). Khi sắp xếp theo `started_at`, các bản ghi có thời điểm khởi chạy `null` nằm cuối theo cả hai chiều.
+
+API-010 chỉ đưa trường `latest_metrics` vào từng bản ghi khi client gửi `include=latest_metrics`. Backend truy vấn CPU và RAM theo batch, rồi ghép kết quả vào các container trên trang theo cặp `nodes.node_id` và `containers.runtime_id`.
+
+| Trường trong `latest_metrics` | Kiểu | Đơn vị và ý nghĩa |
+| :--- | :--- | :--- |
+| `cpu_usage_percent` | `number` hoặc `null` | Phần trăm của một vCPU, tính từ mức sử dụng CPU trung bình trong 5 phút. Giá trị có thể vượt `100` khi dùng nhiều vCPU. |
+| `memory_usage_bytes` | `integer` hoặc `null` | RAM working set theo byte, lấy từ `container_memory_working_set_bytes`. |
+| `collected_at` | Chuỗi ISO 8601 UTC hoặc `null` | Thời điểm mới nhất trong các mẫu CPU/RAM được trả về, dùng hậu tố `Z`. |
+
+Khi chỉ có một chỉ số, trường còn lại là `null`. Khi thiếu cả hai mẫu, `latest_metrics` là `null`. Giá trị đo được bằng `0` được giữ nguyên. Nếu truy vấn Prometheus lỗi, API-010 và API-011 vẫn trả HTTP `200` từ PostgreSQL với `meta.warnings` có mã `PROMETHEUS_UNAVAILABLE`. Trạng thái trả `UNKNOWN` khi dữ liệu nguồn để suy diễn trạng thái không khả dụng.
+
+Màn hình chi tiết gọi API-011 để lấy metadata, trạng thái và `data.node`. Trường `node.id` là UUID của node và bằng `data.node_id`. Trường `node.node_id` là mã node dùng trong Prometheus. Hai trường còn lại là `node.hostname` và `node.status` (`UP`, `DOWN`, `UNKNOWN`).
+
+Để tải CPU/RAM tức thời cho màn hình chi tiết, gọi API-019 với `data.id` từ API-011. Với prefix `/api/v1`, request là `GET /api/v1/monitoring/containers/{id}?metrics=container_cpu_usage_percent,container_memory_usage_bytes`. Bỏ `metrics` để lấy cả hai chỉ số theo mặc định. Đọc `value`, `unit` và `timestamp` tại `data.metrics` theo từng metric key. Khi API-019 trả `503` hoặc `504`, màn hình vẫn hiển thị dữ liệu từ API-011 và đánh dấu phần metrics là không khả dụng.
 
 ---
 
@@ -359,13 +377,13 @@ Vòng đời Incident gồm 5 trạng thái tuần tự: `DETECTED` $\rightarrow
 
 Dưới đây là đặc tả đầy đủ các cấu trúc dữ liệu (Schema) tương ứng với mô hình Pydantic v2 trong Backend FastAPI (`NFR-012`) để đội ngũ Frontend triển khai TypeScript interfaces và mock data:
 
-### 10.1. Host & Service Schemas
+### 10.1. Host, Container & Service Schemas
 
 ```python
 from datetime import datetime
 from typing import Any, Literal
 from uuid import UUID
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 # --- Environment ---
 class EnvironmentSummary(BaseModel):
@@ -403,6 +421,45 @@ class NodeItem(BaseModel):
     os_info: str | None
     last_seen_at: datetime | None
     latest_metrics: NodeLatestMetrics | None = None  # Chỉ điền khi ?include=latest_metrics
+
+# --- Container ---
+class ContainerListQuery(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    page: int = Field(1, ge=1)
+    page_size: int = Field(20, ge=1, le=100)
+    node_id: str | None = None
+    environment_id: str | None = None
+    status: str | None = None
+    include: str | None = None
+    q: str | None = None
+    sort: str = "name"
+
+class ContainerLatestMetrics(BaseModel):
+    cpu_usage_percent: float | None
+    memory_usage_bytes: int | None
+    collected_at: datetime | None
+
+class ContainerItem(BaseModel):
+    id: UUID
+    node_id: UUID
+    runtime_id: str
+    name: str
+    image: str | None = None
+    status: ContainerStatus
+    started_at: datetime | None = None
+    created_at: datetime
+    updated_at: datetime
+    latest_metrics: ContainerLatestMetrics | None = None
+
+class NodeSummary(BaseModel):
+    id: UUID
+    node_id: str
+    hostname: str
+    status: NodeStatus
+
+class ContainerDetail(ContainerItem):
+    node: NodeSummary
 
 # --- Service ---
 class ServiceCreateRequest(BaseModel):
