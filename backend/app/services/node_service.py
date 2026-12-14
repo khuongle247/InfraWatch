@@ -1,10 +1,11 @@
 
 from collections import Counter
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Generic, TypeVar
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import Select, func, or_, select
 from sqlalchemy.exc import InterfaceError, OperationalError, TimeoutError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session, joinedload, selectinload
@@ -64,18 +65,24 @@ def named_item(schema, row, status):
     return schema.model_validate({**vars(row), "status": status})
 
 
+async def select_inventory_rows(
+    db: Session | AsyncSession, statement: Select[tuple[T]],
+) -> Sequence[T]:
+    try:
+        if isinstance(db, AsyncSession):
+            return (await db.scalars(statement)).all()
+        return await run_in_threadpool(lambda: db.scalars(statement).all())
+    except (OperationalError, InterfaceError, TimeoutError) as exc:
+        raise ServiceUnavailableError(code="DATABASE_UNAVAILABLE") from exc
+
+
 class NodeService:
     def __init__(self, db: Session | AsyncSession, prometheus: PrometheusClient):
         self.db = db
         self.telemetry = NodeTelemetry(prometheus)
 
     async def select_all(self, statement):
-        try:
-            if isinstance(self.db, AsyncSession):
-                return (await self.db.scalars(statement)).all()
-            return await run_in_threadpool(lambda: self.db.scalars(statement).all())
-        except (OperationalError, InterfaceError, TimeoutError) as exc:
-            raise ServiceUnavailableError(code="DATABASE_UNAVAILABLE") from exc
+        return await select_inventory_rows(self.db, statement)
 
     @staticmethod
     def node_query(environment_ids=None):
@@ -210,7 +217,7 @@ class NodeService:
         containers = await self.select_all(statement)
         samples = await self.telemetry.nodes() if containers else {}
         parent_status = self.telemetry.node_status(samples, node.node_id)
-        telemetry = await self.telemetry.containers() if parent_status == "UP" else (None, None)
+        telemetry = await self.telemetry.containers() if parent_status == "UP" else (None, None, None)
         rows = [
             (container, self.telemetry.container_status(
                 telemetry, parent_status, (node.node_id, container.runtime_id)

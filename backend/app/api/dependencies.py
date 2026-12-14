@@ -14,6 +14,7 @@ from app.core.config import settings
 from app.core.exceptions import AppUnauthorizedError
 from app.db.session import AsyncSessionLocal, SessionLocal
 from app.models.user import User
+from app.services.container_service import ContainerService
 from app.services.node_service import NodeService
 from app.services.node_telemetry import PrometheusClient
 
@@ -41,6 +42,13 @@ def get_node_service(
     prometheus: Annotated[PrometheusClient, Depends(get_prometheus_client)],
 ) -> NodeService:
     return NodeService(db, prometheus)
+
+
+def get_container_service(
+    db: Annotated[Session | AsyncSession, Depends(get_db)],
+    prometheus: Annotated[PrometheusClient, Depends(get_prometheus_client)],
+) -> ContainerService:
+    return ContainerService(db, prometheus)
 
 
 async def get_current_user(
