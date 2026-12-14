@@ -1,0 +1,93 @@
+x-simulation-common: &simulation-common
+  image: infrawatch-simulation:0.1.0
+  build:
+    context: ./infrastructure/simulation
+    dockerfile: Dockerfile
+  restart: unless-stopped # Confirmed by M06
+  cpus: 0.5 # M02 proposal
+  mem_limit: 256m # M02 proposal
+  networks:
+    - monitoring-network
+  expose:
+    - "8001"
+  healthcheck:
+    test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health', timeout=5).close()"]
+    interval: 30s # M02 proposal
+    timeout: 10s # M02 proposal
+    retries: 3 # M02 proposal
+    start_period: 30s # M02 proposal
+
+x-common-labels: &common-labels
+  site: lab-site-01
+  cluster: infrawatch-lab
+  simulation: "true"
+  provider: vmware-lab
+
+services:
+  cloud-instance-01:
+    <<: *simulation-common
+    container_name: infrawatch-cloud-instance-01
+    environment:
+      NODE_ID: cloud-instance-01
+      ENVIRONMENT: cloud
+      SIMULATION_ROLE: replay
+    volumes:
+      - ./datasets/google-cluster:/datasets/google-cluster:ro # M02 proposal
+    labels:
+      <<: *common-labels
+      environment: cloud
+      node_id: cloud-instance-01
+      service_name: cloud-instance-01
+      region: lab-region-01 # M02 proposal
+      zone: lab-zone-01 # M02 proposal
+
+  cloud-instance-02:
+    <<: *simulation-common
+    container_name: infrawatch-cloud-instance-02
+    environment:
+      NODE_ID: cloud-instance-02
+      ENVIRONMENT: cloud
+      SIMULATION_ROLE: baseline
+    labels:
+      <<: *common-labels
+      environment: cloud
+      node_id: cloud-instance-02
+      service_name: cloud-instance-02
+      region: lab-region-01 # M02 proposal
+      zone: lab-zone-02 # M02 proposal
+
+  dc-node-01:
+    <<: *simulation-common
+    container_name: infrawatch-dc-node-01
+    environment:
+      NODE_ID: dc-node-01
+      ENVIRONMENT: dc
+      SIMULATION_ROLE: replay
+    volumes:
+      - ./datasets/google-cluster:/datasets/google-cluster:ro # M02 proposal
+    labels:
+      <<: *common-labels
+      environment: dc
+      node_id: dc-node-01
+      service_name: dc-node-01
+      dc: lab-dc-01 # M02 proposal
+      rack: lab-rack-01 # M02 proposal
+
+  dc-node-02:
+    <<: *simulation-common
+    container_name: infrawatch-dc-node-02
+    environment:
+      NODE_ID: dc-node-02
+      ENVIRONMENT: dc
+      SIMULATION_ROLE: baseline
+    labels:
+      <<: *common-labels
+      environment: dc
+      node_id: dc-node-02
+      service_name: dc-node-02
+      dc: lab-dc-01 # M02 proposal
+      rack: lab-rack-02 # M02 proposal
+
+networks:
+  monitoring-network:
+    driver: bridge
