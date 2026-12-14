@@ -18,7 +18,8 @@ def _utc_z() -> str:
 
 
 def _new_test_fingerprint() -> str:
-    return f"qa-test-{uuid.uuid4().hex[:12]}"
+    # Khớp pattern ^[0-9A-Fa-f]{16}$ của M05 AlertmanagerAlert / AlertHistoryBase (PR #26)
+    return f"cafe{uuid.uuid4().hex[:12]}"
 
 
 def _webhook_headers() -> dict[str, str]:
