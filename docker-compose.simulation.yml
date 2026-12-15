@@ -31,6 +31,8 @@ services:
       NODE_ID: cloud-instance-01
       ENVIRONMENT: cloud
       SIMULATION_ROLE: replay
+      SIMULATION_DATA_FILE: /datasets/google-cluster/data-public/normalized.csv
+      SIMULATION_REPLAY_SPEED: ${SIMULATION_REPLAY_SPEED:-1}
     volumes:
       - ./datasets/google-cluster:/datasets/google-cluster:ro # M02 proposal
     labels:
@@ -48,6 +50,7 @@ services:
       NODE_ID: cloud-instance-02
       ENVIRONMENT: cloud
       SIMULATION_ROLE: baseline
+      SIMULATION_BASELINE_VALUE: ${SIMULATION_BASELINE_VALUE:-}
     labels:
       <<: *common-labels
       environment: cloud
@@ -63,6 +66,8 @@ services:
       NODE_ID: dc-node-01
       ENVIRONMENT: dc
       SIMULATION_ROLE: replay
+      SIMULATION_DATA_FILE: /datasets/google-cluster/data-public/normalized.csv
+      SIMULATION_REPLAY_SPEED: ${SIMULATION_REPLAY_SPEED:-1}
     volumes:
       - ./datasets/google-cluster:/datasets/google-cluster:ro # M02 proposal
     labels:
@@ -80,6 +85,7 @@ services:
       NODE_ID: dc-node-02
       ENVIRONMENT: dc
       SIMULATION_ROLE: baseline
+      SIMULATION_BASELINE_VALUE: ${SIMULATION_BASELINE_VALUE:-}
     labels:
       <<: *common-labels
       environment: dc
