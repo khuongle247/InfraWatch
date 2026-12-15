@@ -17,6 +17,10 @@ route:
   group_interval: 30s
   repeat_interval: 1h
   receiver: 'telegram-notifications'
+  routes:
+    - matchers:
+        - 'simulation="true"'
+      receiver: 'simulation-sink'
 
 # ------------------------------------------------------------------------------
 # Quy tắc ấn (Inhibition Rules): Tránh spam khi có sự cố liên quan
@@ -70,6 +74,7 @@ inhibit_rules:
 # Danh sách bộ thu cảnh báo (Receivers)
 # ------------------------------------------------------------------------------
 receivers:
+  - name: 'simulation-sink'
   - name: 'telegram-notifications'
     telegram_configs:
       - bot_token: '${TELEGRAM_BOT_TOKEN}'

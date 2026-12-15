@@ -1,0 +1,46 @@
+rule_files:
+  - ../rules/host_alerts.yml
+  - ../rules/container_alerts.yml
+  - ../rules/blackbox_alerts.yml
+
+evaluation_interval: 15s
+
+tests:
+  - interval: 15s
+    input_series:
+      - series: 'up{job="simulation-exporter",instance="cloud-instance-01:8001",environment="cloud",site="lab-site-01",cluster="infrawatch-lab",node_id="cloud-instance-01",simulation="true"}'
+        values: '0+0x10'
+      - series: 'container_cpu_usage_seconds_total{instance="cadvisor:8080",environment="cloud",site="lab-site-01",cluster="infrawatch-lab",node_id="cloud-instance-01",name="infrawatch-cloud-instance-01",simulation="true"}'
+        values: '0+20x10'
+      - series: 'container_memory_working_set_bytes{instance="cadvisor:8080",environment="cloud",site="lab-site-01",cluster="infrawatch-lab",node_id="cloud-instance-01",name="infrawatch-cloud-instance-01",simulation="true"}'
+        values: '600000000+0x10'
+      - series: 'container_last_seen{instance="cadvisor:8080",environment="cloud",site="lab-site-01",cluster="infrawatch-lab",node_id="cloud-instance-01",name="infrawatch-cloud-instance-01",simulation="true"}'
+        values: '0'
+      - series: 'probe_success{job="blackbox-http",instance="http://cloud-instance-01:8001/health",environment="cloud",site="lab-site-01",cluster="infrawatch-lab",node_id="cloud-instance-01",service_name="infrawatch-cloud-instance-01",simulation="true"}'
+        values: '0+0x10'
+      - series: 'probe_duration_seconds{job="blackbox-http",instance="http://cloud-instance-01:8001/health",environment="cloud",site="lab-site-01",cluster="infrawatch-lab",node_id="cloud-instance-01",service_name="infrawatch-cloud-instance-01",simulation="true"}'
+        values: '3+0x10'
+      - series: 'probe_success{job="blackbox-http",instance="http://dc-node-02:8001/health",environment="dc",site="lab-site-01",cluster="infrawatch-lab",node_id="dc-node-02",service_name="infrawatch-dc-node-02",simulation="true"}'
+        values: '1+0x10'
+      - series: 'probe_duration_seconds{job="blackbox-http",instance="http://dc-node-02:8001/health",environment="dc",site="lab-site-01",cluster="infrawatch-lab",node_id="dc-node-02",service_name="infrawatch-dc-node-02",simulation="true"}'
+        values: '3+0x10'
+
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: ScrapeTargetDown
+        exp_alerts: []
+      - eval_time: 2m
+        alertname: ContainerHighCpuUsage
+        exp_alerts: []
+      - eval_time: 2m
+        alertname: ContainerHighMemoryUsage
+        exp_alerts: []
+      - eval_time: 2m
+        alertname: ContainerDown
+        exp_alerts: []
+      - eval_time: 2m
+        alertname: ServiceEndpointDown
+        exp_alerts: []
+      - eval_time: 2m
+        alertname: BlackboxHighLatency
+        exp_alerts: []
