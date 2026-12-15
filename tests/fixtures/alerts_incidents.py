@@ -99,9 +99,7 @@ def build_alert_item(
     resolved_severity = (severity or rule_meta.get("severity") or "warning").lower()
     resolved_class = alert_class or rule_meta.get("alert_class") or "resource"
     resolved_group = alert_group if alert_group is not None else rule_meta.get("alert_group")
-    fp = fingerprint or f"qa-test-{uuid4().hex[:12]}"
-    if not fp.startswith("qa-test-"):
-        fp = f"qa-test-{fp}"
+    fp = fingerprint or f"cafe{uuid4().hex[:12]}"
 
     labels: dict[str, str] = {
         "alertname": alertname,
@@ -204,7 +202,7 @@ def build_incident_create_payload(
     suffix: str = "",
 ) -> dict[str, Any]:
     """Build a valid IncidentCreate payload aligned with backend/app/schemas/incident.py."""
-    fp = alert_fingerprint or f"qa-test-{uuid4().hex[:12]}"
+    fp = alert_fingerprint or f"cafe{uuid4().hex[:12]}"
     title_suffix = f" [{suffix}]" if suffix else ""
     return {
         "title": f"[QA] {alert_name} on infrawatch-server{title_suffix}",
@@ -246,7 +244,7 @@ def build_incident_lifecycle_transitions() -> list[dict[str, Any]]:
 
 def build_incident_boundary_scenarios(environment_id: str) -> dict[str, Any]:
     """Return boundary payloads for resolution_note validation, BR-009/010, and BR-011."""
-    shared_fp = f"qa-test-dup-{uuid4().hex[:8]}"
+    shared_fp = f"cafe0000{uuid4().hex[:8]}"
     return {
         "missing_resolution_note": {
             "status": "RESOLVED",

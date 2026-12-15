@@ -2,7 +2,7 @@ import httpx
 import pytest
 
 
-EXPECTED_13_ALERT_RULES = {
+EXPECTED_15_ALERT_RULES = {
     "NodeDown",
     "HostHighCpuUsageWarning",
     "HostHighCpuUsageCritical",
@@ -16,6 +16,8 @@ EXPECTED_13_ALERT_RULES = {
     "ContainerDown",
     "ServiceEndpointDown",
     "BlackboxHighLatency",
+    "ScrapeTargetDown",
+    "HostMetricsStale",
 }
 
 
@@ -93,8 +95,8 @@ def test_backend_health_endpoint(backend_client: httpx.Client):
 
 
 @pytest.mark.rules
-def test_prometheus_13_alert_rules_loaded(prom_client: httpx.Client):
-    """Kiểm tra 13 Alert Rules đã được M03 nạp đầy đủ lên Prometheus (:9090/api/v1/rules)."""
+def test_prometheus_15_alert_rules_loaded(prom_client: httpx.Client):
+    """Kiểm tra 15 Alert Rules (PR #16) đã được M03 nạp đầy đủ lên Prometheus (:9090/api/v1/rules)."""
     res = prom_client.get("/api/v1/rules")
     assert res.status_code == 200
     groups = res.json().get("data", {}).get("groups", [])
@@ -105,5 +107,5 @@ def test_prometheus_13_alert_rules_loaded(prom_client: httpx.Client):
             if rule.get("type") == "alerting":
                 loaded_rules.add(rule.get("name"))
 
-    missing_rules = EXPECTED_13_ALERT_RULES - loaded_rules
+    missing_rules = EXPECTED_15_ALERT_RULES - loaded_rules
     assert not missing_rules, f"Thiếu Alert Rules trên Prometheus: {sorted(missing_rules)}"

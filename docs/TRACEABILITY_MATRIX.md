@@ -77,7 +77,7 @@ Bảng dưới đây truy vết đầy đủ **41/41 Test Cases** trong `docs/TE
 | | `TC-INC-04` | `tests/integration/test_api_alerts_incidents.py` *(Pending PR #22)* | `tests/fixtures/alerts_incidents.py` (`build_alertmanager_webhook_payload`, `duplicate_alert_link`) |
 | | `TC-INC-05` | `tests/integration/test_api_alerts_incidents.py` *(Pending PR #22)* + kiểm toán DB 7 entity | `tests/fixtures/alerts_incidents.py` (`build_incident_lifecycle_transitions`) |
 | | `TC-INC-06` | `tests/integration/test_api_alerts_incidents.py` *(Pending PR #22)* | `tests/fixtures/alerts_incidents.py` (`br011_resolved_webhook`) |
-| **Cảnh báo & Health (5 TC)** | `TC-ALT-01` | `tests/integration/test_smoke_monitoring.py` (`test_prometheus_13_alert_rules_loaded`) + `docs/SMOKE_TEST_CHECKLIST.md` | `tests/fixtures/alerts_incidents.py` (`INHIBITION_RULES_4`, `build_inhibition_pair_payloads`) |
+| **Cảnh báo & Health (5 TC)** | `TC-ALT-01` | `tests/integration/test_smoke_monitoring.py` (`test_prometheus_15_alert_rules_loaded`) + `docs/SMOKE_TEST_CHECKLIST.md` | `tests/fixtures/alerts_incidents.py` (`INHIBITION_RULES_4`, `build_inhibition_pair_payloads`) |
 | | `TC-ALT-02` | `tests/system/` *(W10 `IF-036`)* | Kiểm thử lỗi Telegram outbound (`BR-008`) |
 | | `TC-HLT-01` | `tests/system/` *(W12 `IF-048`)* + `docs/SMOKE_TEST_CHECKLIST.md` | `tests/fixtures/alerts_incidents.py` (`HostMetricsStale`, `DR-009`) |
 | | `TC-HLT-02` | `tests/system/` *(W12 `IF-048`)* + `docs/SMOKE_TEST_CHECKLIST.md` | Dừng container PostgreSQL kiểm tra `503 DATABASE_UNAVAILABLE` |
