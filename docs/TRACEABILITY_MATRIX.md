@@ -65,11 +65,11 @@ Bảng dưới đây truy vết đầy đủ **41/41 Test Cases** trong `docs/TE
 | **Hiệu năng & Ổn định (3 TC)** | `TC-PERF-01` | `tests/performance/` *(W13–W14)* | 50 concurrent requests (`p95 < 300ms` `[Proposed]`) |
 | | `TC-PERF-02` | `tests/performance/` *(W13–W14)* + `docker stats` | Footprint `<= 1.5 GB RAM`, `<= 10% CPU` `[Proposed]` |
 | | `TC-PERF-03` | `tests/performance/` *(W13–W14, phiên `2h–4h`)* | `avg_over_time(up[2h]) >= 99.5%` `[Proposed]` |
-| **Đa môi trường Cloud/DC (6 TC)** | `TC-ENV-01` | `tests/integration/test_api_environments.py` (`test_env_01_and_dc_01...`, `test_env_02_and_cloud_01...`) | `tests/fixtures/environments.py` (`build_all_environments`) |
-| | `TC-ENV-02` | `tests/system/` *(W07 `IF-018`)* | `tests/fixtures/environments.py` + `tests/fixtures/alerts_incidents.py` (`NodeDown`) |
-| | `TC-CLOUD-01` | `tests/integration/test_api_environments.py` (`test_env_02_and_cloud_01_cloud_and_on_prem_filter_isolation`) | `tests/fixtures/environments.py` (`build_cloud_environment`) |
-| | `TC-CLOUD-02` | `tests/system/` *(W07 `IF-018`)* | `tests/fixtures/environments.py` (`cloud-vm-01`, `cloud-vm-02`) |
-| | `TC-DC-01` | `tests/integration/test_api_environments.py` (`test_env_01_and_dc_01_on_prem_local_and_dc_isolation`) | `tests/fixtures/environments.py` (`build_dc_environment`) |
+| **Đa môi trường Cloud/DC (6 TC)** | `TC-ENV-01` | `tests/integration/test_api_environments.py`, `tests/integration/test_multi_env_simulation.py` | `tests/fixtures/environments.py` (`build_all_environments`, `SIMULATION_SERVICES`) |
+| | `TC-ENV-02` | `tests/system/` *(W07 `IF-018`)*, `tests/integration/test_multi_env_simulation.py` | `tests/fixtures/environments.py` + `tests/fixtures/alerts_incidents.py` (`NodeDown`) |
+| | `TC-CLOUD-01` | `tests/integration/test_api_environments.py`, `tests/integration/test_multi_env_simulation.py` | `tests/fixtures/environments.py` (`cloud-instance-01..02`, port `8001`) |
+| | `TC-CLOUD-02` | `tests/system/` *(W07 `IF-018`)* | `tests/fixtures/environments.py` (`cloud-instance-01`, `cloud-instance-02`) |
+| | `TC-DC-01` | `tests/integration/test_api_environments.py`, `tests/integration/test_multi_env_simulation.py` | `tests/fixtures/environments.py` (`dc-node-01..02`, port `8001`) |
 | | `TC-DC-02` | `tests/system/` *(W07 `IF-018`)* | `tests/fixtures/environments.py` (`dc-node-01`, `dc-node-02`) |
 | **Vòng đời Incident (6 TC)** | `TC-INC-01` | `tests/integration/test_api_alerts_incidents.py` *(Pending PR #22)* | `tests/fixtures/alerts_incidents.py` (`build_incident_create_payload`) |
 | | `TC-INC-02` | `tests/integration/test_api_alerts_incidents.py` *(Pending PR #22)* | `tests/fixtures/alerts_incidents.py` (`build_incident_lifecycle_transitions`) |
