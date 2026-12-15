@@ -15,7 +15,7 @@
       }
     ]
   },
-  "description": "InfraWatch host, container and service overview using the canonical metric labels.",
+  "description": "InfraWatch host, container and service overview, including isolated Cloud/DC simulation workload.",
   "editable": true,
   "fiscalYearStartMonth": 0,
   "graphTooltip": 0,
@@ -418,6 +418,47 @@
       ],
       "title": "Essential host metric freshness (30s)",
       "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "PBFA97CFB590B2093"
+      },
+      "description": "Workload value from the selected replay trace or its configured normal-segment baseline. The unit follows the selected dataset.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 40
+      },
+      "id": 9,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        }
+      },
+      "targets": [
+        {
+          "expr": "infrawatch_simulation_workload_value{simulation=\"true\",environment=~\"$environment\",site=~\"$site\",cluster=~\"$cluster\",node_id=~\"$node_id\"}",
+          "legendFormat": "{{environment}} / {{node_id}} ({{source}})",
+          "refId": "A"
+        }
+      ],
+      "title": "Replay / baseline workload value",
+      "type": "timeseries"
     }
   ],
   "refresh": "30s",
@@ -434,7 +475,7 @@
           "text": "All",
           "value": "$__all"
         },
-        "definition": "label_values(up{job=~\"node-exporter-.*\"}, environment)",
+        "definition": "label_values(up{job=~\"node-exporter-.*|simulation-exporter\"}, environment)",
         "includeAll": true,
         "allValue": ".*",
         "label": "Environment",
@@ -442,7 +483,7 @@
         "name": "environment",
         "options": [],
         "query": {
-          "query": "label_values(up{job=~\"node-exporter-.*\"}, environment)",
+          "query": "label_values(up{job=~\"node-exporter-.*|simulation-exporter\"}, environment)",
           "refId": "Prometheus-environment-Variable-Query"
         },
         "refresh": 2,
@@ -474,7 +515,7 @@
           "text": "All",
           "value": "$__all"
         },
-        "definition": "label_values(up{job=~\"node-exporter-.*\",environment=~\"$environment\"}, site)",
+        "definition": "label_values(up{job=~\"node-exporter-.*|simulation-exporter\",environment=~\"$environment\"}, site)",
         "includeAll": true,
         "allValue": ".*",
         "label": "Site",
@@ -482,7 +523,7 @@
         "name": "site",
         "options": [],
         "query": {
-          "query": "label_values(up{job=~\"node-exporter-.*\",environment=~\"$environment\"}, site)",
+          "query": "label_values(up{job=~\"node-exporter-.*|simulation-exporter\",environment=~\"$environment\"}, site)",
           "refId": "Prometheus-site-Variable-Query"
         },
         "refresh": 2,
@@ -494,7 +535,7 @@
           "text": "All",
           "value": "$__all"
         },
-        "definition": "label_values(up{job=~\"node-exporter-.*\",environment=~\"$environment\",site=~\"$site\"}, cluster)",
+        "definition": "label_values(up{job=~\"node-exporter-.*|simulation-exporter\",environment=~\"$environment\",site=~\"$site\"}, cluster)",
         "includeAll": true,
         "allValue": ".*",
         "label": "Cluster",
@@ -502,7 +543,7 @@
         "name": "cluster",
         "options": [],
         "query": {
-          "query": "label_values(up{job=~\"node-exporter-.*\",environment=~\"$environment\",site=~\"$site\"}, cluster)",
+          "query": "label_values(up{job=~\"node-exporter-.*|simulation-exporter\",environment=~\"$environment\",site=~\"$site\"}, cluster)",
           "refId": "Prometheus-cluster-Variable-Query"
         },
         "refresh": 2,
@@ -514,7 +555,7 @@
           "text": "All",
           "value": "$__all"
         },
-        "definition": "label_values(up{job=~\"node-exporter-.*\",environment=~\"$environment\",site=~\"$site\",cluster=~\"$cluster\"}, node_id)",
+        "definition": "label_values(up{job=~\"node-exporter-.*|simulation-exporter\",environment=~\"$environment\",site=~\"$site\",cluster=~\"$cluster\"}, node_id)",
         "includeAll": true,
         "allValue": ".*",
         "label": "Node",
@@ -522,7 +563,7 @@
         "name": "node_id",
         "options": [],
         "query": {
-          "query": "label_values(up{job=~\"node-exporter-.*\",environment=~\"$environment\",site=~\"$site\",cluster=~\"$cluster\"}, node_id)",
+          "query": "label_values(up{job=~\"node-exporter-.*|simulation-exporter\",environment=~\"$environment\",site=~\"$site\",cluster=~\"$cluster\"}, node_id)",
           "refId": "Prometheus-node_id-Variable-Query"
         },
         "refresh": 2,
