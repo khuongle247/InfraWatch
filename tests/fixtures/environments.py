@@ -2,6 +2,8 @@
 
 Aligned with:
 - docker-compose.yml (7 core containers + infrawatch-frontend)
+- docker-compose.simulation.yml (PR #31: 4 W07 simulation services on port 8001)
+- infrastructure/prometheus/prometheus.yml (active local labels & simulation contract)
 - backend/app/models/enums.py (EnvironmentTypeEnum: ON_PREM / CLOUD)
 - backend/app/schemas/environment.py
 """
@@ -10,7 +12,10 @@ from __future__ import annotations
 
 from typing import Any
 
-LOCAL_HOST_NAME = "infrawatch-server"
+LOCAL_HOST_NAME = "InfraWatch-server"
+LOCAL_NODE_ID = "monitoring-vm-01"
+LAB_SITE = "lab-site-01"
+LAB_CLUSTER = "infrawatch-lab"
 
 # 7 core containers verified in lab baseline (docker-compose.yml)
 CORE_CONTAINERS: tuple[str, ...] = (
@@ -23,15 +28,105 @@ CORE_CONTAINERS: tuple[str, ...] = (
     "infrawatch-grafana",
 )
 
-# 8th service defined in docker-compose.yml (`frontend`); W06 React foundation was
-# reverted in PR #21, so runtime presence depends on frontend build/deployment.
+# 8th service defined in docker-compose.yml (`frontend`); IF-010 React structure restored in PR #28
 FRONTEND_CONTAINER = "infrawatch-frontend"
 FRONTEND_STATUS_NOTE = (
-    "Defined in docker-compose.yml (`frontend`); runtime availability depends on "
-    "M04 frontend deployment after PR #21 revert."
+    "Defined in docker-compose.yml (`frontend`); W06 React structure restored in PR #28, "
+    "runtime availability depends on M04 container build/deployment."
 )
 
 ALL_COMPOSE_CONTAINERS: tuple[str, ...] = CORE_CONTAINERS + (FRONTEND_CONTAINER,)
+
+# W07 simulation specification confirmed with M03 & PR #31 (docker-compose.simulation.yml)
+SIMULATION_PORT = 8001
+SIMULATION_ENDPOINTS: tuple[str, ...] = ("/metrics", "/health")
+
+SIMULATION_SERVICES: dict[str, dict[str, Any]] = {
+    "cloud-instance-01": {
+        "environment": "cloud",
+        "backend_env_type": "CLOUD",
+        "node_id": "cloud-instance-01",
+        "service_name": "cloud-instance-01",
+        "container_name": "infrawatch-cloud-instance-01",
+        "port": SIMULATION_PORT,
+        "endpoints": SIMULATION_ENDPOINTS,
+        "role": "replay",
+        "source": "google_cluster_data",
+        "prometheus_labels": {
+            "environment": "cloud",
+            "node_id": "cloud-instance-01",
+            "service_name": "cloud-instance-01",
+            "site": LAB_SITE,
+            "cluster": LAB_CLUSTER,
+            "simulation": "true",
+            "provider": "vmware-lab",
+        },
+    },
+    "cloud-instance-02": {
+        "environment": "cloud",
+        "backend_env_type": "CLOUD",
+        "node_id": "cloud-instance-02",
+        "service_name": "cloud-instance-02",
+        "container_name": "infrawatch-cloud-instance-02",
+        "port": SIMULATION_PORT,
+        "endpoints": SIMULATION_ENDPOINTS,
+        "role": "baseline",
+        "source": None,
+        "prometheus_labels": {
+            "environment": "cloud",
+            "node_id": "cloud-instance-02",
+            "service_name": "cloud-instance-02",
+            "site": LAB_SITE,
+            "cluster": LAB_CLUSTER,
+            "simulation": "true",
+            "provider": "vmware-lab",
+        },
+    },
+    "dc-node-01": {
+        "environment": "dc",
+        "backend_env_type": "ON_PREM",
+        "node_id": "dc-node-01",
+        "service_name": "dc-node-01",
+        "container_name": "infrawatch-dc-node-01",
+        "port": SIMULATION_PORT,
+        "endpoints": SIMULATION_ENDPOINTS,
+        "role": "replay",
+        "source": "google_cluster_data",
+        "prometheus_labels": {
+            "environment": "dc",
+            "node_id": "dc-node-01",
+            "service_name": "dc-node-01",
+            "site": LAB_SITE,
+            "cluster": LAB_CLUSTER,
+            "simulation": "true",
+            "provider": "vmware-lab",
+        },
+    },
+    "dc-node-02": {
+        "environment": "dc",
+        "backend_env_type": "ON_PREM",
+        "node_id": "dc-node-02",
+        "service_name": "dc-node-02",
+        "container_name": "infrawatch-dc-node-02",
+        "port": SIMULATION_PORT,
+        "endpoints": SIMULATION_ENDPOINTS,
+        "role": "baseline",
+        "source": None,
+        "prometheus_labels": {
+            "environment": "dc",
+            "node_id": "dc-node-02",
+            "service_name": "dc-node-02",
+            "site": LAB_SITE,
+            "cluster": LAB_CLUSTER,
+            "simulation": "true",
+            "provider": "vmware-lab",
+        },
+    },
+}
+
+SIMULATION_CONTAINERS: tuple[str, ...] = tuple(
+    svc["container_name"] for svc in SIMULATION_SERVICES.values()
+)
 
 
 def _with_suffix(base: str, suffix: str) -> str:
@@ -40,25 +135,28 @@ def _with_suffix(base: str, suffix: str) -> str:
 
 
 def build_local_environment(suffix: str = "") -> dict[str, Any]:
-    """Build standardized ENV-LOCAL (ON_PREM) fixture with optional unique suffix."""
+    """Build standardized ENV-LOCAL (ON_PREM) fixture aligned with prometheus.yml."""
+    node_id = _with_suffix(LOCAL_NODE_ID, suffix)
     return {
         "name": _with_suffix("ENV-LOCAL", suffix),
         "type": "ON_PREM",
-        "description": "Local lab host environment (infrawatch-server)",
+        "description": "Local lab host environment (monitoring-vm-01 / InfraWatch-server)",
         "metadata": {
             "environment": "local",
-            "site": "hcm-lab",
-            "cluster": "infrawatch-local",
+            "site": LAB_SITE,
+            "cluster": LAB_CLUSTER,
+            "provider": "local-virtualization",
             "is_simulated": False,
             "frontend_status_note": FRONTEND_STATUS_NOTE,
         },
         "nodes": [
             {
-                "node_id": _with_suffix(LOCAL_HOST_NAME, suffix),
+                "node_id": node_id,
                 "hostname": _with_suffix(LOCAL_HOST_NAME, suffix),
                 "environment": "local",
-                "site": "hcm-lab",
-                "cluster": "infrawatch-local",
+                "site": LAB_SITE,
+                "cluster": LAB_CLUSTER,
+                "provider": "local-virtualization",
                 "is_simulated": False,
             }
         ],
@@ -67,48 +165,58 @@ def build_local_environment(suffix: str = "") -> dict[str, Any]:
     }
 
 
+def _build_simulation_node(service_key: str, suffix: str = "") -> dict[str, Any]:
+    spec = SIMULATION_SERVICES[service_key]
+    node_id = _with_suffix(spec["node_id"], suffix)
+    prom_labels = {
+        **spec["prometheus_labels"],
+        "node_id": node_id,
+        "service_name": node_id,
+    }
+    node_meta: dict[str, Any] = {
+        "provider": "vmware-lab",
+        "simulation": "true",
+        "role": spec["role"],
+        "port": spec["port"],
+        "endpoints": list(spec["endpoints"]),
+    }
+    if spec["source"]:
+        node_meta["source"] = spec["source"]
+    return {
+        "node_id": node_id,
+        "hostname": node_id,
+        "service_name": node_id,
+        "container_name": _with_suffix(spec["container_name"], suffix),
+        "environment": spec["environment"],
+        "site": LAB_SITE,
+        "cluster": LAB_CLUSTER,
+        "port": spec["port"],
+        "endpoints": list(spec["endpoints"]),
+        "role": spec["role"],
+        "source": spec["source"],
+        "is_simulated": True,
+        "prometheus_labels": prom_labels,
+        "metadata": node_meta,
+    }
+
+
 def build_cloud_environment(suffix: str = "") -> dict[str, Any]:
     """Build standardized ENV-CLOUD (CLOUD, 2 simulated instances) fixture."""
     return {
         "name": _with_suffix("ENV-CLOUD", suffix),
         "type": "CLOUD",
-        "description": "Simulated Cloud environment with 2 VM instances",
+        "description": "Simulated Cloud environment (cloud-instance-01 replay, cloud-instance-02 baseline)",
         "metadata": {
             "environment": "cloud",
-            "site": "aws-ap-southeast-1",
-            "cluster": "cloud-prod-01",
+            "site": LAB_SITE,
+            "cluster": LAB_CLUSTER,
+            "provider": "vmware-lab",
             "is_simulated": True,
             "simulation": "true",
         },
         "nodes": [
-            {
-                "node_id": _with_suffix("cloud-vm-01", suffix),
-                "hostname": _with_suffix("cloud-vm-01", suffix),
-                "environment": "cloud",
-                "site": "aws-ap-southeast-1",
-                "cluster": "cloud-prod-01",
-                "is_simulated": True,
-                "metadata": {
-                    "provider": "aws",
-                    "region": "ap-southeast-1",
-                    "instance_type": "t3.medium",
-                    "simulation": "true",
-                },
-            },
-            {
-                "node_id": _with_suffix("cloud-vm-02", suffix),
-                "hostname": _with_suffix("cloud-vm-02", suffix),
-                "environment": "cloud",
-                "site": "aws-ap-southeast-1",
-                "cluster": "cloud-prod-01",
-                "is_simulated": True,
-                "metadata": {
-                    "provider": "aws",
-                    "region": "ap-southeast-1",
-                    "instance_type": "t3.large",
-                    "simulation": "true",
-                },
-            },
+            _build_simulation_node("cloud-instance-01", suffix=suffix),
+            _build_simulation_node("cloud-instance-02", suffix=suffix),
         ],
     }
 
@@ -118,41 +226,18 @@ def build_dc_environment(suffix: str = "") -> dict[str, Any]:
     return {
         "name": _with_suffix("ENV-DC", suffix),
         "type": "ON_PREM",
-        "description": "Simulated Data Center environment with 2 rack nodes",
+        "description": "Simulated Data Center environment (dc-node-01 replay, dc-node-02 baseline)",
         "metadata": {
             "environment": "dc",
-            "site": "dc-hcm-01",
-            "cluster": "dc-rack-01",
+            "site": LAB_SITE,
+            "cluster": LAB_CLUSTER,
+            "provider": "vmware-lab",
             "is_simulated": True,
             "simulation": "true",
         },
         "nodes": [
-            {
-                "node_id": _with_suffix("dc-node-01", suffix),
-                "hostname": _with_suffix("dc-node-01", suffix),
-                "environment": "dc",
-                "site": "dc-hcm-01",
-                "cluster": "dc-rack-01",
-                "is_simulated": True,
-                "metadata": {
-                    "dc_id": "dc-hcm-01",
-                    "rack_id": "rack-a01",
-                    "simulation": "true",
-                },
-            },
-            {
-                "node_id": _with_suffix("dc-node-02", suffix),
-                "hostname": _with_suffix("dc-node-02", suffix),
-                "environment": "dc",
-                "site": "dc-hcm-01",
-                "cluster": "dc-rack-01",
-                "is_simulated": True,
-                "metadata": {
-                    "dc_id": "dc-hcm-01",
-                    "rack_id": "rack-a02",
-                    "simulation": "true",
-                },
-            },
+            _build_simulation_node("dc-node-01", suffix=suffix),
+            _build_simulation_node("dc-node-02", suffix=suffix),
         ],
     }
 
