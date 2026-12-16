@@ -31,7 +31,7 @@ services:
       NODE_ID: cloud-instance-01
       ENVIRONMENT: cloud
       SIMULATION_PROFILE: cloud_instance
-      SIMULATION_DISK_PRESSURE_FILE: /tmp/infrawatch-chaos-disk-pressure.bin
+      SIMULATION_DISK_PRESSURE_FILE: /var/tmp/infrawatch-chaos-disk-pressure.bin
       SIMULATION_SCENARIO: ${CLOUD_INSTANCE_01_SCENARIO:-healthy}
       SIMULATION_ZONE: lab-zone-01
       SIMULATION_UNAVAILABLE_ZONE: ${CLOUD_UNAVAILABLE_ZONE:-}
@@ -56,7 +56,7 @@ services:
       NODE_ID: cloud-instance-02
       ENVIRONMENT: cloud
       SIMULATION_PROFILE: cloud_instance
-      SIMULATION_DISK_PRESSURE_FILE: /tmp/infrawatch-chaos-disk-pressure.bin
+      SIMULATION_DISK_PRESSURE_FILE: /var/tmp/infrawatch-chaos-disk-pressure.bin
       SIMULATION_SCENARIO: ${CLOUD_INSTANCE_02_SCENARIO:-healthy}
       SIMULATION_ZONE: lab-zone-02
       SIMULATION_UNAVAILABLE_ZONE: ${CLOUD_UNAVAILABLE_ZONE:-}
@@ -79,7 +79,7 @@ services:
       NODE_ID: dc-node-01
       ENVIRONMENT: dc
       SIMULATION_PROFILE: dc_node
-      SIMULATION_DISK_PRESSURE_FILE: /tmp/infrawatch-chaos-disk-pressure.bin
+      SIMULATION_DISK_PRESSURE_FILE: /var/tmp/infrawatch-chaos-disk-pressure.bin
       SIMULATION_SCENARIO: ${DC_NODE_01_SCENARIO:-healthy}
       SIMULATION_RACK: lab-rack-01
       SIMULATION_UNAVAILABLE_RACK: ${DC_UNAVAILABLE_RACK:-}
@@ -104,7 +104,7 @@ services:
       NODE_ID: dc-node-02
       ENVIRONMENT: dc
       SIMULATION_PROFILE: dc_node
-      SIMULATION_DISK_PRESSURE_FILE: /tmp/infrawatch-chaos-disk-pressure.bin
+      SIMULATION_DISK_PRESSURE_FILE: /var/tmp/infrawatch-chaos-disk-pressure.bin
       SIMULATION_SCENARIO: ${DC_NODE_02_SCENARIO:-healthy}
       SIMULATION_RACK: lab-rack-02
       SIMULATION_UNAVAILABLE_RACK: ${DC_UNAVAILABLE_RACK:-}

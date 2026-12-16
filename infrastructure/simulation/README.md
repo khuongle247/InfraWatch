@@ -607,7 +607,7 @@ phục vụ demo, không đại diện cho provider Cloud thật hay rack vật 
 
 ### Diễn tập tài nguyên trong container
 
-Trên Windows PowerShell, chạy `.\scripts\chaos\simulate-cloud-dc-fault.ps1`,
+Trên Windows PowerShell, chạy `.\scripts\simulate-cloud-dc-fault.ps1`,
 chọn môi trường/node, rồi chọn:
 
 - `cpu`: tải CPU bên trong container, được giới hạn bởi quota 0.5 core.
