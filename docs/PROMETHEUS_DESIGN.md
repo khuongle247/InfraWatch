@@ -15,13 +15,14 @@ Chín scrape jobs được định nghĩa trong `infrastructure/prometheus/prome
 | `node-exporter-local` | `node-exporter:9100` | 9100 | `local`, `lab-site-01`, `infrawatch-lab`, `monitoring-vm-01` | Metrics OS của VM chạy monitoring |
 | `node-exporter-cloud` | `[]` *(placeholder)* | 9100 | `cloud`, `lab-site-01`, `infrawatch-lab`, `cloud-vm-01` | VM Cloud giả lập; điền địa chỉ khi VM sẵn sàng |
 | `node-exporter-dc` | `[]` *(placeholder)* | 9100 | `dc`, `lab-site-01`, `infrawatch-lab`, `dc-vm-01`, `rack-sim-01` | VM DC giả lập; điền địa chỉ khi VM sẵn sàng |
+| `simulation-exporter` | `cloud-instance-01:8001`, `cloud-instance-02:8001`, `dc-node-01:8001`, `dc-node-02:8001` | 8001 | Cloud: `entity_type=cloud_instance`, `region/zone`; DC: `entity_type=dc_node`, `dc/rack`; tất cả `simulation=true` | Workload replay/baseline và trạng thái entity logic |
 | `cadvisor` | `cadvisor:8080` | 8080 | Nhãn của `monitoring-vm-01` | Metrics container trên VM monitoring |
 | `alertmanager` | `alertmanager:9093` | 9093 | Nhãn của `monitoring-vm-01` | Self-monitoring Alertmanager |
 | `blackbox-exporter` | `blackbox-exporter:9115` | 9115 | Nhãn của `monitoring-vm-01` | Self-monitoring Blackbox Exporter |
 | `blackbox-http` | Backend `/health`, frontend `/`, Prometheus `/-/healthy`, Grafana `/api/health` | 9115 | Nhãn node sở hữu và `service_name` tường minh | Probe HTTP qua cổng nội bộ Docker |
 | `blackbox-tcp` | Node Exporter, cAdvisor, Alertmanager, Blackbox Exporter | 9115 | Nhãn node sở hữu và `service_name` tường minh | Probe kết nối TCP |
 
-`environment`, `site` và `cluster` lần lượt dùng `local|cloud|dc`, `lab-site-01`, `infrawatch-lab`. Hai target Cloud/DC đang để trống; chúng không đại diện endpoint hoạt động cho đến khi điền địa chỉ thật.
+`environment`, `site` và `cluster` lần lượt dùng `local|cloud|dc`, `lab-site-01`, `infrawatch-lab`. Hai target Node Exporter Cloud/DC vẫn là placeholder; simulation exporter là bốn container logic trên Compose.
 
 **Chu kỳ hoạt động mặc định (`global`):**
 * `scrape_interval`: `15s`
@@ -54,6 +55,7 @@ Chín scrape jobs được định nghĩa trong `infrastructure/prometheus/prome
 | Network RX Bytes/s | `container_network_receive_bytes_total` | `sum by (name) (rate(container_network_receive_bytes_total{name!=""}[5m]))` |
 | Network TX Bytes/s | `container_network_transmit_bytes_total` | `sum by (name) (rate(container_network_transmit_bytes_total{name!=""}[5m]))` |
 | Container Heartbeat Staleness | `container_last_seen` | `time() - last_over_time(container_last_seen{name=~"/?infrawatch-.*"}[10m])` |
+| Container Uptime | `container_start_time_seconds` | `time() - container_start_time_seconds{name=~"/?infrawatch-(cloud-instance|dc-node)-0[12]"}` |
 
 ### 2.3. Metrics Blackbox Exporter
 
@@ -61,6 +63,23 @@ Chín scrape jobs được định nghĩa trong `infrastructure/prometheus/prome
 |-----|--------|--------|
 | Probe Success | `probe_success` | `probe_success{job=~"blackbox-http\|blackbox-tcp"}` |
 | Probe Duration | `probe_duration_seconds` | `probe_duration_seconds{job="blackbox-http"}` |
+
+### 2.4. Metrics Cloud/DC Simulation
+
+| Tín hiệu | Metric | Ý nghĩa |
+|---|---|---|
+| Workload CPU tương thích | `infrawatch_simulation_workload_value` | Giá trị CPU workload hiện tại, giữ lại cho truy vấn cũ |
+| Workload CPU Google Cluster | `infrawatch_simulation_workload_cpu_gcu` | CPU workload tổng hợp cấp cell theo GCU chuẩn hóa; không phải CPU đo trên instance/node cụ thể |
+| Workload RAM Google Cluster | `infrawatch_simulation_workload_memory_bytes` | RAM workload tổng hợp cấp cell theo byte chuẩn hóa; chỉ có khi replay CSV chứa `memory_bytes`, không phải RAM đo trên instance/node cụ thể |
+| Trạng thái entity | `infrawatch_simulation_entity_available` | `1` healthy hoặc `0` unavailable theo kịch bản mô phỏng; có thêm labels `scenario`, `fault_domain` cùng topology |
+| Scenario hiện tại | `infrawatch_simulation_scenario_info` | Metric one-hot với `healthy`, `instance-unavailable`, `node-unavailable`, `zone-unavailable` hoặc `rack-unavailable` |
+| Disk test file | `infrawatch_simulation_disk_pressure_bytes` | Bytes của file thử nghiệm có giới hạn trong container; không phải tổng disk của container/host |
+| Scrape health | `up{job="simulation-exporter"}` | Cho biết Prometheus scrape được exporter hay không; độc lập với trạng thái entity |
+| HTTP probe | `probe_success{job="blackbox-http"}` | Cho biết endpoint `/health` phản hồi; entity-unavailable không làm endpoint này fail |
+
+`provider=vmware-lab`, `region/zone`, `dc/rack` là metadata topology logic cho
+demo. Cả bốn container chạy trên cùng host; metrics cAdvisor là container
+resource trên host Compose, không phải tài nguyên của Cloud thật hoặc phần cứng DC.
 
 ---
 
@@ -80,6 +99,18 @@ Chín scrape jobs được định nghĩa trong `infrastructure/prometheus/prome
 | `HostDiskSpaceFillingWarning` | `(1 - (node_filesystem_free_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"})) * 100 > 85` | `> 85%` | `60s` | `warning` | `resource` | `disk` |
 | `HostDiskSpaceFillingCritical` | `(1 - (node_filesystem_free_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"})) * 100 > 95` | `> 95%` | `30s` | `critical` | `resource` | `disk` |
 | `HostHighNetworkUsage` | `rate(node_network_receive_bytes_total{device!~"lo\|veth.*\|br-.*\|docker0"}[5m]) > 100000000` | `> 100 MB/s` | `120s` | `warning` | `resource` | `network` |
+| `CloudInstanceUnavailable` | `infrawatch_simulation_entity_available{environment="cloud",entity_type="cloud_instance",simulation="true"} == 0` | `= 0` | `30s` | `critical` | `availability` | Simulation-only; includes `region/zone` |
+| `DCNodeUnavailable` | `infrawatch_simulation_entity_available{environment="dc",entity_type="dc_node",simulation="true"} == 0` | `= 0` | `30s` | `critical` | `availability` | Simulation-only; includes `dc/rack` |
+| `CloudZoneUnavailable` | `infrawatch_simulation_entity_available{environment="cloud",scenario="zone-unavailable",fault_domain="zone"} == 0` | `= 0` | `30s` | `critical` | `availability` | Simulated zone failure; exporter remains healthy |
+| `DCRackUnavailable` | `infrawatch_simulation_entity_available{environment="dc",scenario="rack-unavailable",fault_domain="rack"} == 0` | `= 0` | `30s` | `critical` | `availability` | Simulated rack failure; exporter remains healthy |
+| `CloudSimulationServiceDown` | `probe_success{job="blackbox-http",environment="cloud",simulation="true"} == 0` | `= 0` | `30s` | `critical` | `availability` | Container/endpoint stopped; simulation labels route to Telegram |
+| `DCSimulationServiceDown` | `probe_success{job="blackbox-http",environment="dc",simulation="true"} == 0` | `= 0` | `30s` | `critical` | `availability` | Container/endpoint stopped; simulation labels route to Telegram |
+| `CloudSimulationContainerHighCpu` | Sum of cAdvisor CPU rate for Cloud simulation container `> 0.4` | `> 0.4 core` | `30s` | `warning` | `resource` | 80% of 0.5-core container quota |
+| `DCSimulationContainerHighCpu` | Sum of cAdvisor CPU rate for DC simulation container `> 0.4` | `> 0.4 core` | `30s` | `warning` | `resource` | 80% of 0.5-core container quota |
+| `CloudSimulationContainerHighMemory` | Cloud simulation working set `> 192 MiB` | `> 192 MiB` | `30s` | `warning` | `resource` | 75% of 256 MiB container limit |
+| `DCSimulationContainerHighMemory` | DC simulation working set `> 192 MiB` | `> 192 MiB` | `30s` | `warning` | `resource` | 75% of 256 MiB container limit |
+| `CloudSimulationDiskPressure` | `infrawatch_simulation_disk_pressure_bytes{environment="cloud"} > 33554432` | `> 32 MiB` | `30s` | `warning` | `resource` | Bounded scratch-file test only |
+| `DCSimulationDiskPressure` | `infrawatch_simulation_disk_pressure_bytes{environment="dc"} > 33554432` | `> 32 MiB` | `30s` | `warning` | `resource` | Bounded scratch-file test only |
 
 ### 3.2. Container Alerts (`infrastructure/prometheus/rules/container_alerts.yml`)
 
@@ -132,6 +163,7 @@ Chín scrape jobs được định nghĩa trong `infrastructure/prometheus/prome
 | `infrastructure/prometheus/blackbox.yml` | Cấu hình module kiểm tra `http_2xx` và `tcp_connect` |
 | `infrastructure/prometheus/prometheus.yml` | Định nghĩa 9 scrape jobs và target labels chuẩn hóa |
 | `infrastructure/prometheus/rules/host_alerts.yml` | 10 alert rules cho Node Exporter/target health và tài nguyên host, cùng freshness recording rules |
+| `infrastructure/prometheus/rules/simulation_alerts.yml` | Cloud Instance và DC Node logic availability alerts, cách ly bởi `simulation=true` |
 | `infrastructure/prometheus/rules/container_alerts.yml` | 3 quy tắc cảnh báo cho Docker Container |
 | `infrastructure/prometheus/rules/blackbox_alerts.yml` | 2 quy tắc cảnh báo cho HTTP/TCP Endpoints |
 | `infrastructure/alertmanager/alertmanager.yml.example` | Template cấu hình Alertmanager (sử dụng biến môi trường, không hardcode token) |
