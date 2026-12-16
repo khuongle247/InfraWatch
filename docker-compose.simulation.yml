@@ -30,20 +30,12 @@ services:
     environment:
       NODE_ID: cloud-instance-01
       ENVIRONMENT: cloud
-      SIMULATION_PROFILE: cloud_instance
-      SIMULATION_DISK_PRESSURE_FILE: /tmp/infrawatch-chaos-disk-pressure.bin
-      SIMULATION_SCENARIO: ${CLOUD_INSTANCE_01_SCENARIO:-healthy}
-      SIMULATION_ZONE: lab-zone-01
-      SIMULATION_UNAVAILABLE_ZONE: ${CLOUD_UNAVAILABLE_ZONE:-}
       SIMULATION_ROLE: replay
-      SIMULATION_DATA_FILE: /datasets/cloud/cloud.csv
-      SIMULATION_REPLAY_SPEED: ${SIMULATION_REPLAY_SPEED:-1}
     volumes:
-      - ./datasets/cloud:/datasets/cloud:ro
+      - ./datasets/google-cluster:/datasets/google-cluster:ro # M02 proposal
     labels:
       <<: *common-labels
       environment: cloud
-      entity_type: cloud_instance
       node_id: cloud-instance-01
       service_name: cloud-instance-01
       region: lab-region-01 # M02 proposal
@@ -55,18 +47,10 @@ services:
     environment:
       NODE_ID: cloud-instance-02
       ENVIRONMENT: cloud
-      SIMULATION_PROFILE: cloud_instance
-      SIMULATION_DISK_PRESSURE_FILE: /tmp/infrawatch-chaos-disk-pressure.bin
-      SIMULATION_SCENARIO: ${CLOUD_INSTANCE_02_SCENARIO:-healthy}
-      SIMULATION_ZONE: lab-zone-02
-      SIMULATION_UNAVAILABLE_ZONE: ${CLOUD_UNAVAILABLE_ZONE:-}
       SIMULATION_ROLE: baseline
-      SIMULATION_BASELINE_VALUE: ${SIMULATION_BASELINE_VALUE:-}
-      SIMULATION_BASELINE_MEMORY_BYTES: ${SIMULATION_BASELINE_MEMORY_BYTES:-}
     labels:
       <<: *common-labels
       environment: cloud
-      entity_type: cloud_instance
       node_id: cloud-instance-02
       service_name: cloud-instance-02
       region: lab-region-01 # M02 proposal
@@ -78,20 +62,12 @@ services:
     environment:
       NODE_ID: dc-node-01
       ENVIRONMENT: dc
-      SIMULATION_PROFILE: dc_node
-      SIMULATION_DISK_PRESSURE_FILE: /tmp/infrawatch-chaos-disk-pressure.bin
-      SIMULATION_SCENARIO: ${DC_NODE_01_SCENARIO:-healthy}
-      SIMULATION_RACK: lab-rack-01
-      SIMULATION_UNAVAILABLE_RACK: ${DC_UNAVAILABLE_RACK:-}
       SIMULATION_ROLE: replay
-      SIMULATION_DATA_FILE: /datasets/dc/dc.csv
-      SIMULATION_REPLAY_SPEED: ${SIMULATION_REPLAY_SPEED:-1}
     volumes:
-      - ./datasets/dc:/datasets/dc:ro
+      - ./datasets/google-cluster:/datasets/google-cluster:ro # M02 proposal
     labels:
       <<: *common-labels
       environment: dc
-      entity_type: dc_node
       node_id: dc-node-01
       service_name: dc-node-01
       dc: lab-dc-01 # M02 proposal
@@ -103,18 +79,10 @@ services:
     environment:
       NODE_ID: dc-node-02
       ENVIRONMENT: dc
-      SIMULATION_PROFILE: dc_node
-      SIMULATION_DISK_PRESSURE_FILE: /tmp/infrawatch-chaos-disk-pressure.bin
-      SIMULATION_SCENARIO: ${DC_NODE_02_SCENARIO:-healthy}
-      SIMULATION_RACK: lab-rack-02
-      SIMULATION_UNAVAILABLE_RACK: ${DC_UNAVAILABLE_RACK:-}
       SIMULATION_ROLE: baseline
-      SIMULATION_BASELINE_VALUE: ${SIMULATION_BASELINE_VALUE:-}
-      SIMULATION_BASELINE_MEMORY_BYTES: ${SIMULATION_BASELINE_MEMORY_BYTES:-}
     labels:
       <<: *common-labels
       environment: dc
-      entity_type: dc_node
       node_id: dc-node-02
       service_name: dc-node-02
       dc: lab-dc-01 # M02 proposal
