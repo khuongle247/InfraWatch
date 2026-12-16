@@ -81,8 +81,16 @@ def active_container_key(sample: Sample) -> tuple[str, str] | None:
     return container_key(sample) if sample.value == 1 else None
 
 
-def service_key(sample: Sample) -> str | None:
-    return sample.labels.get("service_id") or sample.labels.get("instance")
+def environment_label(labels: dict[str, str]) -> str:
+    return (labels.get("environment_id") or labels.get("environment") or labels.get("env") or "").casefold()
+
+
+def service_key(sample: Sample) -> str | tuple[str, str] | None:
+    if service_id := sample.labels.get("service_id"):
+        return service_id.casefold()
+    if endpoint := sample.labels.get("instance"):
+        return environment_label(sample.labels), endpoint
+    return None
 
 
 class NodeTelemetry:

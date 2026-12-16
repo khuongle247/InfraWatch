@@ -17,6 +17,7 @@ from app.models.user import User
 from app.services.container_service import ContainerService
 from app.services.node_service import NodeService
 from app.services.node_telemetry import PrometheusClient
+from app.services.service_service import ServiceInventory
 
 
 async def get_db() -> AsyncIterator[AsyncSession]:
@@ -50,6 +51,13 @@ def get_container_service(
     prometheus: Annotated[PrometheusClient, Depends(get_prometheus_client)],
 ) -> ContainerService:
     return ContainerService(db, prometheus)
+
+
+def get_service_inventory(
+    db: Annotated[Session | AsyncSession, Depends(get_db)],
+    prometheus: Annotated[PrometheusClient, Depends(get_prometheus_client)],
+) -> ServiceInventory:
+    return ServiceInventory(db, prometheus)
 
 
 async def get_current_user(
