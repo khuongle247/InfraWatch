@@ -17,10 +17,10 @@ triển khai Cloud thật, Kubernetes hoặc 4 máy ảo riêng biệt.
 
 | Service | Môi trường | Vai trò dự kiến |
 |---|---|---|
-| cloud-instance-01 | Cloud | Replay dữ liệu Google Cluster đã chuẩn hóa |
-| cloud-instance-02 | Cloud | Baseline cố định từ đoạn dữ liệu bình thường |
-| dc-node-01 | Data Center | Replay dữ liệu Google Cluster đã chuẩn hóa |
-| dc-node-02 | Data Center | Baseline cố định từ đoạn dữ liệu bình thường |
+| cloud-instance-01 | Cloud Instance logic | Replay; `region/zone` riêng |
+| cloud-instance-02 | Cloud Instance logic | Baseline; `region/zone` riêng |
+| dc-node-01 | Data Center Node logic | Replay; `dc/rack` riêng |
+| dc-node-02 | Data Center Node logic | Baseline; `dc/rack` riêng |
 
 Replay: Mô phỏng workload dựa trên dữ liệu công khai.
 
@@ -29,6 +29,15 @@ Baseline: Mô phỏng workload cơ sở để phục vụ so sánh và kiểm th
 Replay phát lại lần lượt các mẫu dữ liệu theo timestamp nguồn. Baseline giữ một
 giá trị ổn định, được cấu hình từ median của số mẫu bình thường do người vận hành
 chọn. Cả hai chỉ mô phỏng workload; không phải metrics CPU/RAM thật của máy chủ.
+Profile Cloud/DC và replay/baseline là hai chiều độc lập: profile mô tả loại
+entity/topology; replay hoặc baseline mô tả nguồn workload. Hai service replay
+dùng hai file riêng: Cloud kết hợp Google cell A, NAB và OpenStack LogHub; DC
+kết hợp Google cell B và BGL LogHub. Việc tách file phục vụ so sánh trong lab,
+không có nghĩa dữ liệu nguồn là telemetry thật của Cloud hoặc Data Center.
+
+Entity Cloud/DC và trạng thái của chúng đều là logic mô phỏng trên cùng VMware
+host. Google ClusterData cung cấp chuỗi workload tổng hợp, không phải telemetry
+riêng của bốn instance/node.
 
 ## 3. Cấu trúc mã nguồn
 
@@ -39,11 +48,15 @@ chọn. Cả hai chỉ mô phỏng workload; không phải metrics CPU/RAM thậ
     |   |-- simulation/
     |       |-- Dockerfile
     |       |-- simulation.py
+    |       |-- build_domain_datasets.py
     |       |-- normalize_dataset.py
     |       |-- README.md
     |-- datasets/
     |   |-- google-cluster/
-    |       |-- data/
+    |   |-- nab/
+    |   |-- loghub/
+    |   |-- cloud/
+    |   |-- dc/
     |-- scripts/
         |-- start-simulation.sh
         |-- stop-simulation.sh
@@ -66,8 +79,12 @@ Trong đó:
 - normalize_dataset.py:
   Chuyển CSV nguồn đã chọn thành schema replay chuẩn `timestamp,value`.
 
-- datasets/google-cluster/data-public/:
-  Chứa `normalized.csv` cục bộ; dữ liệu không được commit lên Git.
+- build_domain_datasets.py:
+  Kết hợp sáu input public thành `datasets/cloud/cloud.csv` và
+  `datasets/dc/dc.csv`.
+
+- datasets/cloud/ và datasets/dc/:
+  Chứa hai file CSV được Compose mount read-only vào service replay tương ứng.
 
 - start-simulation.sh:
   Khởi động service mô phỏng.
@@ -92,7 +109,7 @@ Trong đó:
 | Metrics endpoint | /metrics |
 | Host port | Không công khai |
 | Người dùng container | Non-root |
-| Replay data | `/datasets/google-cluster/data-public/normalized.csv` |
+| Replay data | Cloud: `/datasets/cloud/cloud.csv`; DC: `/datasets/dc/dc.csv` |
 | Tốc độ replay mặc định | 1x thời gian nguồn |
 
 Các service giao tiếp thông qua Docker Network và Docker DNS.
@@ -117,6 +134,8 @@ Các nhãn cơ bản được sử dụng:
 | cluster | Cụm hệ thống mô phỏng |
 | simulation | Xác định đây là môi trường mô phỏng |
 | provider | Môi trường triển khai dự kiến |
+| entity_type | Loại entity logic: `cloud_instance` hoặc `dc_node` |
+| workload_mode | Vai trò workload: `replay` hoặc `baseline` |
 
 Giá trị dùng chung:
 
@@ -124,6 +143,7 @@ Giá trị dùng chung:
 - cluster: infrawatch-lab
 - simulation: true
 - provider: vmware-lab
+- entity_type: cloud_instance hoặc dc_node
 
 Prometheus gắn các labels khai báo trong từng target trực tiếp lên metrics.
 Với cAdvisor, cấu hình metric relabeling ánh xạ tên container thành `node_id`,
@@ -199,11 +219,12 @@ Thực hiện các lệnh tại thư mục gốc của repository.
 
 ### Bước 1: Chuẩn bị dữ liệu và biến môi trường
 
-    mkdir -p datasets/google-cluster/data-public
+    python infrastructure/simulation/build_domain_datasets.py
 
-Tạo `normalized.csv` theo mục 10 và cấu hình `SIMULATION_BASELINE_VALUE` cùng
-`SIMULATION_REPLAY_SPEED` trong `.env`. Nếu thiếu dữ liệu replay hoặc baseline
-value, service liên quan sẽ không healthy.
+Cần có đủ sáu input theo `datasets/README.md`. Sau khi tạo hai file replay,
+cấu hình `SIMULATION_BASELINE_VALUE` cùng `SIMULATION_REPLAY_SPEED` trong
+`.env`. Nếu thiếu dữ liệu replay hoặc baseline value, service tương ứng sẽ
+không healthy.
 
 ### Bước 2: Build Docker Image
 
@@ -254,12 +275,13 @@ docker-compose.yml của hệ thống chính.
 
 Cần thống nhất với nhóm trước khi thực hiện trên VM chung.
 
-### Bước 1: Chuẩn bị thư mục Dataset
+### Bước 1: Chuẩn bị Dataset
 
-    mkdir -p datasets/google-cluster/data-public
+    python infrastructure/simulation/build_domain_datasets.py
 
-Chuẩn bị `normalized.csv` và đặt `SIMULATION_BASELINE_VALUE` cùng
-`SIMULATION_REPLAY_SPEED` trong `.env` trên VM trước khi start.
+Đảm bảo đã đặt sáu input theo `datasets/README.md`. Đặt
+`SIMULATION_BASELINE_VALUE` cùng `SIMULATION_REPLAY_SPEED` trong `.env` trên VM
+trước khi start.
 
 ### Bước 2: Kiểm tra cấu hình Compose
 
@@ -296,32 +318,26 @@ Phương án triển khai trên VM chưa được kiểm thử thực tế.
 
 ## 7. Hướng dẫn sử dụng Dataset
 
-Dataset dự kiến: Google Cluster Workload Traces.
+Đặt sáu input public đúng vị trí trong `datasets/` rồi chạy
+`python infrastructure/simulation/build_domain_datasets.py`. Script tạo hai
+file replay riêng; hướng dẫn và cách ánh xạ xem tại `datasets/README.md`.
 
-Thư mục lưu dữ liệu trên máy chủ:
+| Service | File trong host | File trong container | Quyền |
+|---|---|---|---|
+| cloud-instance-01 | `datasets/cloud/cloud.csv` | `/datasets/cloud/cloud.csv` | Read-only |
+| cloud-instance-02 | Không dùng dataset | - | Không mount |
+| dc-node-01 | `datasets/dc/dc.csv` | `/datasets/dc/dc.csv` | Read-only |
+| dc-node-02 | Không dùng dataset | - | Không mount |
 
-    datasets/google-cluster/data-public/
+Hai service replay chỉ đọc file đầu ra tương ứng. Không sửa file raw khi tạo
+dataset. Các file đầu ra được tạo lại từ input và không nên commit; kiểm tra
+`.gitignore` trước khi thêm dữ liệu vào Git.
 
-Đường dẫn truy cập trong container:
-
-    /datasets/google-cluster/data-public/
-
-| Service | Quyền truy cập Dataset |
-|---|---|
-| cloud-instance-01 | Read-only |
-| cloud-instance-02 | Không mount |
-| dc-node-01 | Read-only |
-| dc-node-02 | Không mount |
-
-Hai service Replay chỉ được phép đọc dữ liệu,
-không được chỉnh sửa dữ liệu nguồn.
-
-Thư mục data/ được bỏ qua bởi Git Ignore hiện có.
-
-Không commit Dataset thô dung lượng lớn lên GitHub.
-
-Raw dataset chưa được đưa vào repo. Chuẩn hóa dữ liệu theo mục 10; Prometheus đã
-gắn các labels `source` và `scenario` cho từng target replay/baseline.
+Với `simulation-exporter`, Prometheus gắn
+`source="google-cluster-2019-nab-loghub"` cho replay và
+`source="normal-baseline"` cho baseline. cAdvisor dùng `source="docker-cadvisor"`
+vì metric của nó đo container đang chạy; Blackbox dùng `source="simulation-health"`.
+Nhãn `simulation="true"` luôn phân biệt các entity mô phỏng với telemetry live.
 
 ## 8. Kết quả đã kiểm thử
 
@@ -329,13 +345,11 @@ Các kết quả dưới đây được kiểm tra trong môi trường phát tr
 
 | Nội dung | Kết quả |
 |---|---|
-| Unit/integration tests cho replay, baseline, HTTP và normalize | PASS |
-| Docker image build | PASS |
-| Docker runtime smoke test cho replay và baseline | PASS |
-| Docker Compose gộp và cấu hình Prometheus | PASS |
-| Prometheus simulation alert isolation rules | PASS |
-| Alertmanager config và receiver cách ly simulation | PASS |
-| Chạy 4 service với Google Cluster dataset thật | Chưa chạy - dataset chưa có |
+| Test tạo dataset, exporter replay/baseline và HTTP | PASS (18 tests) |
+| Hai CSV từ sáu input | PASS, mỗi file 287 mẫu; cả hai nạp thành công vào exporter |
+| Docker Compose và Grafana dashboard JSON | PASS; Compose hợp lệ, dashboard có 26 panel/ID duy nhất |
+| Prometheus config, rules và simulation alert tests | PASS bằng `promtool` |
+| Prometheus replay targets | PASS, 4/4 target UP; hai replay container healthy |
 | Triển khai/kiểm thử trên VM | Chưa chạy |
 
 Test Prometheus rule suite có một lỗi `HostMetricsStale` đã tồn tại tại HEAD;
@@ -347,8 +361,9 @@ Môi trường hiện tại là nền tảng hạ tầng mô phỏng
 phục vụ nhiệm vụ IF-014 của M02.
 
 Đây là bốn container logic trên Docker Compose; không tạo Cloud thật, VM riêng,
-Kubernetes hoặc node vật lý. Code replay/baseline và tích hợp monitoring đã có,
-nhưng cần dataset thật đã chọn và baseline hợp lệ trước khi 4 service chạy healthy.
+Kubernetes hoặc node vật lý. Sáu input public được ghép thành hai dataset replay
+riêng; cả hai chỉ là dữ liệu mô phỏng đã chuẩn hóa, không phải telemetry của
+Cloud/DC thật. Cần cấu hình baseline hợp lệ trước khi cả bốn service chạy healthy.
 
 Các thông số được ghi là đề xuất M02 cần được thống nhất
 với các thành viên liên quan trước khi nghiệm thu chính thức.
@@ -357,9 +372,11 @@ với các thành viên liên quan trước khi nghiệm thu chính thức.
 
 ### 10.1. Chuẩn bị dữ liệu
 
-Repo không kèm raw dataset và không tự tải dữ liệu. Nên dùng Google ClusterData
-2019 (v3): dữ liệu này chỉ được cung cấp qua BigQuery và có kích thước khoảng
-2.4 TiB nén, vì vậy **không tải toàn bộ trace về máy**.
+Script không tự tải dữ liệu. Workspace hiện có sáu file mẫu từ Google ClusterData
+2019, NAB và LogHub; danh sách input và cách chạy bộ tổng hợp nằm trong
+`datasets/README.md`. Nếu cần lấy lại Google ClusterData 2019 (v3), dữ liệu chỉ
+được cung cấp qua BigQuery và có kích thước khoảng 2.4 TiB nén, vì vậy
+**không tải toàn bộ trace về máy**.
 
 #### A. Mở quyền truy cập BigQuery
 
@@ -385,7 +402,8 @@ nhỏ. Có thể đổi `clusterdata_2019_a` sang một cell khác từ `a` đ�
 ```sql
 SELECT
   CAST(FLOOR(start_time / (5 * 60 * 1e6)) * (5 * 60 * 1e6) AS INT64) AS timestamp,
-  SUM(average_usage.cpus) AS value
+  SUM(average_usage.cpus) AS value,
+  SUM(average_usage.memory) AS memory_bytes
 FROM `google.com:google-cluster-data`.clusterdata_2019_a.instance_usage
 WHERE (alloc_collection_id IS NULL OR alloc_collection_id = 0)
   AND (end_time - start_time) >= (5 * 60 * 1e6)
@@ -396,10 +414,12 @@ ORDER BY 1
 LIMIT 100000
 ```
 
-Truy vấn dùng các trường và bảng trong notebook Google: `instance_usage`,
-`start_time`, `end_time`, `alloc_collection_id` và `average_usage.cpus`.
-`timestamp` ở kết quả này là microseconds tính từ đầu trace; `value` là tổng CPU
-usage của cell trong bucket, không phải CPU của một máy thật.
+Truy vấn dùng các trường trong notebook Google: `instance_usage`,
+`start_time`, `end_time`, `alloc_collection_id`, `average_usage.cpus` và
+`average_usage.memory`. `timestamp` là microseconds tính từ đầu trace; `value`
+là tổng workload CPU theo GCU chuẩn hóa, còn `memory_bytes` là tổng workload RAM
+theo byte chuẩn hóa của cell trong bucket. Đây là dữ liệu workload cấp cell,
+không phải CPU/RAM đo trên từng Cloud Instance hay DC Node.
 
 Nếu chỉ cần demo nhanh, đổi giới hạn thời gian trong `WHERE` từ 24 giờ về 6 giờ;
 thường sẽ có khoảng 72 mẫu. Dữ liệu hiện có 71 mẫu trong 6 giờ vẫn đủ cho demo
@@ -412,10 +432,12 @@ nhỏ đó về máy, ví dụ:
 C:\Users\<ten-ban>\Downloads\google-cluster-cell-a-cpu.csv
 ```
 
-#### C. Chuẩn hóa vào dự án
+#### C. Chuẩn hóa riêng Google-only (tùy chọn)
 
-Từ PowerShell tại thư mục gốc repo, chạy lệnh sau. Thay đường dẫn file và số mẫu
-baseline; chọn số mẫu đầu chỉ khi đã xác nhận khoảng đó là bình thường:
+`normalize_dataset.py` vẫn có thể tạo một trace Google-only theo schema cũ để
+kiểm thử riêng. File `normalized.csv` này **không còn được các service Compose
+hiện tại dùng**. Thay đường dẫn file và số mẫu baseline; chọn số mẫu đầu chỉ khi
+đã xác nhận khoảng đó là bình thường:
 
 ```powershell
 python infrastructure/simulation/normalize_dataset.py `
@@ -423,6 +445,7 @@ python infrastructure/simulation/normalize_dataset.py `
   --output datasets/google-cluster/data-public/normalized.csv `
   --timestamp-column timestamp `
   --value-column value `
+  --additional-value-column memory_bytes `
   --timestamp-unit microseconds `
   --limit 100000 `
   --baseline-normal-samples 12
@@ -432,16 +455,35 @@ python infrastructure/simulation/normalize_dataset.py `
 nếu một giờ đầu thật sự là đoạn bình thường. Nếu không, đổi khoảng thời gian query
 để phần đầu là đoạn bình thường đã chọn, rồi đặt số mẫu phù hợp.
 
-Script kiểm tra timestamp tăng dần và giá trị hữu hạn/không âm, sau đó tạo
-`datasets/google-cluster/data-public/normalized.csv` với đúng hai cột `timestamp,value`.
-Nó in median của các mẫu baseline đã chọn; chép giá trị đó vào
-`SIMULATION_BASELINE_VALUE` trong `.env`. `SIMULATION_REPLAY_SPEED=1` chạy theo
-tốc độ nguồn; tăng giá trị này để replay nhanh hơn.
+Script kiểm tra timestamp tăng dần và các giá trị hữu hạn/không âm, sau đó tạo
+`datasets/google-cluster/data-public/normalized.csv` với các cột
+`timestamp,value,memory_bytes`. Nó in median của các mẫu baseline đã chọn:
+chép CPU GCU vào `SIMULATION_BASELINE_VALUE` và memory bytes vào
+`SIMULATION_BASELINE_MEMORY_BYTES` trong `.env`. `SIMULATION_REPLAY_SPEED=1`
+chạy theo tốc độ nguồn; tăng giá trị này để replay nhanh hơn.
 
-Không có `normalized.csv` hoặc baseline value hợp lệ thì service tương ứng vẫn
-khởi động để xem log, nhưng `/health` trả HTTP 503 và không xuất metrics workload.
-Đây là trạng thái lỗi có chủ đích, không tự thay bằng dữ liệu giả. File CSV nằm
-dưới `datasets/google-cluster/data-public/` và không được commit.
+Các file cũ chỉ có `timestamp,value` vẫn chạy được và tiếp tục cung cấp CPU
+workload; dashboard memory sẽ chưa có dữ liệu cho tới khi tạo lại CSV có cột
+`memory_bytes`.
+
+#### D. Tạo hai dataset replay Cloud/DC hiện dùng
+
+Đặt sáu input theo `datasets/README.md`, sau đó chạy ở PowerShell từ thư mục gốc:
+
+```powershell
+python infrastructure/simulation/build_domain_datasets.py
+```
+
+Kết quả là `datasets/cloud/cloud.csv` và `datasets/dc/dc.csv`, mỗi file có
+287 mẫu trên trục replay Google 24 giờ. Cloud giữ CPU/RAM từ cell A và thêm
+NAB disk/network cùng các thống kê OpenStack LogHub. DC giữ CPU/RAM từ cell B
+và thêm thống kê severity/anomaly của BGL LogHub. NAB và LogHub được co giãn
+tuyến tính lên trục 24 giờ; đây chỉ là căn chỉnh tổng hợp để demo, không đồng bộ
+thời gian thực hay khẳng định các nguồn đo cùng một hệ thống.
+
+Không có một trong sáu file đầu vào, file CSV tương ứng sẽ không được tạo/cập
+nhật và service replay liên quan sẽ không healthy. Script báo rõ file hoặc cột
+bị thiếu; không tạo dữ liệu thay thế.
 
 **Lưu ý chi phí:** Google ghi nhận ClusterData 2019 rất lớn. Ngay cả query trả ít
 dòng vẫn có thể scan nhiều dữ liệu; luôn kiểm tra bytes estimate và đặt giới hạn
@@ -453,7 +495,8 @@ Trong `.env`, đặt:
 
 - `SIMULATION_REPLAY_SPEED=1` để chạy đúng tốc độ thời gian nguồn; giá trị lớn
   hơn 1 chạy nhanh hơn.
-- `SIMULATION_BASELINE_VALUE=<median>` theo kết quả chuẩn hóa.
+- `SIMULATION_BASELINE_VALUE=<median>` cho hai service baseline.
+- `SIMULATION_BASELINE_MEMORY_BYTES=<median>` nếu muốn phát metric RAM cho baseline.
 
 Exporter dùng cùng image và cổng nội bộ 8001 cho cả bốn container; mỗi container
 có DNS/service riêng trong Docker Compose. Không publish cổng 8001 ra host.
@@ -462,17 +505,130 @@ Prometheus scrape từng service riêng, còn Blackbox kiểm tra từng `/healt
 ### 10.3. Metrics
 
 - `infrawatch_simulation_up`: exporter đã nạp cấu hình và sẵn sàng.
-- `infrawatch_simulation_workload_value`: giá trị workload hiện tại.
+- `infrawatch_simulation_workload_value`: workload CPU hiện tại, giữ lại để tương thích.
+- `infrawatch_simulation_workload_cpu_gcu`: workload CPU tổng hợp cấp cell theo GCU chuẩn hóa.
+- `infrawatch_simulation_workload_memory_bytes`: workload RAM tổng hợp cấp cell theo byte chuẩn hóa; chỉ có khi CSV chứa `memory_bytes`.
+- `infrawatch_simulation_nab_disk_write_bytes_peak` và `infrawatch_simulation_nab_network_in_bytes_peak`: giá trị cao nhất trong mỗi khoảng mẫu NAB được ánh xạ; không phải disk/network đo trên Cloud instance.
+- `infrawatch_simulation_loghub_event_count`, `infrawatch_simulation_loghub_warning_count`, `infrawatch_simulation_loghub_error_count`: số log OpenStack (Cloud) hoặc BGL (DC) được ánh xạ vào khoảng replay.
+- `infrawatch_simulation_loghub_fatal_count` và `infrawatch_simulation_loghub_anomaly_count`: severity và nhãn bất thường của BGL LogHub (DC).
+- `infrawatch_simulation_loghub_http_request_count`, `infrawatch_simulation_loghub_http_4xx_count`, `infrawatch_simulation_loghub_http_5xx_count` và `infrawatch_simulation_loghub_http_latency_seconds`: số request/status và latency đọc từ OpenStack LogHub; không phải Blackbox probe live.
+- `infrawatch_simulation_entity_available`: khả dụng logic của Cloud Instance hoặc DC Node (`1` healthy, `0` unavailable trong scenario).
+- `infrawatch_simulation_scenario_info`: scenario đang bật, dạng one-hot; không phải telemetry của hạ tầng thật.
+- `infrawatch_simulation_disk_pressure_bytes`: kích thước file test ghi trong filesystem writable của container; chỉ phục vụ diễn tập disk-pressure có giới hạn, không thay cho disk usage của host.
 - `infrawatch_simulation_source_timestamp_seconds`: timestamp nguồn của mẫu replay.
 - `infrawatch_simulation_replay_sample_index`: vị trí mẫu hiện tại, bắt đầu từ 0.
 - `infrawatch_simulation_replay_eof`: bằng 1 khi replay đã tới mẫu cuối và giữ mẫu đó.
 - `infrawatch_simulation_uptime_seconds`: thời gian exporter hoạt động.
 
-Target labels của Prometheus phân biệt `environment`, `site`, `cluster`, `node_id`,
-`service_name`, `simulation`, `source`, `scenario` và zone/rack tương ứng. cAdvisor
-gắn nhãn container từ tên container để dashboard tài nguyên phân biệt bốn node.
-Giá trị `source` là `google-cluster-data` cho replay và `normal-baseline` cho
-baseline tính từ đoạn mẫu bình thường đã chọn.
+NAB disk/network và LogHub counts/latency là dữ liệu benchmark/log lịch sử được
+đưa lên cùng trục replay 24 giờ; chúng không phải metric đo thực tế của Cloud/DC.
+Uptime, tình trạng endpoint và tài nguyên container đang chạy được theo dõi riêng
+bởi Prometheus, Node Exporter, cAdvisor và Blackbox.
 
-Alert simulation được gắn `simulation="true"`, loại khỏi các rule cảnh báo live và
-được Alertmanager chuyển tới receiver rỗng; do đó không gửi Telegram.
+Node Exporter cung cấp CPU/RAM/disk/network/uptime của VMware lab host; cAdvisor
+đo CPU/RAM/network/uptime của từng Docker container. Các metrics cAdvisor có
+topology labels Cloud (`region/zone`) hoặc DC (`dc/rack`) lấy từ Compose labels.
+Blackbox kiểm tra `/health` từng service. Container filesystem tổng không được
+cAdvisor cung cấp ổn định trong cấu hình Docker Desktop hiện tại, nên disk test
+dùng file scratch 64 MiB có giới hạn và metric riêng; disk host vẫn theo dõi bằng
+Node Exporter.
+
+Target labels của Prometheus phân biệt `environment`, `entity_type`, `site`,
+`cluster`, `node_id`, `service_name`, `simulation`, `source`, `workload_mode`
+và region/zone hoặc dc/rack tương ứng. cAdvisor gắn nhãn container từ tên
+container; `source="docker-cadvisor"` biểu thị metric tài nguyên container,
+không phải nguồn workload. Với `simulation-exporter`, `source` là
+`google-cluster-2019-nab-loghub` cho replay và `normal-baseline` cho baseline.
+
+Alert mô phỏng được gắn `simulation="true"` và không bị trộn với rule live.
+Alertmanager chuyển các alert này tới Telegram; cần cấu hình bot token và chat ID
+trong `.env`, thêm bot vào chat, rồi áp dụng cấu hình bằng Docker Compose.
+Khi container mô phỏng thực sự dừng, các alert riêng `CloudSimulationServiceDown`
+hoặc `DCSimulationServiceDown` dựa trên Blackbox probe sẽ được gửi.
+
+### 10.4. Profile và kịch bản khả dụng Cloud/DC
+
+Mỗi service khai báo `SIMULATION_PROFILE` (`cloud_instance` hoặc `dc_node`).
+`SIMULATION_SCENARIO` dùng cho lỗi riêng từng instance/node; lỗi theo zone/rack
+được chọn bằng selector dùng chung bên dưới. Các scenario exporter có thể xuất:
+
+| Profile | Scenario | Giá trị availability |
+|---|---|---:|
+| `cloud_instance` | `healthy` / `zone-unavailable` / `instance-unavailable` | 1 / 0 / 0 |
+| `dc_node` | `healthy` / `rack-unavailable` / `node-unavailable` | 1 / 0 / 0 |
+
+`zone-unavailable` và `rack-unavailable` là scenario kết quả của selector
+failure-domain, không phải giá trị đặt trực tiếp trong `SIMULATION_SCENARIO`.
+
+Để mô phỏng Cloud Instance 01 không khả dụng, đặt trong `.env`:
+
+```dotenv
+CLOUD_INSTANCE_01_SCENARIO=instance-unavailable
+```
+
+Sau đó chỉ tạo lại service đó:
+
+```bash
+docker compose -p infrawatch -f docker-compose.yml -f docker-compose.simulation.yml up -d --force-recreate cloud-instance-01
+```
+
+Để diễn tập DC Node 01 riêng lẻ, đặt `DC_NODE_01_SCENARIO=node-unavailable` rồi tạo lại
+`dc-node-01` bằng cùng lệnh và thay tên service. Khôi phục mỗi kịch bản bằng cách
+đặt giá trị tương ứng về `healthy` rồi tạo lại đúng service.
+
+Để diễn tập lỗi theo failure domain, cấu hình một selector chung trong `.env`:
+
+```dotenv
+CLOUD_UNAVAILABLE_ZONE=lab-zone-01
+DC_UNAVAILABLE_RACK=lab-rack-01
+```
+
+Sau đó tạo lại bốn service mô phỏng. Chỉ instance thuộc zone đã chọn hoặc node
+thuộc rack đã chọn chuyển sang unavailable. Để tắt, để selector rỗng và tạo lại
+các service. Scenario lỗi riêng từng instance/node được ưu tiên nếu cấu hình
+đồng thời với selector domain.
+
+Sau một chu kỳ cảnh báo 30 giây, Prometheus tạo `CloudInstanceUnavailable` /
+`DCNodeUnavailable` cho lỗi từng entity, hoặc `CloudZoneUnavailable` /
+`DCRackUnavailable` cho lỗi theo zone/rack. Kịch bản chỉ đổi
+`infrawatch_simulation_entity_available`; `/health`, `/metrics` và scrape target
+vẫn UP. Nếu exporter thực sự dừng, `up`/Blackbox mới báo tình trạng scrape/service.
+
+Kiểm tra bằng PromQL:
+
+```promql
+infrawatch_simulation_entity_available{simulation="true"}
+infrawatch_simulation_scenario_info{simulation="true"}
+ALERTS{alertname=~"CloudInstanceUnavailable|DCNodeUnavailable|CloudZoneUnavailable|DCRackUnavailable"}
+```
+
+Các giá trị `provider=vmware-lab`, region/zone và dc/rack ở đây là labels logic
+phục vụ demo, không đại diện cho provider Cloud thật hay rack vật lý.
+
+### Diễn tập tài nguyên trong container
+
+Trên Windows PowerShell, chạy `.\scripts\chaos\simulate-cloud-dc-fault.ps1`,
+chọn môi trường/node, rồi chọn:
+
+- `cpu`: tải CPU bên trong container, được giới hạn bởi quota 0.5 core.
+- `disk`: ghi tối đa 64 MiB vào file test trong container rồi xóa khi kết thúc.
+- `container-down`: dừng container, kiểm tra endpoint qua Blackbox, rồi tự khởi động lại.
+- `logical`: đổi trạng thái zone/rack mô phỏng; exporter vẫn trả lời.
+
+CPU/RAM alerts lấy từ cAdvisor; disk test alert lấy từ metric file scratch; endpoint
+alert lấy từ Blackbox. Mỗi alert được gắn `simulation=true` và route tới Telegram.
+
+### 10.5. Kết quả kiểm tra triển khai
+
+Đã xác nhận `python -m unittest tests.integration.test_simulation_exporter -v`
+(11 tests), Prometheus config/rules bằng `promtool`, rule tests, `docker compose
+-f docker-compose.yml -f docker-compose.simulation.yml config --quiet`, và cấu
+trúc JSON của Grafana dashboard. Runtime smoke test ngày 2026-12-15 xác nhận cả
+bốn container healthy, `/health` trả 200, `/metrics` có workload và availability,
+Prometheus scrape `4/4` targets và có đủ workload/scenario/availability series,
+Blackbox probe `4/4` thành công; hai alert Cloud/DC được nạp và Grafana
+`/api/health` trả `ok`.
+
+Frontend Vitest/build chưa chạy vì môi trường hiện không có Node.js hoặc
+`frontend/node_modules`. Cần chạy lại bước này sau khi Node.js được cài đặt để
+xác nhận frontend Vitest/build.
