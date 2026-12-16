@@ -17,10 +17,6 @@ route:
   group_interval: 30s
   repeat_interval: 1h
   receiver: 'telegram-notifications'
-  routes:
-    - matchers:
-        - 'simulation="true"'
-      receiver: 'telegram-notifications'
 
 # ------------------------------------------------------------------------------
 # Quy tắc ấn (Inhibition Rules): Tránh spam khi có sự cố liên quan
@@ -86,9 +82,8 @@ receivers:
           <b>Site:</b> <code>{{ .CommonLabels.site }}</code>
           {{ if .CommonLabels.cluster }}<b>Cluster:</b> <code>{{ .CommonLabels.cluster }}</code>{{ end }}
           <b>Mức độ:</b> <code>{{ .CommonLabels.severity }}</code>
-          {{ if .CommonLabels.instance }}<b>Target:</b> <code>{{ .CommonLabels.instance }}</code>{{ end }}
+          <b>Target:</b> <code>{{ .CommonLabels.instance }}</code>
           <b>Node ID:</b> <code>{{ .CommonLabels.node_id }}</code>
-          {{ if .CommonLabels.service_name }}<b>Service:</b> <code>{{ .CommonLabels.service_name }}</code>{{ end }}
           {{ range .Alerts }}
           ━━━━━━━━━━━━━━━━━━
           <b>Cảnh báo:</b> {{ .Annotations.summary }}

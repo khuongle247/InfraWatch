@@ -1,38 +1,19 @@
-# InfraWatch replay datasets
+# Benchmark Datasets — InfraWatch
 
-The supplied public samples are combined into two separate replay files:
+Thư mục này lưu trữ metadata, tài liệu mô tả và mẫu dữ liệu chuẩn phục vụ cho việc đánh giá, kiểm thử hiệu năng và nghiên cứu mô hình phát hiện bất thường (cho các phase nâng cao tiếp theo).
 
-```powershell
-python infrastructure/simulation/build_domain_datasets.py
-```
+## Các bộ dữ liệu được định hướng:
 
-The command reads:
+### 1. `nab/` (Numenta Anomaly Benchmark)
+- Bộ dữ liệu chuẩn mực chuyên dùng để đánh giá các thuật toán phát hiện bất thường trên chuỗi thời gian (streaming time-series data).
+- Bao gồm các metrics: Real-world AWS CloudWatch metrics, CPU utilization, traffic data, v.v.
 
-- `google-cluster/google-cell-a.csv` and `google-cluster/google-cell-b.csv`
-- `nab/nab-disk-write.csv` and `nab/nab-network-in.csv`
-- `loghub/loghub-openstack.csv` and `loghub/loghub-bgl.csv`
+### 2. `loghub/` (LogHub Dataset)
+- Bộ sưu tập nhật ký hệ thống (system logs) chuẩn từ các hệ thống phân tán lớn (Hadoop, HDFS, Spark, Linux syslog).
+- Dùng để tham chiếu phân tích tương quan sự cố giữa metrics và logs.
 
-It generates:
+### 3. `google-cluster/` (Google Cluster Workload Traces)
+- Dữ liệu trace thực tế từ các cụm máy chủ quy mô lớn của Google, thể hiện mức độ biến động CPU, RAM và vòng đời container/job.
 
-- `cloud/cloud.csv` for `cloud-instance-01`
-- `dc/dc.csv` for `dc-node-01`
+> **Ghi chú:** Do dung lượng các bộ dữ liệu đầy đủ rất lớn (nhiều GB), thư mục này chỉ lưu trữ các tệp mẫu (sample slice) hoặc đường dẫn tải về. Tuyệt đối không commit raw datasets dung lượng lớn vào Git repository.
 
-Each output follows its matching Google Cluster cell's CPU and memory samples.
-The Cloud dataset also contains peak NAB disk-write/network-in values and
-OpenStack LogHub event, HTTP-status, and logged-latency values. The DC dataset
-contains BGL LogHub event, severity, and anomaly-label counts.
-
-All sources are mapped proportionally onto the corresponding Google trace's
-24-hour, 287-sample replay axis. NAB values are the maximum source sample in
-each mapped interval; LogHub events are counted in the mapped interval. This is
-a synthetic alignment for demonstration, not a claim that the datasets describe
-the same system or time period. In particular, NAB is AWS CloudWatch benchmark
-data, and LogHub is historical log data; neither is live Cloud or physical DC
-telemetry.
-
-The generated output files are small and Compose reads them directly, so include
-them in the repository when the replay services must work after cloning. They
-can be regenerated from the six supplied inputs. The raw input files may remain
-local; review each source dataset's attribution and terms before redistributing
-them. Uptime, live container resources, and endpoint availability continue to
-come from the lab's monitoring exporters, not these replay files.

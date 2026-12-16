@@ -2,7 +2,7 @@
 
 **Dự án:** InfraWatch
 
-**Phạm vi:** VMware lab host và bốn Docker container mô phỏng profile Cloud/DC
+**Phạm vi:** Monitoring VM Ubuntu hiện có và hai VM lab mô phỏng Cloud/DC
 
 **Trạng thái:** Quy ước chuẩn cho lab; địa chỉ target thật sẽ được điền khi VM sẵn sàng
 
@@ -27,24 +27,19 @@ Trong quy ước này, khái niệm **node** dùng label key hiện có `node_id
 
 | Label | Bắt buộc? | Ý nghĩa và quy tắc | Giá trị lab ví dụ |
 |---|---|---|---|
-| `environment` | Có | Vai trò target trong lab. `local` là monitoring host; `cloud`/`dc` là profile logic trên container, không phải Cloud/DC thật. | `local`, `cloud`, `dc` |
+| `environment` | Có | Vai trò môi trường được giám sát, không nhất thiết là loại nhà cung cấp. Chỉ nhận `local`, `cloud`, `dc`. | `local`, `cloud`, `dc` |
 | `site` | Có cho hạ tầng thuộc lab | Địa điểm/site vật lý hoặc lab cụ thể. Dùng để tách site; không dùng thay `environment`. Không đưa tên DC thật nếu chưa được phép. | `lab-site-01` |
 | `region` | Có khi xác định được; nếu không thì bỏ | Vùng địa lý/region của cloud hoặc khu vực lab đã được phê duyệt. Khác `site`: region là vùng lớn, site là vị trí cụ thể. Không gán AWS region cho VM chỉ mô phỏng Cloud. | `lab-region-01`; hoặc region provider thật khi được phép |
 | `cluster` | Có trong prototype này | Nhóm tài nguyên logic đang được InfraWatch giám sát; ở đây là `infrawatch-lab`. Đây là nhãn nhóm monitoring, **không** khẳng định đang chạy Kubernetes hay một cluster HA. | `infrawatch-lab` |
 | `rack` | Chỉ khi node thuộc rack đã xác định | Rack vật lý hoặc rack giả lập. Chỉ gán cho node phù hợp; nếu không có rack thì bỏ label, không đặt chuỗi rỗng. | `rack-sim-01` |
-| `node_id` | Có cho metrics/alert gắn với một host hoặc simulation container | ID ổn định của target logic; không phải địa chỉ IP hay port. Container vẫn chạy trên cùng VMware host. | `monitoring-vm-01`, `cloud-instance-01`, `dc-node-01` |
+| `node_id` | Có cho metrics/alert gắn với một host | ID ổn định, duy nhất toàn bộ InfraWatch lab; không phải địa chỉ IP hay port. Không tái sử dụng khi node khác thay thế. | `monitoring-vm-01`, `cloud-vm-01`, `dc-vm-01` |
 | `instance` | Có trên series scrape/probe | Địa chỉ target do Prometheus gán. Với exporter là `host:port`; với Blackbox, quy ước là địa chỉ endpoint đang được probe. Đây là định danh endpoint, không phải ID host. | `node-exporter:9100`, `10.0.0.12:9100`, `http://10.0.0.12:8080/health` |
 | `service_name` | Có cho probe/service/container alert | Tên service logic ổn định; cùng một service phải có cùng tên ở Blackbox và alert container liên quan. Không gắn port hoặc URL path vào tên. | `infrawatch-backend`, `cloud-demo-api` |
-| `entity_type` | Có cho entity mô phỏng | Loại đối tượng logic, không phải loại host thật. Chỉ nhận `cloud_instance` hoặc `dc_node` trên simulation targets. | `cloud_instance`, `dc_node` |
-| `workload_mode` | Có trên simulation targets | Cách exporter tạo chuỗi workload; chỉ nhận `replay` hoặc `baseline`. Không dùng thay cho `entity_type`. | `replay`, `baseline` |
 
 ### Nhãn bổ sung
 
 - `job`: Prometheus tự gán theo scrape job; dùng phân biệt nguồn (`node-exporter-cloud`, `cadvisor`, `blackbox-http`).
 - `provider`: tùy chọn để mô tả công nghệ/nơi cung cấp thật. Với VM mô phỏng dùng giá trị trung thực như `vmware-lab` hoặc `local-virtualization`; không giữ `aws` nếu không chạy trên AWS thật.
-- `simulation`: đặt `true` trên metric/alert mô phỏng để tách route/nhận diện với live alerts; simulation alerts vẫn được gửi tới Telegram theo cấu hình lab.
-- `scenario`: nhãn runtime trên metrics mô phỏng; phản ánh scenario đang chạy (`healthy`, lỗi instance/node hoặc lỗi zone/rack), không đặt vào static scrape labels.
-- `fault_domain`: phạm vi lỗi mô phỏng (`none`, `instance`, `node`, `zone`, `rack`); chỉ có trên metrics entity mô phỏng.
 - `dc_id`: không dùng song song với `site` để biểu diễn cùng một địa điểm. Trong lab, dùng `site` làm nhãn site chung và `rack` cho rack giả lập; chỉ bổ sung `dc_id` nếu có yêu cầu nghiệp vụ rõ ràng.
 - `severity`: nhãn của alert, nhận `critical`, `warning` hoặc `info`.
 - `alert_class`, `alert_group`: nhãn phân loại alert, định nghĩa ở Mục 5.
@@ -58,8 +53,8 @@ Nếu một chiều nhãn không có ý nghĩa đối với target thì **bỏ n
 | Vai trò | `environment` | `site` | `region` | `cluster` | `rack` | `node_id` | `provider` |
 |---|---|---|---|---|---|---|---|
 | VM Ubuntu chạy monitoring stack | `local` | `lab-site-01` | `lab-region-01` nếu nhóm xác nhận | `infrawatch-lab` | Bỏ nếu không có rack | `monitoring-vm-01` | `local-virtualization` nếu hữu ích |
-| Cloud profile container | `cloud` | `lab-site-01` | `lab-region-01` (logic) | `infrawatch-lab` | Bỏ | `cloud-instance-01|02` | `vmware-lab` |
-| DC profile container | `dc` | `lab-site-01` | Bỏ | `infrawatch-lab` | `lab-rack-01|02` (logic) | `dc-node-01|02` | `vmware-lab` |
+| VM Cloud giả lập | `cloud` | `lab-site-01` | Bỏ nếu không có region cloud thật | `infrawatch-lab` | Bỏ | `cloud-vm-01` | `vmware-lab` hoặc nền tảng VM thực tế |
+| VM DC giả lập | `dc` | `lab-site-01` | Bỏ nếu không có region được duyệt | `infrawatch-lab` | `rack-sim-01` nếu dùng trong demo | `dc-vm-01` | `vmware-lab` hoặc nền tảng VM thực tế |
 
 Các giá trị trên là tên minh họa, không phải IP hay cấu hình cuối. Ghi địa chỉ target thật trong file cấu hình lab được kiểm soát; chỉ đưa IP vào evidence nếu được phép.
 
@@ -106,9 +101,6 @@ Mỗi probe target cần có mapping tường minh tới `service_name` và node
 - Giữ `instance` do Prometheus tạo từ địa chỉ scrape. Riêng Blackbox, đặt `instance` thành probe target để UI/API cho biết endpoint đang được kiểm tra.
 - Với Blackbox, gắn nhãn chủ sở hữu (`node_id`, `site`, `environment`) theo **target được probe**, không phải theo Blackbox Exporter; địa chỉ exporter nằm ở `__address__` sau relabel.
 - Nếu cùng host có Node Exporter, cAdvisor và nhiều probe, dùng cùng `environment`, `site`, `cluster`, `node_id` trên các alert tương ứng để có thể đối chiếu.
-- Với simulation targets, `entity_type` phải đi cùng `environment` (`cloud_instance` với `cloud`; `dc_node` với `dc`). `workload_mode` thể hiện replay/baseline và không được diễn giải là khác biệt domain.
-- cAdvisor container metrics kế thừa Compose labels; Prometheus chuẩn hóa `container_label_region/zone/dc/rack` thành topology labels để CPU/RAM/network/uptime có thể lọc theo Cloud/DC profile.
-- `infrawatch_simulation_entity_available` mô tả trạng thái entity giả lập; Prometheus `up` và Blackbox `probe_success` tiếp tục mô tả exporter/endpoint. Không gộp hai khái niệm.
 
 ---
 

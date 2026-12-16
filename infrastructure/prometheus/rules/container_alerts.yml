@@ -11,7 +11,7 @@ groups:
       # 1. CPU container sử dụng cao (Warning > 1 core, for: 60s, rate[3m])
       # ------------------------------------------------------------------------
       - alert: ContainerHighCpuUsage
-        expr: label_replace(sum by (name, instance, environment, site, cluster, node_id) (rate(container_cpu_usage_seconds_total{name=~"/?infrawatch-.*",simulation!="true",name!~"/?infrawatch-(cloud-instance-01|cloud-instance-02|dc-node-01|dc-node-02)"}[3m])), "service_name", "$1", "name", "/?(infrawatch-.*)") > 1
+        expr: label_replace(sum by (name, instance, environment, site, cluster, node_id) (rate(container_cpu_usage_seconds_total{name=~"/?infrawatch-.*"}[3m])), "service_name", "$1", "name", "/?(infrawatch-.*)") > 1
         for: 60s
         labels:
           severity: warning
@@ -25,7 +25,7 @@ groups:
       # 2. RAM container sử dụng cao (Warning > 512 MiB, for: 60s) (FR-CON-004)
       # ------------------------------------------------------------------------
       - alert: ContainerHighMemoryUsage
-        expr: label_replace(container_memory_working_set_bytes{name=~"/?infrawatch-.*",simulation!="true",name!~"/?infrawatch-(cloud-instance-01|cloud-instance-02|dc-node-01|dc-node-02)"} / 1024 / 1024, "service_name", "$1", "name", "/?(infrawatch-.*)") > 512
+        expr: label_replace(container_memory_working_set_bytes{name=~"/?infrawatch-.*"} / 1024 / 1024, "service_name", "$1", "name", "/?(infrawatch-.*)") > 512
         for: 60s
         labels:
           severity: warning
@@ -42,7 +42,7 @@ groups:
       - alert: ContainerDown
         expr: |
           label_replace(
-            (time() - last_over_time(container_last_seen{name=~"/?infrawatch-.*",simulation!="true",name!~"/?infrawatch-(cloud-instance-01|cloud-instance-02|dc-node-01|dc-node-02)"}[10m])) > 25,
+            (time() - last_over_time(container_last_seen{name=~"/?infrawatch-.*"}[10m])) > 25,
             "service_name", "$1", "name", "/?(infrawatch-.*)"
           )
         for: 30s
