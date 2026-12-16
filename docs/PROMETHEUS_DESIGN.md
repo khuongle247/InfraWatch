@@ -152,6 +152,8 @@ resource trên host Compose, không phải tài nguyên của Cloud thật hoặ
 | **INH-02** | `severity="critical"` và `alert_class="resource"` | `severity="warning"` và `alert_class="resource"` | `environment`, `node_id`, `alert_group` | Khi tài nguyên cùng loại trên cùng node chạm mức Critical, ẩn Warning |
 | **INH-03** | `ContainerDown` | `ServiceEndpointDown`, `BlackboxHighLatency` | `environment`, `cluster`, `service_name` | Khi container đã dừng, ẩn cảnh báo probe của đúng service |
 | **INH-04** | `ScrapeTargetDown` với `job="cadvisor"` | `ContainerDown` | `environment`, `node_id` | Khi cAdvisor không scrape được, ưu tiên cảnh báo scrape thay vì các heartbeat container phụ thuộc cAdvisor |
+| **INH-05** | `CloudZoneUnavailable` | `CloudInstanceUnavailable` | `environment`, `region`, `zone` | Trong mô phỏng Cloud, ẩn cảnh báo instance unavailable thuộc zone đã unavailable |
+| **INH-06** | `DCRackUnavailable` | `DCNodeUnavailable` | `environment`, `dc`, `rack` | Trong mô phỏng DC, ẩn cảnh báo node unavailable thuộc rack đã unavailable |
 
 ---
 

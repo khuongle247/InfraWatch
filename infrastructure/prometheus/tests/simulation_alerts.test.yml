@@ -17,13 +17,13 @@ tests:
         values: '600000000+0x10'
       - series: 'container_last_seen{instance="cadvisor:8080",environment="cloud",site="lab-site-01",cluster="infrawatch-lab",node_id="cloud-instance-01",name="infrawatch-cloud-instance-01",simulation="true"}'
         values: '0'
-      - series: 'probe_success{job="blackbox-http",instance="http://cloud-instance-01:8001/health",environment="cloud",site="lab-site-01",cluster="infrawatch-lab",node_id="cloud-instance-01",service_name="infrawatch-cloud-instance-01",simulation="true"}'
+      - series: 'probe_success{job="blackbox-http",instance="http://cloud-instance-01:8001/health",environment="cloud",site="lab-site-01",cluster="infrawatch-lab",node_id="cloud-instance-01",service_name="cloud-instance-01",simulation="true"}'
         values: '0+0x10'
-      - series: 'probe_duration_seconds{job="blackbox-http",instance="http://cloud-instance-01:8001/health",environment="cloud",site="lab-site-01",cluster="infrawatch-lab",node_id="cloud-instance-01",service_name="infrawatch-cloud-instance-01",simulation="true"}'
+      - series: 'probe_duration_seconds{job="blackbox-http",instance="http://cloud-instance-01:8001/health",environment="cloud",site="lab-site-01",cluster="infrawatch-lab",node_id="cloud-instance-01",service_name="cloud-instance-01",simulation="true"}'
         values: '3+0x10'
-      - series: 'probe_success{job="blackbox-http",instance="http://dc-node-02:8001/health",environment="dc",site="lab-site-01",cluster="infrawatch-lab",node_id="dc-node-02",service_name="infrawatch-dc-node-02",simulation="true"}'
+      - series: 'probe_success{job="blackbox-http",instance="http://dc-node-02:8001/health",environment="dc",site="lab-site-01",cluster="infrawatch-lab",node_id="dc-node-02",service_name="dc-node-02",simulation="true"}'
         values: '1+0x10'
-      - series: 'probe_duration_seconds{job="blackbox-http",instance="http://dc-node-02:8001/health",environment="dc",site="lab-site-01",cluster="infrawatch-lab",node_id="dc-node-02",service_name="infrawatch-dc-node-02",simulation="true"}'
+      - series: 'probe_duration_seconds{job="blackbox-http",instance="http://dc-node-02:8001/health",environment="dc",site="lab-site-01",cluster="infrawatch-lab",node_id="dc-node-02",service_name="dc-node-02",simulation="true"}'
         values: '3+0x10'
 
     alert_rule_test:
@@ -48,13 +48,13 @@ tests:
 
   - interval: 15s
     input_series:
-      - series: 'infrawatch_simulation_entity_available{job="simulation-exporter",instance="cloud-instance-01:8001",environment="cloud",entity_type="cloud_instance",site="lab-site-01",cluster="infrawatch-lab",node_id="cloud-instance-01",service_name="infrawatch-cloud-instance-01",simulation="true",provider="vmware-lab",region="lab-region-01",zone="lab-zone-01",scenario="instance-unavailable",fault_domain="instance"}'
+      - series: 'infrawatch_simulation_entity_available{job="simulation-exporter",instance="cloud-instance-01:8001",environment="cloud",entity_type="cloud_instance",site="lab-site-01",cluster="infrawatch-lab",node_id="cloud-instance-01",service_name="cloud-instance-01",simulation="true",provider="vmware-lab",region="lab-region-01",zone="lab-zone-01",scenario="instance-unavailable",fault_domain="instance"}'
         values: '0+0x10'
-      - series: 'infrawatch_simulation_entity_available{job="simulation-exporter",instance="cloud-instance-02:8001",environment="cloud",entity_type="cloud_instance",site="lab-site-01",cluster="infrawatch-lab",node_id="cloud-instance-02",service_name="infrawatch-cloud-instance-02",simulation="true",provider="vmware-lab",region="lab-region-01",zone="lab-zone-02",scenario="healthy",fault_domain="none"}'
+      - series: 'infrawatch_simulation_entity_available{job="simulation-exporter",instance="cloud-instance-02:8001",environment="cloud",entity_type="cloud_instance",site="lab-site-01",cluster="infrawatch-lab",node_id="cloud-instance-02",service_name="cloud-instance-02",simulation="true",provider="vmware-lab",region="lab-region-01",zone="lab-zone-02",scenario="healthy",fault_domain="none"}'
         values: '1+0x10'
-      - series: 'infrawatch_simulation_entity_available{job="simulation-exporter",instance="dc-node-01:8001",environment="dc",entity_type="dc_node",site="lab-site-01",cluster="infrawatch-lab",node_id="dc-node-01",service_name="infrawatch-dc-node-01",simulation="true",provider="vmware-lab",dc="lab-dc-01",rack="lab-rack-01",scenario="healthy",fault_domain="none"}'
+      - series: 'infrawatch_simulation_entity_available{job="simulation-exporter",instance="dc-node-01:8001",environment="dc",entity_type="dc_node",site="lab-site-01",cluster="infrawatch-lab",node_id="dc-node-01",service_name="dc-node-01",simulation="true",provider="vmware-lab",dc="lab-dc-01",rack="lab-rack-01",scenario="healthy",fault_domain="none"}'
         values: '1+0x10'
-      - series: 'infrawatch_simulation_entity_available{job="simulation-exporter",instance="dc-node-02:8001",environment="dc",entity_type="dc_node",site="lab-site-01",cluster="infrawatch-lab",node_id="dc-node-02",service_name="infrawatch-dc-node-02",simulation="true",provider="vmware-lab",dc="lab-dc-01",rack="lab-rack-02",scenario="node-unavailable",fault_domain="node"}'
+      - series: 'infrawatch_simulation_entity_available{job="simulation-exporter",instance="dc-node-02:8001",environment="dc",entity_type="dc_node",site="lab-site-01",cluster="infrawatch-lab",node_id="dc-node-02",service_name="dc-node-02",simulation="true",provider="vmware-lab",dc="lab-dc-01",rack="lab-rack-02",scenario="node-unavailable",fault_domain="node"}'
         values: '0+0x10'
 
     alert_rule_test:
@@ -74,7 +74,7 @@ tests:
               provider: vmware-lab
               region: lab-region-01
               scenario: instance-unavailable
-              service_name: infrawatch-cloud-instance-01
+              service_name: cloud-instance-01
               severity: critical
               simulation: "true"
               site: lab-site-01
@@ -99,7 +99,7 @@ tests:
               provider: vmware-lab
               rack: lab-rack-02
               scenario: node-unavailable
-              service_name: infrawatch-dc-node-02
+              service_name: dc-node-02
               severity: critical
               simulation: "true"
               site: lab-site-01
@@ -205,29 +205,29 @@ tests:
 
   - interval: 15s
     input_series:
-      - series: 'container_cpu_usage_seconds_total{job="cadvisor",name="infrawatch-cloud-instance-01",simulation="true",environment="cloud",entity_type="cloud_instance",site="lab-site-01",cluster="infrawatch-lab",node_id="cloud-instance-01",service_name="infrawatch-cloud-instance-01",provider="vmware-lab",region="lab-region-01",zone="lab-zone-01"}'
+      - series: 'container_cpu_usage_seconds_total{job="cadvisor",name="infrawatch-cloud-instance-01",simulation="true",environment="cloud",entity_type="cloud_instance",site="lab-site-01",cluster="infrawatch-lab",node_id="cloud-instance-01",service_name="cloud-instance-01",provider="vmware-lab",region="lab-region-01",zone="lab-zone-01"}'
         values: '0+15x10'
-      - series: 'container_cpu_usage_seconds_total{job="cadvisor",name="infrawatch-cloud-instance-02",simulation="true",environment="cloud",entity_type="cloud_instance",site="lab-site-01",cluster="infrawatch-lab",node_id="cloud-instance-02",service_name="infrawatch-cloud-instance-02",provider="vmware-lab",region="lab-region-01",zone="lab-zone-02"}'
+      - series: 'container_cpu_usage_seconds_total{job="cadvisor",name="infrawatch-cloud-instance-02",simulation="true",environment="cloud",entity_type="cloud_instance",site="lab-site-01",cluster="infrawatch-lab",node_id="cloud-instance-02",service_name="cloud-instance-02",provider="vmware-lab",region="lab-region-01",zone="lab-zone-02"}'
         values: '0+1x10'
-      - series: 'container_cpu_usage_seconds_total{job="cadvisor",name="infrawatch-dc-node-01",simulation="true",environment="dc",entity_type="dc_node",site="lab-site-01",cluster="infrawatch-lab",node_id="dc-node-01",service_name="infrawatch-dc-node-01",provider="vmware-lab",dc="lab-dc-01",rack="lab-rack-01"}'
+      - series: 'container_cpu_usage_seconds_total{job="cadvisor",name="infrawatch-dc-node-01",simulation="true",environment="dc",entity_type="dc_node",site="lab-site-01",cluster="infrawatch-lab",node_id="dc-node-01",service_name="dc-node-01",provider="vmware-lab",dc="lab-dc-01",rack="lab-rack-01"}'
         values: '0+1x10'
-      - series: 'container_cpu_usage_seconds_total{job="cadvisor",name="infrawatch-dc-node-02",simulation="true",environment="dc",entity_type="dc_node",site="lab-site-01",cluster="infrawatch-lab",node_id="dc-node-02",service_name="infrawatch-dc-node-02",provider="vmware-lab",dc="lab-dc-01",rack="lab-rack-02"}'
+      - series: 'container_cpu_usage_seconds_total{job="cadvisor",name="infrawatch-dc-node-02",simulation="true",environment="dc",entity_type="dc_node",site="lab-site-01",cluster="infrawatch-lab",node_id="dc-node-02",service_name="dc-node-02",provider="vmware-lab",dc="lab-dc-01",rack="lab-rack-02"}'
         values: '0+15x10'
-      - series: 'container_memory_working_set_bytes{job="cadvisor",name="infrawatch-cloud-instance-01",simulation="true",environment="cloud",entity_type="cloud_instance",node_id="cloud-instance-01",service_name="infrawatch-cloud-instance-01",provider="vmware-lab",region="lab-region-01",zone="lab-zone-01"}'
+      - series: 'container_memory_working_set_bytes{job="cadvisor",name="infrawatch-cloud-instance-01",simulation="true",environment="cloud",entity_type="cloud_instance",node_id="cloud-instance-01",service_name="cloud-instance-01",provider="vmware-lab",region="lab-region-01",zone="lab-zone-01"}'
         values: '230000000+0x10'
-      - series: 'container_memory_working_set_bytes{job="cadvisor",name="infrawatch-cloud-instance-02",simulation="true",environment="cloud",entity_type="cloud_instance",node_id="cloud-instance-02",service_name="infrawatch-cloud-instance-02",provider="vmware-lab",region="lab-region-01",zone="lab-zone-02"}'
+      - series: 'container_memory_working_set_bytes{job="cadvisor",name="infrawatch-cloud-instance-02",simulation="true",environment="cloud",entity_type="cloud_instance",node_id="cloud-instance-02",service_name="cloud-instance-02",provider="vmware-lab",region="lab-region-01",zone="lab-zone-02"}'
         values: '12000000+0x10'
-      - series: 'container_memory_working_set_bytes{job="cadvisor",name="infrawatch-dc-node-01",simulation="true",environment="dc",entity_type="dc_node",node_id="dc-node-01",service_name="infrawatch-dc-node-01",provider="vmware-lab",dc="lab-dc-01",rack="lab-rack-01"}'
+      - series: 'container_memory_working_set_bytes{job="cadvisor",name="infrawatch-dc-node-01",simulation="true",environment="dc",entity_type="dc_node",node_id="dc-node-01",service_name="dc-node-01",provider="vmware-lab",dc="lab-dc-01",rack="lab-rack-01"}'
         values: '12000000+0x10'
-      - series: 'container_memory_working_set_bytes{job="cadvisor",name="infrawatch-dc-node-02",simulation="true",environment="dc",entity_type="dc_node",node_id="dc-node-02",service_name="infrawatch-dc-node-02",provider="vmware-lab",dc="lab-dc-01",rack="lab-rack-02"}'
+      - series: 'container_memory_working_set_bytes{job="cadvisor",name="infrawatch-dc-node-02",simulation="true",environment="dc",entity_type="dc_node",node_id="dc-node-02",service_name="dc-node-02",provider="vmware-lab",dc="lab-dc-01",rack="lab-rack-02"}'
         values: '230000000+0x10'
-      - series: 'infrawatch_simulation_disk_pressure_bytes{job="simulation-exporter",environment="cloud",entity_type="cloud_instance",simulation="true",node_id="cloud-instance-01",service_name="infrawatch-cloud-instance-01",region="lab-region-01",zone="lab-zone-01"}'
+      - series: 'infrawatch_simulation_disk_pressure_bytes{job="simulation-exporter",environment="cloud",entity_type="cloud_instance",simulation="true",node_id="cloud-instance-01",service_name="cloud-instance-01",region="lab-region-01",zone="lab-zone-01"}'
         values: '67108864+0x10'
-      - series: 'infrawatch_simulation_disk_pressure_bytes{job="simulation-exporter",environment="cloud",entity_type="cloud_instance",simulation="true",node_id="cloud-instance-02",service_name="infrawatch-cloud-instance-02",region="lab-region-01",zone="lab-zone-02"}'
+      - series: 'infrawatch_simulation_disk_pressure_bytes{job="simulation-exporter",environment="cloud",entity_type="cloud_instance",simulation="true",node_id="cloud-instance-02",service_name="cloud-instance-02",region="lab-region-01",zone="lab-zone-02"}'
         values: '0+0x10'
-      - series: 'infrawatch_simulation_disk_pressure_bytes{job="simulation-exporter",environment="dc",entity_type="dc_node",simulation="true",node_id="dc-node-01",service_name="infrawatch-dc-node-01",dc="lab-dc-01",rack="lab-rack-01"}'
+      - series: 'infrawatch_simulation_disk_pressure_bytes{job="simulation-exporter",environment="dc",entity_type="dc_node",simulation="true",node_id="dc-node-01",service_name="dc-node-01",dc="lab-dc-01",rack="lab-rack-01"}'
         values: '0+0x10'
-      - series: 'infrawatch_simulation_disk_pressure_bytes{job="simulation-exporter",environment="dc",entity_type="dc_node",simulation="true",node_id="dc-node-02",service_name="infrawatch-dc-node-02",dc="lab-dc-01",rack="lab-rack-02"}'
+      - series: 'infrawatch_simulation_disk_pressure_bytes{job="simulation-exporter",environment="dc",entity_type="dc_node",simulation="true",node_id="dc-node-02",service_name="dc-node-02",dc="lab-dc-01",rack="lab-rack-02"}'
         values: '67108864+0x10'
     alert_rule_test:
       - eval_time: 2m
@@ -244,7 +244,7 @@ tests:
               node_id: cloud-instance-01
               provider: vmware-lab
               region: lab-region-01
-              service_name: infrawatch-cloud-instance-01
+              service_name: cloud-instance-01
               severity: warning
               simulation: "true"
               zone: lab-zone-01
@@ -266,7 +266,7 @@ tests:
               provider: vmware-lab
               dc: lab-dc-01
               rack: lab-rack-02
-              service_name: infrawatch-dc-node-02
+              service_name: dc-node-02
               severity: warning
               simulation: "true"
             exp_annotations:
@@ -286,7 +286,7 @@ tests:
               node_id: cloud-instance-01
               provider: vmware-lab
               region: lab-region-01
-              service_name: infrawatch-cloud-instance-01
+              service_name: cloud-instance-01
               severity: warning
               simulation: "true"
               zone: lab-zone-01
@@ -308,7 +308,7 @@ tests:
               provider: vmware-lab
               dc: lab-dc-01
               rack: lab-rack-02
-              service_name: infrawatch-dc-node-02
+              service_name: dc-node-02
               severity: warning
               simulation: "true"
             exp_annotations:
@@ -326,7 +326,7 @@ tests:
               job: simulation-exporter
               node_id: cloud-instance-01
               region: lab-region-01
-              service_name: infrawatch-cloud-instance-01
+              service_name: cloud-instance-01
               severity: warning
               simulation: "true"
               zone: lab-zone-01
@@ -346,7 +346,7 @@ tests:
               node_id: dc-node-02
               dc: lab-dc-01
               rack: lab-rack-02
-              service_name: infrawatch-dc-node-02
+              service_name: dc-node-02
               severity: warning
               simulation: "true"
             exp_annotations:

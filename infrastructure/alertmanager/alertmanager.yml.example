@@ -70,6 +70,28 @@ inhibit_rules:
       - 'environment'
       - 'node_id'
 
+  # INH-05: CloudZoneUnavailable ức chế cảnh báo instance trong cùng zone
+  - source_matchers:
+      - 'alertname="CloudZoneUnavailable"'
+      - 'severity="critical"'
+    target_matchers:
+      - 'alertname="CloudInstanceUnavailable"'
+    equal:
+      - 'environment'
+      - 'region'
+      - 'zone'
+
+  # INH-06: DCRackUnavailable ức chế cảnh báo node trong cùng rack
+  - source_matchers:
+      - 'alertname="DCRackUnavailable"'
+      - 'severity="critical"'
+    target_matchers:
+      - 'alertname="DCNodeUnavailable"'
+    equal:
+      - 'environment'
+      - 'dc'
+      - 'rack'
+
 # ------------------------------------------------------------------------------
 # Danh sách bộ thu cảnh báo (Receivers)
 # ------------------------------------------------------------------------------
