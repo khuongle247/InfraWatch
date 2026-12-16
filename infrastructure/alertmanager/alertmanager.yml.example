@@ -20,7 +20,7 @@ route:
   routes:
     - matchers:
         - 'simulation="true"'
-      receiver: 'simulation-sink'
+      receiver: 'telegram-notifications'
 
 # ------------------------------------------------------------------------------
 # Quy tắc ấn (Inhibition Rules): Tránh spam khi có sự cố liên quan
@@ -74,7 +74,6 @@ inhibit_rules:
 # Danh sách bộ thu cảnh báo (Receivers)
 # ------------------------------------------------------------------------------
 receivers:
-  - name: 'simulation-sink'
   - name: 'telegram-notifications'
     telegram_configs:
       - bot_token: '${TELEGRAM_BOT_TOKEN}'
@@ -87,8 +86,9 @@ receivers:
           <b>Site:</b> <code>{{ .CommonLabels.site }}</code>
           {{ if .CommonLabels.cluster }}<b>Cluster:</b> <code>{{ .CommonLabels.cluster }}</code>{{ end }}
           <b>Mức độ:</b> <code>{{ .CommonLabels.severity }}</code>
-          <b>Target:</b> <code>{{ .CommonLabels.instance }}</code>
+          {{ if .CommonLabels.instance }}<b>Target:</b> <code>{{ .CommonLabels.instance }}</code>{{ end }}
           <b>Node ID:</b> <code>{{ .CommonLabels.node_id }}</code>
+          {{ if .CommonLabels.service_name }}<b>Service:</b> <code>{{ .CommonLabels.service_name }}</code>{{ end }}
           {{ range .Alerts }}
           ━━━━━━━━━━━━━━━━━━
           <b>Cảnh báo:</b> {{ .Annotations.summary }}

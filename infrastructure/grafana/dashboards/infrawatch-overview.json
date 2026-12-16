@@ -452,12 +452,773 @@
       },
       "targets": [
         {
-          "expr": "infrawatch_simulation_workload_value{simulation=\"true\",environment=~\"$environment\",site=~\"$site\",cluster=~\"$cluster\",node_id=~\"$node_id\"}",
-          "legendFormat": "{{environment}} / {{node_id}} ({{source}})",
+          "expr": "infrawatch_simulation_workload_value{simulation=\"true\",environment=~\"$environment\",entity_type=~\"$entity_type\",workload_mode=~\"$workload_mode\",region=~\"$region\",zone=~\"$zone\",dc=~\"$dc\",rack=~\"$rack\",site=~\"$site\",cluster=~\"$cluster\",node_id=~\"$node_id\"}",
+          "legendFormat": "{{environment}} / {{entity_type}} / {{node_id}} ({{region}} / {{zone}} · {{dc}} / {{rack}} · {{workload_mode}})",
           "refId": "A"
         }
       ],
       "title": "Replay / baseline workload value",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "PBFA97CFB590B2093"
+      },
+      "description": "Logic availability is independent from exporter scrape health. 0 indicates the configured Cloud/DC simulation scenario is unavailable; 1 indicates healthy.",
+      "fieldConfig": {
+        "defaults": {
+          "min": 0,
+          "max": 1,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 48
+      },
+      "id": 10,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        }
+      },
+      "targets": [
+        {
+          "expr": "infrawatch_simulation_entity_available{simulation=\"true\",environment=~\"$environment\",entity_type=~\"$entity_type\",region=~\"$region\",zone=~\"$zone\",dc=~\"$dc\",rack=~\"$rack\",site=~\"$site\",cluster=~\"$cluster\",node_id=~\"$node_id\",scenario=~\"$scenario\"}",
+          "legendFormat": "{{entity_type}} / {{node_id}} · {{scenario}} / {{fault_domain}} ({{region}} / {{zone}} · {{dc}} / {{rack}})",
+          "refId": "A"
+        }
+      ],
+      "title": "Simulated entity availability (1 = healthy)",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "PBFA97CFB590B2093"
+      },
+      "description": "Current scenario as an informational label, not a physical infrastructure metric.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 48
+      },
+      "id": 11,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        }
+      },
+      "targets": [
+        {
+          "expr": "infrawatch_simulation_scenario_info{simulation=\"true\",environment=~\"$environment\",entity_type=~\"$entity_type\",region=~\"$region\",zone=~\"$zone\",dc=~\"$dc\",rack=~\"$rack\",site=~\"$site\",cluster=~\"$cluster\",node_id=~\"$node_id\",scenario=~\"$scenario\"}",
+          "legendFormat": "{{entity_type}} / {{node_id}} · {{scenario}} ({{region}} / {{zone}} · {{dc}} / {{rack}})",
+          "refId": "A"
+        }
+      ],
+      "title": "Active simulation scenario (one-hot)",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "PBFA97CFB590B2093"
+      },
+      "description": "Actual working set measured by cAdvisor for each Cloud/DC simulation container, not memory on a real cloud instance or physical DC node.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 56
+      },
+      "id": 12,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        }
+      },
+      "targets": [
+        {
+          "expr": "container_memory_working_set_bytes{name=~\"/?infrawatch-(cloud-instance|dc-node)-0[12]\",simulation=\"true\",environment=~\"$environment\",node_id=~\"$node_id\",service_name=~\"$service_name\",region=~\"$region\",zone=~\"$zone\",dc=~\"$dc\",rack=~\"$rack\"}",
+          "legendFormat": "{{environment}} / {{node_id}} ({{region}}/{{zone}} · {{dc}}/{{rack}})",
+          "refId": "A"
+        }
+      ],
+      "title": "Cloud/DC container memory (cAdvisor)",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "PBFA97CFB590B2093"
+      },
+      "description": "Container network bytes per second measured by cAdvisor. These are Docker container network counters on the shared lab host.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "Bps"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 56
+      },
+      "id": 13,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        }
+      },
+      "targets": [
+        {
+          "expr": "sum by (environment,node_id,service_name,region,zone,dc,rack) (rate(container_network_receive_bytes_total{name=~\"/?infrawatch-(cloud-instance|dc-node)-0[12]\",simulation=\"true\",environment=~\"$environment\",node_id=~\"$node_id\",service_name=~\"$service_name\",region=~\"$region\",zone=~\"$zone\",dc=~\"$dc\",rack=~\"$rack\"}[5m]))",
+          "legendFormat": "RX {{environment}} / {{node_id}}",
+          "refId": "A"
+        },
+        {
+          "expr": "sum by (environment,node_id,service_name,region,zone,dc,rack) (rate(container_network_transmit_bytes_total{name=~\"/?infrawatch-(cloud-instance|dc-node)-0[12]\",simulation=\"true\",environment=~\"$environment\",node_id=~\"$node_id\",service_name=~\"$service_name\",region=~\"$region\",zone=~\"$zone\",dc=~\"$dc\",rack=~\"$rack\"}[5m]))",
+          "legendFormat": "TX {{environment}} / {{node_id}}",
+          "refId": "B"
+        }
+      ],
+      "title": "Cloud/DC container network I/O (cAdvisor)",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "PBFA97CFB590B2093"
+      },
+      "description": "Bounded file used by the disk-pressure exercise; it is not the container or host filesystem total.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 64
+      },
+      "id": 14,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        }
+      },
+      "targets": [
+        {
+          "expr": "infrawatch_simulation_disk_pressure_bytes{simulation=\"true\",environment=~\"$environment\",node_id=~\"$node_id\",service_name=~\"$service_name\",region=~\"$region\",zone=~\"$zone\",dc=~\"$dc\",rack=~\"$rack\"}",
+          "legendFormat": "{{environment}} / {{node_id}} disk test file",
+          "refId": "A"
+        }
+      ],
+      "title": "Bounded simulated disk pressure",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "PBFA97CFB590B2093"
+      },
+      "description": "Time since the Docker container started, from cAdvisor; not the host or a physical VM uptime.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 64
+      },
+      "id": 15,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        }
+      },
+      "targets": [
+        {
+          "expr": "time() - container_start_time_seconds{name=~\"/?infrawatch-(cloud-instance|dc-node)-0[12]\",simulation=\"true\",environment=~\"$environment\",node_id=~\"$node_id\",service_name=~\"$service_name\",region=~\"$region\",zone=~\"$zone\",dc=~\"$dc\",rack=~\"$rack\"}",
+          "legendFormat": "{{environment}} / {{node_id}}",
+          "refId": "A"
+        }
+      ],
+      "title": "Cloud/DC container uptime",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "PBFA97CFB590B2093"
+      },
+      "description": "Network I/O on the VMware lab host from Node Exporter, distinct from Docker container network counters.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "Bps"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 72
+      },
+      "id": 16,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        }
+      },
+      "targets": [
+        {
+          "expr": "sum by (node_id, device) (rate(node_network_receive_bytes_total{environment=~\"$environment\",site=~\"$site\",cluster=~\"$cluster\",node_id=~\"$node_id\",device!~\"lo|veth.*|br-.*|docker0\"}[5m]))",
+          "legendFormat": "Host RX {{node_id}} / {{device}}",
+          "refId": "A"
+        },
+        {
+          "expr": "sum by (node_id, device) (rate(node_network_transmit_bytes_total{environment=~\"$environment\",site=~\"$site\",cluster=~\"$cluster\",node_id=~\"$node_id\",device!~\"lo|veth.*|br-.*|docker0\"}[5m]))",
+          "legendFormat": "Host TX {{node_id}} / {{device}}",
+          "refId": "B"
+        }
+      ],
+      "title": "VMware lab host network I/O (Node Exporter)",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "PBFA97CFB590B2093"
+      },
+      "description": "Time since the monitored lab host booted, from Node Exporter. The simulation containers have a separate container-uptime panel.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 72
+      },
+      "id": 17,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        }
+      },
+      "targets": [
+        {
+          "expr": "time() - node_boot_time_seconds{environment=~\"$environment\",site=~\"$site\",cluster=~\"$cluster\",node_id=~\"$node_id\"}",
+          "legendFormat": "{{node_id}} host uptime",
+          "refId": "A"
+        }
+      ],
+      "title": "VMware lab host uptime (Node Exporter)",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "PBFA97CFB590B2093"
+      },
+      "description": "Google ClusterData cell-level CPU workload replayed for the logical Cloud profile. Values are normalized GCU workload, not CPU utilization measured on a Cloud VM.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 80
+      },
+      "id": 18,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        }
+      },
+      "targets": [
+        {
+          "expr": "infrawatch_simulation_workload_cpu_gcu{simulation=\"true\",environment=\"cloud\",environment=~\"$environment\",entity_type=\"cloud_instance\",workload_mode=~\"$workload_mode\",region=~\"$region\",zone=~\"$zone\",site=~\"$site\",cluster=~\"$cluster\",node_id=~\"$node_id\"}",
+          "legendFormat": "{{node_id}} / {{region}} / {{zone}} ({{workload_mode}})",
+          "refId": "A"
+        }
+      ],
+      "title": "Cloud - Google Cluster CPU workload (GCU)",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "PBFA97CFB590B2093"
+      },
+      "description": "Google ClusterData aggregate workload memory replayed for the logical Cloud profile. This is dataset workload in normalized bytes, not memory measured inside the Cloud simulation container.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 80
+      },
+      "id": 19,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        }
+      },
+      "targets": [
+        {
+          "expr": "infrawatch_simulation_workload_memory_bytes{simulation=\"true\",environment=\"cloud\",environment=~\"$environment\",entity_type=\"cloud_instance\",workload_mode=~\"$workload_mode\",region=~\"$region\",zone=~\"$zone\",site=~\"$site\",cluster=~\"$cluster\",node_id=~\"$node_id\"}",
+          "legendFormat": "{{node_id}} / {{region}} / {{zone}} ({{workload_mode}})",
+          "refId": "A"
+        }
+      ],
+      "title": "Cloud - Google Cluster memory workload",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "PBFA97CFB590B2093"
+      },
+      "description": "Google ClusterData cell-level CPU workload replayed for the logical Data Center profile. Values are normalized GCU workload, not CPU utilization measured on a physical DC node.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 88
+      },
+      "id": 20,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        }
+      },
+      "targets": [
+        {
+          "expr": "infrawatch_simulation_workload_cpu_gcu{simulation=\"true\",environment=\"dc\",environment=~\"$environment\",entity_type=\"dc_node\",workload_mode=~\"$workload_mode\",dc=~\"$dc\",rack=~\"$rack\",site=~\"$site\",cluster=~\"$cluster\",node_id=~\"$node_id\"}",
+          "legendFormat": "{{node_id}} / {{dc}} / {{rack}} ({{workload_mode}})",
+          "refId": "A"
+        }
+      ],
+      "title": "DC - Google Cluster CPU workload (GCU)",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "PBFA97CFB590B2093"
+      },
+      "description": "Google ClusterData aggregate workload memory replayed for the logical Data Center profile. This is dataset workload in normalized bytes, not memory measured inside the DC simulation container.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 88
+      },
+      "id": 21,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        }
+      },
+      "targets": [
+        {
+          "expr": "infrawatch_simulation_workload_memory_bytes{simulation=\"true\",environment=\"dc\",environment=~\"$environment\",entity_type=\"dc_node\",workload_mode=~\"$workload_mode\",dc=~\"$dc\",rack=~\"$rack\",site=~\"$site\",cluster=~\"$cluster\",node_id=~\"$node_id\"}",
+          "legendFormat": "{{node_id}} / {{dc}} / {{rack}} ({{workload_mode}})",
+          "refId": "A"
+        }
+      ],
+      "title": "DC - Google Cluster memory workload",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "PBFA97CFB590B2093"
+      },
+      "description": "Zero-based position in the Google ClusterData trace currently replayed by Cloud/DC simulation entities. The same source trace is replayed for comparison; sample position is not a host metric.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 96
+      },
+      "id": 22,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        }
+      },
+      "targets": [
+        {
+          "expr": "infrawatch_simulation_replay_sample_index{simulation=\"true\",environment=~\"$environment\",entity_type=~\"$entity_type\",workload_mode=\"replay\",region=~\"$region\",zone=~\"$zone\",dc=~\"$dc\",rack=~\"$rack\",site=~\"$site\",cluster=~\"$cluster\",node_id=~\"$node_id\"}",
+          "legendFormat": "{{environment}} / {{node_id}} / {{region}} / {{zone}} / {{dc}} / {{rack}}",
+          "refId": "A"
+        }
+      ],
+      "title": "Google Cluster replay progress (sample index)",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "PBFA97CFB590B2093"
+      },
+      "description": "Historical NAB AWS CloudWatch benchmark samples resampled to the synthetic 24-hour replay window. These are not measurements from the simulated Cloud instance.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 104
+      },
+      "id": 23,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        }
+      },
+      "targets": [
+        {
+          "expr": "infrawatch_simulation_nab_disk_write_bytes_peak{simulation=\"true\",environment=\"cloud\",environment=~\"$environment\",node_id=~\"$node_id\"}",
+          "legendFormat": "{{node_id}} NAB disk-write peak",
+          "refId": "A"
+        },
+        {
+          "expr": "infrawatch_simulation_nab_network_in_bytes_peak{simulation=\"true\",environment=\"cloud\",environment=~\"$environment\",node_id=~\"$node_id\"}",
+          "legendFormat": "{{node_id}} NAB network-in peak",
+          "refId": "B"
+        }
+      ],
+      "title": "Cloud - NAB disk and network benchmark",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "PBFA97CFB590B2093"
+      },
+      "description": "Counts parsed from OpenStack LogHub. The log timeline is normalized for replay and does not represent live Cloud endpoint health.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 112
+      },
+      "id": 24,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        }
+      },
+      "targets": [
+        {
+          "expr": "infrawatch_simulation_loghub_event_count{simulation=\"true\",environment=\"cloud\",environment=~\"$environment\",node_id=~\"$node_id\"}",
+          "legendFormat": "{{node_id}} OpenStack log events",
+          "refId": "A"
+        },
+        {
+          "expr": "infrawatch_simulation_loghub_http_4xx_count{simulation=\"true\",environment=\"cloud\",environment=~\"$environment\",node_id=~\"$node_id\"}",
+          "legendFormat": "{{node_id}} HTTP 4xx",
+          "refId": "B"
+        },
+        {
+          "expr": "infrawatch_simulation_loghub_http_5xx_count{simulation=\"true\",environment=\"cloud\",environment=~\"$environment\",node_id=~\"$node_id\"}",
+          "legendFormat": "{{node_id}} HTTP 5xx",
+          "refId": "C"
+        },
+        {
+          "expr": "infrawatch_simulation_loghub_warning_count{simulation=\"true\",environment=\"cloud\",environment=~\"$environment\",node_id=~\"$node_id\"}",
+          "legendFormat": "{{node_id}} Log warnings",
+          "refId": "D"
+        }
+      ],
+      "title": "Cloud - OpenStack LogHub events and HTTP status",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "PBFA97CFB590B2093"
+      },
+      "description": "Average response time parsed from OpenStack LogHub requests, aligned to the synthetic replay timeline. This is not a live Blackbox probe.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 120
+      },
+      "id": 25,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        }
+      },
+      "targets": [
+        {
+          "expr": "infrawatch_simulation_loghub_http_latency_seconds{simulation=\"true\",environment=\"cloud\",environment=~\"$environment\",node_id=~\"$node_id\"}",
+          "legendFormat": "{{node_id}} OpenStack average latency",
+          "refId": "A"
+        }
+      ],
+      "title": "Cloud - OpenStack logged HTTP latency",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "PBFA97CFB590B2093"
+      },
+      "description": "Counts derived from BGL LogHub labels and severity. BGL is public historical log data, not telemetry from a physical Data Center.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 128
+      },
+      "id": 26,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        }
+      },
+      "targets": [
+        {
+          "expr": "infrawatch_simulation_loghub_event_count{simulation=\"true\",environment=\"dc\",environment=~\"$environment\",node_id=~\"$node_id\"}",
+          "legendFormat": "{{node_id}} BGL log events",
+          "refId": "A"
+        },
+        {
+          "expr": "infrawatch_simulation_loghub_warning_count{simulation=\"true\",environment=\"dc\",environment=~\"$environment\",node_id=~\"$node_id\"}",
+          "legendFormat": "{{node_id}} BGL warnings",
+          "refId": "B"
+        },
+        {
+          "expr": "infrawatch_simulation_loghub_error_count{simulation=\"true\",environment=\"dc\",environment=~\"$environment\",node_id=~\"$node_id\"}",
+          "legendFormat": "{{node_id}} BGL errors",
+          "refId": "C"
+        },
+        {
+          "expr": "infrawatch_simulation_loghub_fatal_count{simulation=\"true\",environment=\"dc\",environment=~\"$environment\",node_id=~\"$node_id\"}",
+          "legendFormat": "{{node_id}} BGL fatal events",
+          "refId": "D"
+        },
+        {
+          "expr": "infrawatch_simulation_loghub_anomaly_count{simulation=\"true\",environment=\"dc\",environment=~\"$environment\",node_id=~\"$node_id\"}",
+          "legendFormat": "{{node_id}} BGL labeled anomalies",
+          "refId": "E"
+        }
+      ],
+      "title": "DC - BGL LogHub severity and anomaly counts",
       "type": "timeseries"
     }
   ],
@@ -485,6 +1246,146 @@
         "query": {
           "query": "label_values(up{job=~\"node-exporter-.*|simulation-exporter\"}, environment)",
           "refId": "Prometheus-environment-Variable-Query"
+        },
+        "refresh": 2,
+        "type": "query"
+      },
+      {
+        "current": {
+          "selected": true,
+          "text": "All",
+          "value": "$__all"
+        },
+        "definition": "label_values(infrawatch_simulation_scenario_info{simulation=\"true\",environment=~\"$environment\"}, scenario)",
+        "includeAll": true,
+        "allValue": ".*",
+        "label": "Simulation scenario",
+        "multi": true,
+        "name": "scenario",
+        "options": [],
+        "query": {
+          "query": "label_values(infrawatch_simulation_scenario_info{simulation=\"true\",environment=~\"$environment\"}, scenario)",
+          "refId": "Prometheus-scenario-Variable-Query"
+        },
+        "refresh": 2,
+        "type": "query"
+      },
+      {
+        "current": {
+          "selected": true,
+          "text": "All",
+          "value": "$__all"
+        },
+        "definition": "label_values(infrawatch_simulation_entity_available{simulation=\"true\",environment=~\"$environment\"}, region)",
+        "includeAll": true,
+        "allValue": ".*",
+        "label": "Cloud region",
+        "multi": true,
+        "name": "region",
+        "options": [],
+        "query": {
+          "query": "label_values(infrawatch_simulation_entity_available{simulation=\"true\",environment=~\"$environment\"}, region)",
+          "refId": "Prometheus-region-Variable-Query"
+        },
+        "refresh": 2,
+        "type": "query"
+      },
+      {
+        "current": {
+          "selected": true,
+          "text": "All",
+          "value": "$__all"
+        },
+        "definition": "label_values(infrawatch_simulation_entity_available{simulation=\"true\",environment=~\"$environment\"}, zone)",
+        "includeAll": true,
+        "allValue": ".*",
+        "label": "Cloud zone",
+        "multi": true,
+        "name": "zone",
+        "options": [],
+        "query": {
+          "query": "label_values(infrawatch_simulation_entity_available{simulation=\"true\",environment=~\"$environment\"}, zone)",
+          "refId": "Prometheus-zone-Variable-Query"
+        },
+        "refresh": 2,
+        "type": "query"
+      },
+      {
+        "current": {
+          "selected": true,
+          "text": "All",
+          "value": "$__all"
+        },
+        "definition": "label_values(infrawatch_simulation_entity_available{simulation=\"true\",environment=~\"$environment\"}, dc)",
+        "includeAll": true,
+        "allValue": ".*",
+        "label": "Data center",
+        "multi": true,
+        "name": "dc",
+        "options": [],
+        "query": {
+          "query": "label_values(infrawatch_simulation_entity_available{simulation=\"true\",environment=~\"$environment\"}, dc)",
+          "refId": "Prometheus-dc-Variable-Query"
+        },
+        "refresh": 2,
+        "type": "query"
+      },
+      {
+        "current": {
+          "selected": true,
+          "text": "All",
+          "value": "$__all"
+        },
+        "definition": "label_values(infrawatch_simulation_entity_available{simulation=\"true\",environment=~\"$environment\"}, rack)",
+        "includeAll": true,
+        "allValue": ".*",
+        "label": "Rack",
+        "multi": true,
+        "name": "rack",
+        "options": [],
+        "query": {
+          "query": "label_values(infrawatch_simulation_entity_available{simulation=\"true\",environment=~\"$environment\"}, rack)",
+          "refId": "Prometheus-rack-Variable-Query"
+        },
+        "refresh": 2,
+        "type": "query"
+      },
+      {
+        "current": {
+          "selected": true,
+          "text": "All",
+          "value": "$__all"
+        },
+        "definition": "label_values(infrawatch_simulation_entity_available{simulation=\"true\",environment=~\"$environment\"}, entity_type)",
+        "includeAll": true,
+        "allValue": ".*",
+        "label": "Entity type",
+        "multi": true,
+        "name": "entity_type",
+        "options": [],
+        "query": {
+          "query": "label_values(infrawatch_simulation_entity_available{simulation=\"true\",environment=~\"$environment\"}, entity_type)",
+          "refId": "Prometheus-entity_type-Variable-Query"
+        },
+        "refresh": 2,
+        "type": "query"
+      },
+      {
+        "current": {
+          "selected": true,
+          "text": "All",
+          "value": "$__all"
+        },
+        "definition": "label_values(infrawatch_simulation_entity_available{simulation=\"true\",environment=~\"$environment\"}, workload_mode)",
+        "includeAll": true,
+        "allValue": ".*",
+        "label": "Workload mode",
+        "multi": true,
+        "name": "workload_mode",
+        "options": [],
+        "query": {
+          "query": "label_values(infrawatch_simulation_entity_available{simulation=\"true\",environment=~\"$environment\"}, workload_mode)",
+          "refId": "Prometheus-workload_mode-Variable-Query"
         },
         "refresh": 2,
         "type": "query"

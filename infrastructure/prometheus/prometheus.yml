@@ -105,21 +105,41 @@ scrape_configs:
         target_label: environment
         replacement: 'cloud'
       - source_labels: [name]
+        regex: '/?infrawatch-cloud-instance-0[12]'
+        target_label: entity_type
+        replacement: 'cloud_instance'
+      - source_labels: [name]
         regex: '/?infrawatch-dc-node-0[12]'
         target_label: environment
         replacement: 'dc'
       - source_labels: [name]
-        regex: '/?infrawatch-(cloud-instance-01|dc-node-01)'
-        target_label: source
-        replacement: 'google-cluster-data'
+        regex: '/?infrawatch-dc-node-0[12]'
+        target_label: entity_type
+        replacement: 'dc_node'
       - source_labels: [name]
-        regex: '/?infrawatch-(cloud-instance-02|dc-node-02)'
+        regex: '/?infrawatch-(cloud-instance-0[12]|dc-node-0[12])'
         target_label: source
-        replacement: 'normal-baseline'
+        replacement: 'docker-cadvisor'
       - source_labels: [name]
         regex: '/?infrawatch-(cloud-instance-01|cloud-instance-02|dc-node-01|dc-node-02)'
         target_label: provider
         replacement: 'vmware-lab'
+      - source_labels: [container_label_region]
+        regex: '(.+)'
+        target_label: region
+        replacement: '$1'
+      - source_labels: [container_label_zone]
+        regex: '(.+)'
+        target_label: zone
+        replacement: '$1'
+      - source_labels: [container_label_dc]
+        regex: '(.+)'
+        target_label: dc
+        replacement: '$1'
+      - source_labels: [container_label_rack]
+        regex: '(.+)'
+        target_label: rack
+        replacement: '$1'
 
   # ----------------------------------------------------------------------------
   # 6. Cloud / Data Center Simulation Exporters
@@ -129,6 +149,7 @@ scrape_configs:
       - targets: ['cloud-instance-01:8001']
         labels:
           environment: 'cloud'
+          entity_type: 'cloud_instance'
           site: 'lab-site-01'
           cluster: 'infrawatch-lab'
           node_id: 'cloud-instance-01'
@@ -137,11 +158,12 @@ scrape_configs:
           provider: 'vmware-lab'
           region: 'lab-region-01'
           zone: 'lab-zone-01'
-          source: 'google-cluster-data'
-          scenario: 'cloud-replay'
+          source: 'google-cluster-2019-nab-loghub'
+          workload_mode: 'replay'
       - targets: ['cloud-instance-02:8001']
         labels:
           environment: 'cloud'
+          entity_type: 'cloud_instance'
           site: 'lab-site-01'
           cluster: 'infrawatch-lab'
           node_id: 'cloud-instance-02'
@@ -151,10 +173,11 @@ scrape_configs:
           region: 'lab-region-01'
           zone: 'lab-zone-02'
           source: 'normal-baseline'
-          scenario: 'cloud-baseline'
+          workload_mode: 'baseline'
       - targets: ['dc-node-01:8001']
         labels:
           environment: 'dc'
+          entity_type: 'dc_node'
           site: 'lab-site-01'
           cluster: 'infrawatch-lab'
           node_id: 'dc-node-01'
@@ -163,11 +186,12 @@ scrape_configs:
           provider: 'vmware-lab'
           dc: 'lab-dc-01'
           rack: 'lab-rack-01'
-          source: 'google-cluster-data'
-          scenario: 'dc-replay'
+          source: 'google-cluster-2019-nab-loghub'
+          workload_mode: 'replay'
       - targets: ['dc-node-02:8001']
         labels:
           environment: 'dc'
+          entity_type: 'dc_node'
           site: 'lab-site-01'
           cluster: 'infrawatch-lab'
           node_id: 'dc-node-02'
@@ -177,7 +201,7 @@ scrape_configs:
           dc: 'lab-dc-01'
           rack: 'lab-rack-02'
           source: 'normal-baseline'
-          scenario: 'dc-baseline'
+          workload_mode: 'baseline'
 
   # ----------------------------------------------------------------------------
   # 7. Alertmanager self-monitoring
@@ -242,39 +266,51 @@ scrape_configs:
       - targets: ['http://cloud-instance-01:8001/health']
         labels:
           environment: 'cloud'
+          entity_type: 'cloud_instance'
           site: 'lab-site-01'
           cluster: 'infrawatch-lab'
           node_id: 'cloud-instance-01'
           service_name: 'infrawatch-cloud-instance-01'
           simulation: 'true'
-          source: 'google-cluster-data'
+          source: 'simulation-health'
+          region: 'lab-region-01'
+          zone: 'lab-zone-01'
       - targets: ['http://cloud-instance-02:8001/health']
         labels:
           environment: 'cloud'
+          entity_type: 'cloud_instance'
           site: 'lab-site-01'
           cluster: 'infrawatch-lab'
           node_id: 'cloud-instance-02'
           service_name: 'infrawatch-cloud-instance-02'
           simulation: 'true'
           source: 'normal-baseline'
+          region: 'lab-region-01'
+          zone: 'lab-zone-02'
       - targets: ['http://dc-node-01:8001/health']
         labels:
           environment: 'dc'
+          entity_type: 'dc_node'
           site: 'lab-site-01'
           cluster: 'infrawatch-lab'
           node_id: 'dc-node-01'
           service_name: 'infrawatch-dc-node-01'
           simulation: 'true'
-          source: 'google-cluster-data'
+          source: 'simulation-health'
+          dc: 'lab-dc-01'
+          rack: 'lab-rack-01'
       - targets: ['http://dc-node-02:8001/health']
         labels:
           environment: 'dc'
+          entity_type: 'dc_node'
           site: 'lab-site-01'
           cluster: 'infrawatch-lab'
           node_id: 'dc-node-02'
           service_name: 'infrawatch-dc-node-02'
           simulation: 'true'
           source: 'normal-baseline'
+          dc: 'lab-dc-01'
+          rack: 'lab-rack-02'
     relabel_configs:
       - source_labels: [__address__]
         target_label: __param_target
