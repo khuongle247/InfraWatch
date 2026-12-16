@@ -4,9 +4,10 @@ import math
 import os
 import statistics
 import tempfile
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
+from typing import Mapping, Sequence
 
 if __package__:
     from .simulation import MAX_REPLAY_SAMPLES
@@ -28,6 +29,7 @@ class NormalizationResult:
     first_timestamp: float
     last_timestamp: float
     baseline_value: float | None
+    additional_baseline_values: Mapping[str, float] = field(default_factory=dict)
 
 
 def parse_timestamp(value: str, unit: str) -> float:
@@ -50,6 +52,7 @@ def normalize_dataset(
     timestamp_column: str,
     value_column: str,
     timestamp_unit: str,
+    additional_value_columns: Sequence[str] = (),
     limit: int = MAX_REPLAY_SAMPLES,
     baseline_normal_samples: int = 0,
 ) -> NormalizationResult:
@@ -59,6 +62,20 @@ def normalize_dataset(
         raise ValueError("Input and output paths must be different")
     if timestamp_column == value_column:
         raise ValueError("Timestamp and value columns must be different")
+    additional_value_columns = tuple(additional_value_columns)
+    if len(additional_value_columns) != len(set(additional_value_columns)):
+        raise ValueError("Additional value columns must be unique")
+    if any(column != "memory_bytes" for column in additional_value_columns):
+        raise ValueError("Supported additional value column: memory_bytes")
+    if set(additional_value_columns) & {
+        timestamp_column,
+        value_column,
+        "timestamp",
+        "value",
+    }:
+        raise ValueError(
+            "Additional value columns must not duplicate timestamp or value"
+        )
     if timestamp_unit not in {*TIMESTAMP_FACTORS, "iso8601"}:
         raise ValueError(f"Unsupported timestamp unit: {timestamp_unit}")
     if limit < 1 or limit > MAX_REPLAY_SAMPLES:
@@ -78,7 +95,7 @@ def normalize_dataset(
         ) as temporary_file:
             temporary_path = Path(temporary_file.name)
             writer = csv.writer(temporary_file)
-            writer.writerow(("timestamp", "value"))
+            writer.writerow(("timestamp", "value", *additional_value_columns))
 
             with source.open(newline="", encoding="utf-8-sig") as source_file:
                 reader = csv.DictReader(source_file)
@@ -89,6 +106,7 @@ def normalize_dataset(
                 missing_columns = {
                     timestamp_column,
                     value_column,
+                    *additional_value_columns,
                 }.difference(reader.fieldnames)
                 if missing_columns:
                     raise ValueError(
@@ -100,6 +118,9 @@ def normalize_dataset(
                 previous_timestamp = -math.inf
                 last_timestamp = 0.0
                 baseline_values: list[float] = []
+                additional_baseline_values = {
+                    column: [] for column in additional_value_columns
+                }
                 sample_count = 0
                 for line_number, row in enumerate(reader, start=2):
                     if sample_count >= limit:
@@ -111,23 +132,46 @@ def normalize_dataset(
                             row[timestamp_column], timestamp_unit
                         )
                         value = float(row[value_column])
+                        additional_values = {
+                            column: float(row[column])
+                            for column in additional_value_columns
+                        }
                     except (KeyError, TypeError, ValueError) as error:
                         raise ValueError(
-                            f"Input CSV line {line_number} has invalid timestamp or value"
+                            f"Input CSV line {line_number} has invalid timestamp, "
+                            "value, or additional metric"
                         ) from error
                     if not math.isfinite(value) or value < 0:
                         raise ValueError(
                             f"Input CSV line {line_number} value must be finite and non-negative"
                         )
+                    for column, additional_value in additional_values.items():
+                        if not math.isfinite(additional_value) or additional_value < 0:
+                            raise ValueError(
+                                f"Input CSV line {line_number} {column} must be finite and non-negative"
+                            )
                     if timestamp <= previous_timestamp:
                         raise ValueError(
                             f"Input CSV line {line_number} timestamps must increase"
                         )
-                    writer.writerow((repr(timestamp), repr(value)))
+                    writer.writerow(
+                        (
+                            repr(timestamp),
+                            repr(value),
+                            *(
+                                repr(additional_values[column])
+                                for column in additional_value_columns
+                            ),
+                        )
+                    )
                     if first_timestamp is None:
                         first_timestamp = timestamp
                     if sample_count < baseline_normal_samples:
                         baseline_values.append(value)
+                        for column, additional_value in additional_values.items():
+                            additional_baseline_values[column].append(
+                                additional_value
+                            )
                     previous_timestamp = timestamp
                     last_timestamp = timestamp
                     sample_count += 1
@@ -143,11 +187,17 @@ def normalize_dataset(
         baseline_value = (
             statistics.median(baseline_values) if baseline_values else None
         )
+        additional_baselines = {
+            column: statistics.median(values)
+            for column, values in additional_baseline_values.items()
+            if values
+        }
         return NormalizationResult(
             sample_count=sample_count,
             first_timestamp=first_timestamp,
             last_timestamp=last_timestamp,
             baseline_value=baseline_value,
+            additional_baseline_values=additional_baselines,
         )
     finally:
         if temporary_path is not None:
@@ -166,6 +216,13 @@ def main() -> None:
     )
     parser.add_argument("--timestamp-column", required=True)
     parser.add_argument("--value-column", required=True)
+    parser.add_argument(
+        "--additional-value-column",
+        action="append",
+        choices=("memory_bytes",),
+        default=[],
+        help="Copy an additional numeric metric column into the replay CSV.",
+    )
     parser.add_argument(
         "--timestamp-unit",
         choices=(*TIMESTAMP_FACTORS, "iso8601"),
@@ -186,6 +243,7 @@ def main() -> None:
         timestamp_column=args.timestamp_column,
         value_column=args.value_column,
         timestamp_unit=args.timestamp_unit,
+        additional_value_columns=args.additional_value_column,
         limit=args.limit,
         baseline_normal_samples=args.baseline_normal_samples,
     )
@@ -197,6 +255,11 @@ def main() -> None:
         print(
             "Set SIMULATION_BASELINE_VALUE="
             f"{result.baseline_value:.12g} after confirming the selected samples are normal."
+        )
+    for column, value in result.additional_baseline_values.items():
+        environment_name = f"SIMULATION_BASELINE_{column.upper()}"
+        print(
+            f"Set {environment_name}={value:.12g} after confirming the selected samples are normal."
         )
 
 
