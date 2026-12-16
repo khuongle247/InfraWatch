@@ -1,0 +1,210 @@
+groups:
+  - name: simulation_entity_alerts
+    rules:
+      - alert: CloudInstanceUnavailable
+        expr: |
+          infrawatch_simulation_entity_available{
+            environment="cloud",
+            entity_type="cloud_instance",
+            simulation="true",
+            scenario="instance-unavailable"
+          } == 0
+        for: 30s
+        labels:
+          severity: critical
+          alert_class: availability
+          simulation: "true"
+          scenario: instance-unavailable
+        annotations:
+          summary: "Cloud Instance {{ $labels.node_id }} unavailable [{{ $labels.region }}/{{ $labels.zone }}]"
+          description: "Cloud Instance logic {{ $labels.node_id }} in simulated {{ $labels.provider }} region {{ $labels.region }} zone {{ $labels.zone }} is unavailable. Exporter scrape health is tracked separately."
+
+      - alert: DCNodeUnavailable
+        expr: |
+          infrawatch_simulation_entity_available{
+            environment="dc",
+            entity_type="dc_node",
+            simulation="true",
+            scenario="node-unavailable"
+          } == 0
+        for: 30s
+        labels:
+          severity: critical
+          alert_class: availability
+          simulation: "true"
+          scenario: node-unavailable
+        annotations:
+          summary: "DC Node {{ $labels.node_id }} unavailable [{{ $labels.dc }}/{{ $labels.rack }}]"
+          description: "Data Center node logic {{ $labels.node_id }} in simulated {{ $labels.dc }} rack {{ $labels.rack }} is unavailable. Exporter scrape health is tracked separately."
+
+      - alert: CloudZoneUnavailable
+        expr: |
+          infrawatch_simulation_entity_available{
+            environment="cloud",
+            entity_type="cloud_instance",
+            simulation="true",
+            scenario="zone-unavailable",
+            fault_domain="zone"
+          } == 0
+        for: 30s
+        labels:
+          severity: critical
+          alert_class: availability
+          simulation: "true"
+          scenario: zone-unavailable
+        annotations:
+          summary: "Cloud zone {{ $labels.zone }} unavailable [{{ $labels.region }}]"
+          description: "Simulated Cloud zone {{ $labels.zone }} in region {{ $labels.region }} is unavailable. Exporter scrape health is tracked separately."
+
+      - alert: DCRackUnavailable
+        expr: |
+          infrawatch_simulation_entity_available{
+            environment="dc",
+            entity_type="dc_node",
+            simulation="true",
+            scenario="rack-unavailable",
+            fault_domain="rack"
+          } == 0
+        for: 30s
+        labels:
+          severity: critical
+          alert_class: availability
+          simulation: "true"
+          scenario: rack-unavailable
+        annotations:
+          summary: "DC rack {{ $labels.rack }} unavailable [{{ $labels.dc }}]"
+          description: "Simulated Data Center rack {{ $labels.rack }} in DC {{ $labels.dc }} is unavailable. Exporter scrape health is tracked separately."
+
+      - alert: CloudSimulationServiceDown
+        expr: |
+          probe_success{
+            job="blackbox-http",
+            environment="cloud",
+            entity_type="cloud_instance",
+            simulation="true"
+          } == 0
+        for: 30s
+        labels:
+          severity: critical
+          alert_class: availability
+          simulation: "true"
+        annotations:
+          summary: "Cloud Instance service {{ $labels.node_id }} is not responding [{{ $labels.region }}/{{ $labels.zone }}]"
+          description: "Blackbox probe to {{ $labels.instance }} has failed for 30 seconds. This indicates the simulated service endpoint is down; it does not represent a real cloud-provider outage."
+
+      - alert: DCSimulationServiceDown
+        expr: |
+          probe_success{
+            job="blackbox-http",
+            environment="dc",
+            entity_type="dc_node",
+            simulation="true"
+          } == 0
+        for: 30s
+        labels:
+          severity: critical
+          alert_class: availability
+          simulation: "true"
+        annotations:
+          summary: "DC Node service {{ $labels.node_id }} is not responding [{{ $labels.dc }}/{{ $labels.rack }}]"
+          description: "Blackbox probe to {{ $labels.instance }} has failed for 30 seconds. This indicates the simulated service endpoint is down; it does not represent a physical rack or facility outage."
+
+      - alert: CloudSimulationContainerHighCpu
+        expr: |
+          sum by (environment, entity_type, site, cluster, node_id, service_name, provider, region, zone) (
+            rate(container_cpu_usage_seconds_total{
+              name=~"/?infrawatch-cloud-instance-0[12]",
+              simulation="true"
+            }[2m])
+          ) > 0.4
+        for: 30s
+        labels:
+          severity: warning
+          alert_class: resource
+          alert_group: cpu
+          simulation: "true"
+        annotations:
+          summary: "Cloud simulation container {{ $labels.node_id }} CPU usage is high"
+          description: "Container CPU usage is above 0.4 core (80% of its 0.5-core limit) for 30 seconds in {{ $labels.region }}/{{ $labels.zone }}."
+
+      - alert: DCSimulationContainerHighCpu
+        expr: |
+          sum by (environment, entity_type, site, cluster, node_id, service_name, provider, dc, rack) (
+            rate(container_cpu_usage_seconds_total{
+              name=~"/?infrawatch-dc-node-0[12]",
+              simulation="true"
+            }[2m])
+          ) > 0.4
+        for: 30s
+        labels:
+          severity: warning
+          alert_class: resource
+          alert_group: cpu
+          simulation: "true"
+        annotations:
+          summary: "DC simulation container {{ $labels.node_id }} CPU usage is high"
+          description: "Container CPU usage is above 0.4 core (80% of its 0.5-core limit) for 30 seconds in {{ $labels.dc }}/{{ $labels.rack }}."
+
+      - alert: CloudSimulationContainerHighMemory
+        expr: |
+          container_memory_working_set_bytes{
+            name=~"/?infrawatch-cloud-instance-0[12]",
+            simulation="true"
+          } > 201326592
+        for: 30s
+        labels:
+          severity: warning
+          alert_class: resource
+          alert_group: memory
+          simulation: "true"
+        annotations:
+          summary: "Cloud simulation container {{ $labels.node_id }} memory usage is high"
+          description: "Container memory is above 192 MiB (75% of its 256 MiB limit) in {{ $labels.region }}/{{ $labels.zone }}."
+
+      - alert: DCSimulationContainerHighMemory
+        expr: |
+          container_memory_working_set_bytes{
+            name=~"/?infrawatch-dc-node-0[12]",
+            simulation="true"
+          } > 201326592
+        for: 30s
+        labels:
+          severity: warning
+          alert_class: resource
+          alert_group: memory
+          simulation: "true"
+        annotations:
+          summary: "DC simulation container {{ $labels.node_id }} memory usage is high"
+          description: "Container memory is above 192 MiB (75% of its 256 MiB limit) in {{ $labels.dc }}/{{ $labels.rack }}."
+
+      - alert: CloudSimulationDiskPressure
+        expr: |
+          infrawatch_simulation_disk_pressure_bytes{
+            environment="cloud",
+            simulation="true"
+          } > 33554432
+        for: 30s
+        labels:
+          severity: warning
+          alert_class: resource
+          alert_group: disk
+          simulation: "true"
+        annotations:
+          summary: "Cloud simulation disk pressure on {{ $labels.node_id }}"
+          description: "The bounded test file in {{ $labels.region }}/{{ $labels.zone }} exceeds 32 MiB. This is a container-local disk-write exercise, not a full host-disk condition."
+
+      - alert: DCSimulationDiskPressure
+        expr: |
+          infrawatch_simulation_disk_pressure_bytes{
+            environment="dc",
+            simulation="true"
+          } > 33554432
+        for: 30s
+        labels:
+          severity: warning
+          alert_class: resource
+          alert_group: disk
+          simulation: "true"
+        annotations:
+          summary: "DC simulation disk pressure on {{ $labels.node_id }}"
+          description: "The bounded test file in {{ $labels.dc }}/{{ $labels.rack }} exceeds 32 MiB. This is a container-local disk-write exercise, not a full host-disk condition."

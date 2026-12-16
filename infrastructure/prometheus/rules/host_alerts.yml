@@ -88,7 +88,7 @@ groups:
           description: "Các metrics {{ $labels.metric_group }} của {{ $labels.job }} ({{ $labels.instance }}) không được cập nhật trong 30 giây."
 
       - alert: ScrapeTargetDown
-        expr: up{job!~"node-exporter-.*"} == 0
+        expr: up{job!~"node-exporter-.*", simulation!="true"} == 0
         for: 30s
         labels:
           severity: critical
