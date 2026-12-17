@@ -30,7 +30,7 @@ $previousPrometheusUrl = $env:PROMETHEUS_URL
 $previousReplayE2E = $env:RUN_SIMULATION_REPLAY_ALERT_E2E
 $env:PROMETHEUS_URL = "http://localhost:9090"
 $env:RUN_SIMULATION_REPLAY_ALERT_E2E = "1"
-python -m pytest -m simulation_e2e infrastructure/simulation/tests/integration/test_replay_alerts.py
+python -m pytest -o addopts="" -m simulation_e2e infrastructure/simulation/tests/integration/test_replay_alerts.py
 if ($null -eq $previousReplayE2E) { Remove-Item Env:RUN_SIMULATION_REPLAY_ALERT_E2E } else { $env:RUN_SIMULATION_REPLAY_ALERT_E2E = $previousReplayE2E }
 if ($null -eq $previousPrometheusUrl) { Remove-Item Env:PROMETHEUS_URL } else { $env:PROMETHEUS_URL = $previousPrometheusUrl }
 ```
