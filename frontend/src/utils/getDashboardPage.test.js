@@ -4,6 +4,7 @@ import getDashboardPage from './getDashboardPage.js';
 describe('dashboard hash navigation', () => {
   it.each([
     ['overview', 'overview'],
+    ['environments', 'environments'],
     ['hosts', 'hosts'],
     ['containers', 'containers'],
     ['services', 'services'],
