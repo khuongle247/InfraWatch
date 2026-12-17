@@ -262,3 +262,56 @@ CREATE INDEX idx_incident_events_incident_created ON incident_events (incident_i
 -- 5. Tối ưu truy vết Audit Logs theo Request-ID (NFR-021)
 CREATE INDEX idx_audit_logs_request_id ON audit_logs (request_id);
 ```
+
+## 5. Đối chiếu với Database.docx tại revision `0002_integrity`
+
+Đã đối chiếu mục 2–4 của `Database.docx` với [SQLAlchemy metadata](../../backend/app/models/__init__.py)
+và schema `public` trên PostgreSQL 17 sau khi chạy [0001_inventory](../../backend/alembic/versions/0001_inventory.py)
+và [0002_integrity](../../backend/alembic/versions/0002_integrity.py). Các số liệu dưới đây
+chỉ tính bảng nghiệp vụ. Alembic tự quản lý `alembic_version`. Model cũ `Item` dùng
+metadata riêng và nằm ngoài thiết kế này.
+
+| Hạng mục | Kết quả |
+| --- | --- |
+| Bảng và cột | Đủ 14 bảng, 122 cột. Mục 3 mô tả hai bảng liên kết trong cùng Bảng 7. |
+| Kiểu dữ liệu | Khớp tên kiểu, độ dài `VARCHAR`, `UUID`, `INET`, `JSONB` và `TIMESTAMPTZ`. Hai cột `BIGSERIAL` dùng `BIGINT` với sequence. |
+| Nullable và mặc định | 34 cột cho phép `NULL`, 88 cột `NOT NULL`. Có 43 giá trị mặc định khai báo trong tài liệu, ngoài hai sequence của `BIGSERIAL`. |
+| Khóa chính | 12 khóa đơn `id` và hai khóa ghép trên `service_nodes` và `service_containers`. |
+| Khóa ngoại | Đủ 19 liên kết, khớp cột đích và hành vi khi xóa. |
+| Unique | 8 ràng buộc `UNIQUE` và 3 unique index ở mục 4. Tên dịch vụ chỉ cần duy nhất trong cùng môi trường khi `deleted_at IS NULL`. |
+| Enum | Cả 7 kiểu khớp tên, giá trị và thứ tự. |
+| Index | Đủ 10 index ở mục 4 và index riêng trên `alert_history.fingerprint`. PostgreSQL tạo thêm 22 index cho khóa chính và ràng buộc `UNIQUE`. |
+
+### Quy tắc toàn vẹn khi ghi dữ liệu
+
+Năm ràng buộc `CHECK` áp dụng cho các trường sau.
+
+- `alert_history.status` chỉ nhận `FIRING` hoặc `RESOLVED` theo mô tả Bảng 8. Enum vẫn có đủ bốn trạng thái.
+- `alert_history.fingerprint` phải có đúng 16 ký tự hex.
+- `notification_channels.channel_type` nhận `TELEGRAM`, `EMAIL`, `WEBHOOK` hoặc `SLACK`.
+- Khi sự cố ở trạng thái `RESOLVED`, dự án yêu cầu `resolution_note` có ít nhất 5 ký tự sau khi bỏ khoảng trắng hai đầu. Tài liệu chỉ yêu cầu có ghi chú.
+- Với `STATUS_CHANGED` và `REOPENED`, dự án yêu cầu cả hai trạng thái cũ và mới có giá trị và khác nhau.
+
+Dự án bổ sung `UNIQUE (fingerprint, starts_at)` để webhook có thể cập nhật cùng một lần
+phát cảnh báo khi Alertmanager gửi lại. Revision `0002_integrity` tạo 8 trigger để
+cập nhật `updated_at` trên 6 bảng, kiểm tra môi trường khi liên kết cảnh báo và ghi
+sự kiện khi sự cố đổi trạng thái.
+
+### Kiểm tra lại
+
+Từ thư mục `backend`, đặt `ALEMBIC_DATABASE_URL` trong phiên PowerShell theo
+[hướng dẫn kết nối](../../backend/README.md#3-postgresql-và-migrations).
+Khi chạy từ Windows, dùng `127.0.0.1` và `POSTGRES_PORT` trong `.env` ở thư mục gốc.
+Trong mạng Compose, dùng `postgres:5432`. Kiểm tra đích bằng `current -v` trước khi nâng cấp.
+
+```powershell
+python -m alembic current -v
+python -m alembic history
+python -m alembic upgrade head
+python -m alembic current
+python -m alembic check
+```
+
+Để kiểm tra ràng buộc, index, trigger và quá trình nâng cấp rồi hạ phiên bản,
+đặt `TEST_DATABASE_URL` trỏ đến PostgreSQL dành cho kiểm thử và chạy
+`python -m pytest tests/test_database_integrity.py -q`. Bộ kiểm thử tạo schema tạm riêng.

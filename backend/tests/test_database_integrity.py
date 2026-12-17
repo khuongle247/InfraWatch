@@ -29,6 +29,21 @@ async def test_migrated_catalog_matches_database_contract(db_session):
         "service_nodes", "service_containers", "alert_history", "incidents",
         "incident_alerts", "incident_events", "audit_logs", "notification_channels",
     }
+    primary_keys = dict((await db.execute(text("""
+        SELECT t.relname, array_agg(a.attname::text ORDER BY k.position)
+        FROM pg_constraint c
+        JOIN pg_class t ON t.oid = c.conrelid
+        CROSS JOIN LATERAL unnest(c.conkey) WITH ORDINALITY AS k(attnum, position)
+        JOIN pg_attribute a ON a.attrelid = t.oid AND a.attnum = k.attnum
+        WHERE c.connamespace = current_schema()::regnamespace
+          AND c.contype = 'p' AND t.relname <> 'alembic_version'
+        GROUP BY t.relname
+    """))).all())
+    assert primary_keys == {
+        **{table: ["id"] for table in tables - {"alembic_version", "service_nodes", "service_containers"}},
+        "service_nodes": ["service_id", "node_id"],
+        "service_containers": ["service_id", "container_id"],
+    }
     enums = dict((await db.execute(text("""
         SELECT t.typname, array_agg(e.enumlabel::text ORDER BY e.enumsortorder)
         FROM pg_enum e JOIN pg_type t ON t.oid = e.enumtypid
@@ -53,6 +68,7 @@ async def test_migrated_catalog_matches_database_contract(db_session):
         "idx_nodes_env_provider_region": "(environment_id, provider, region) WHERE (deleted_at IS NULL)",
         "uq_containers_node_runtime": "(node_id, runtime_id)",
         "uq_services_env_name": "(environment_id, name) WHERE (deleted_at IS NULL)",
+        "ix_alert_history_fingerprint": "(fingerprint)",
         "idx_alert_history_fingerprint_status": "(fingerprint, status)",
         "idx_alert_history_env_starts_at": "(environment_id, starts_at DESC)",
         "idx_incidents_env_status_created": "(environment_id, status, created_at DESC)",

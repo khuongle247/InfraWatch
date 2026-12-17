@@ -1,8 +1,20 @@
 from fastapi import APIRouter
-from app.api.v1.endpoints import containers, environments, nodes, services, webhooks
+
+from app.api.v1.endpoints import (
+    containers,
+    environments,
+    nodes,
+    services,
+    webhooks,
+)
 
 api_router = APIRouter()
-api_router.include_router(environments.router, prefix="/environments", tags=["Environments"])
+
+api_router.include_router(
+    environments.router,
+    prefix="/environments",
+    tags=["Environments"],
+)
 api_router.include_router(nodes.router)
 api_router.include_router(containers.router)
 api_router.include_router(services.router)
@@ -13,6 +25,7 @@ api_router.include_router(webhooks.router)
 # Endpoints will be mounted here in future phases (metrics, hosts, alerts)
 # ------------------------------------------------------------------------------
 
+
 @api_router.get("/status", tags=["System"])
 async def get_system_status():
     """
@@ -21,6 +34,5 @@ async def get_system_status():
     return {
         "status": "operational",
         "version": "v1",
-        "message": "InfraWatch API v1 root endpoint active."
+        "message": "InfraWatch API v1 root endpoint active.",
     }
-

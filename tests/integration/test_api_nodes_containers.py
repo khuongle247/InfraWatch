@@ -328,3 +328,220 @@ def test_api_04_containers_list_and_filters(backend_client: httpx.Client):
             f"GET {CONTAINERS_PATH}?environment_id=... thất bại: {by_env.text}"
         )
         _assert_meta(by_env.json(), expect_pagination=True)
+
+
+def _assert_grouped_buckets(
+    groups: Any,
+    *,
+    top_key: str,
+    nested_list_key: str,
+    nested_name_key: str,
+) -> None:
+    assert isinstance(groups, list), f"groups phải là list: {groups}"
+    for group in groups:
+        assert isinstance(group, dict), f"Nhóm phải là dict: {group}"
+        assert top_key in group, f"Thiếu trường '{top_key}' trong group: {group}"
+        buckets = group.get(nested_list_key)
+        assert isinstance(buckets, list), f"Thiếu '{nested_list_key}' dạng list: {group}"
+        for bucket in buckets:
+            assert isinstance(bucket, dict), f"Bucket '{nested_list_key}' phải là dict: {bucket}"
+            assert nested_name_key in bucket, (
+                f"Thiếu trường '{nested_name_key}' trong bucket: {bucket}"
+            )
+            _assert_non_negative_counts(
+                bucket,
+                ("total", "up", "down", "unknown"),
+                block_name=f"{nested_list_key}[{bucket.get(nested_name_key)}]",
+            )
+            assert bucket["total"] == bucket["up"] + bucket["down"] + bucket["unknown"], (
+                f"Tổng node không khớp up+down+unknown: {bucket}"
+            )
+            nodes = bucket.get("nodes")
+            assert isinstance(nodes, list), f"'{nested_list_key}.nodes' phải là list: {bucket}"
+            for node in nodes:
+                for field in ("id", "node_id", "hostname", "status"):
+                    assert field in node, f"NodeSummary thiếu trường '{field}': {node}"
+
+
+def _assert_latest_metrics_shape(metrics: Any, *, context: str) -> None:
+    if metrics is None:
+        return
+    assert isinstance(metrics, dict), f"latest_metrics ({context}) phải là dict hoặc null: {metrics}"
+    for key in ("cpu_usage_percent", "memory_usage_bytes", "collected_at"):
+        assert key in metrics, f"latest_metrics ({context}) thiếu trường '{key}': {metrics}"
+
+
+@pytest.mark.api
+def test_api_05_nodes_filter_options_and_validation(backend_client: httpx.Client):
+    """TC-API-03, TC-API-06 (API-005): Kiểm tra GET /api/v1/nodes/filter-options và kiểm tra UUID lỗi."""
+    res = backend_client.get(f"{NODES_PATH}/filter-options")
+    _skip_if_route_unimplemented(res, f"GET {NODES_PATH}/filter-options")
+    assert res.status_code == 200, (
+        f"GET {NODES_PATH}/filter-options thất bại ({res.status_code}): {res.text}"
+    )
+
+    body = res.json()
+    _assert_meta(body, expect_pagination=False)
+    data = body.get("data")
+    assert isinstance(data, dict), f"data phải là dict: {body}"
+    for field in ("providers", "regions", "dcs", "racks", "statuses"):
+        assert isinstance(data.get(field), list), (
+            f"filter-options.{field} phải là list: {data}"
+        )
+
+    envs = _fetch_environments(backend_client)
+    if envs:
+        env_res = backend_client.get(
+            f"{NODES_PATH}/filter-options", params={"environment_id": envs[0]["id"]}
+        )
+        assert env_res.status_code == 200, (
+            f"GET {NODES_PATH}/filter-options?environment_id=... thất bại: {env_res.text}"
+        )
+        _assert_meta(env_res.json(), expect_pagination=False)
+
+    bad_res = backend_client.get(
+        f"{NODES_PATH}/filter-options", params={"environment_id": "invalid-uuid"}
+    )
+    _assert_error_response(bad_res, expected_statuses=(422,))
+
+
+@pytest.mark.api
+def test_api_06_nodes_grouped_dc_rack_and_provider_region(backend_client: httpx.Client):
+    """TC-API-03, TC-DC-01 (API-006): Kiểm tra GET /api/v1/nodes/grouped theo dc_rack và provider_region."""
+    dc_res = backend_client.get(f"{NODES_PATH}/grouped", params={"group_by": "dc_rack"})
+    _skip_if_route_unimplemented(dc_res, f"GET {NODES_PATH}/grouped")
+    assert dc_res.status_code == 200, (
+        f"GET {NODES_PATH}/grouped?group_by=dc_rack thất bại ({dc_res.status_code}): {dc_res.text}"
+    )
+    dc_body = dc_res.json()
+    _assert_meta(dc_body, expect_pagination=False)
+    dc_data = dc_body.get("data")
+    assert isinstance(dc_data, dict) and dc_data.get("group_by") == "dc_rack", dc_body
+    _assert_grouped_buckets(
+        dc_data.get("groups"),
+        top_key="dc",
+        nested_list_key="racks",
+        nested_name_key="rack",
+    )
+
+    prov_res = backend_client.get(
+        f"{NODES_PATH}/grouped", params={"group_by": "provider_region"}
+    )
+    assert prov_res.status_code == 200, (
+        f"GET {NODES_PATH}/grouped?group_by=provider_region thất bại: {prov_res.text}"
+    )
+    prov_body = prov_res.json()
+    _assert_meta(prov_body, expect_pagination=False)
+    prov_data = prov_body.get("data")
+    assert isinstance(prov_data, dict) and prov_data.get("group_by") == "provider_region", prov_body
+    _assert_grouped_buckets(
+        prov_data.get("groups"),
+        top_key="provider",
+        nested_list_key="regions",
+        nested_name_key="region",
+    )
+
+    envs = _fetch_environments(backend_client)
+    if envs:
+        env_grouped = backend_client.get(
+            f"{NODES_PATH}/grouped", params={"environment_id": envs[0]["id"]}
+        )
+        assert env_grouped.status_code == 200, env_grouped.text
+
+    bad_res = backend_client.get(
+        f"{NODES_PATH}/grouped", params={"group_by": "invalid_grouping"}
+    )
+    _assert_error_response(bad_res, expected_statuses=(422,))
+
+
+@pytest.mark.api
+def test_api_08_09_node_subresources_containers_and_services(backend_client: httpx.Client):
+    """TC-API-03, TC-API-06 (API-008, API-009): Kiểm tra GET /nodes/{id}/containers, /services và 404."""
+    nodes, _ = _fetch_nodes_or_skip(backend_client, page_size=20)
+    if not nodes:
+        pytest.skip("Blocked: chưa có bản ghi node trong DB để kiểm thử /nodes/{id}/containers và /services.")
+
+    node_uuid = nodes[0]["id"]
+
+    containers_res = backend_client.get(
+        f"{NODES_PATH}/{node_uuid}/containers", params={"page_size": 50}
+    )
+    _skip_if_route_unimplemented(containers_res, f"GET {NODES_PATH}/{{id}}/containers")
+    assert containers_res.status_code == 200, (
+        f"GET {NODES_PATH}/{node_uuid}/containers thất bại: {containers_res.text}"
+    )
+    c_body = containers_res.json()
+    _assert_meta(c_body, expect_pagination=True)
+    assert isinstance(c_body.get("data"), list), c_body
+    for item in c_body["data"]:
+        for field in ("id", "container_name", "status"):
+            assert field in item, f"Container item thiếu trường '{field}': {item}"
+
+    services_res = backend_client.get(
+        f"{NODES_PATH}/{node_uuid}/services", params={"page_size": 50}
+    )
+    _skip_if_route_unimplemented(services_res, f"GET {NODES_PATH}/{{id}}/services")
+    assert services_res.status_code == 200, (
+        f"GET {NODES_PATH}/{node_uuid}/services thất bại: {services_res.text}"
+    )
+    s_body = services_res.json()
+    _assert_meta(s_body, expect_pagination=True)
+    assert isinstance(s_body.get("data"), list), s_body
+    for svc in s_body["data"]:
+        for field in ("id", "name", "protocol", "endpoint_url", "is_monitored", "status"):
+            assert field in svc, f"Service item thiếu trường '{field}': {svc}"
+
+    missing_uuid = str(uuid.uuid4())
+    for subresource in ("containers", "services"):
+        missing_res = backend_client.get(f"{NODES_PATH}/{missing_uuid}/{subresource}")
+        _assert_error_response(
+            missing_res, expected_statuses=(404,), expected_code="NOT_FOUND"
+        )
+
+
+@pytest.mark.api
+def test_api_container_detail_latest_metrics_and_not_found(backend_client: httpx.Client):
+    """TC-API-04, TC-API-06: Kiểm tra GET /containers?include=latest_metrics, GET /containers/{id} và 404."""
+    list_res = backend_client.get(
+        CONTAINERS_PATH, params={"include": "latest_metrics", "page_size": 50}
+    )
+    _skip_if_route_unimplemented(list_res, f"GET {CONTAINERS_PATH}")
+    assert list_res.status_code == 200, (
+        f"GET {CONTAINERS_PATH}?include=latest_metrics thất bại: {list_res.text}"
+    )
+    list_body = list_res.json()
+    _assert_meta(list_body, expect_pagination=True)
+    items = list_body.get("data")
+    assert isinstance(items, list), list_body
+    for item in items:
+        _assert_latest_metrics_shape(
+            item.get("latest_metrics"), context=f"list:{item.get('container_name')}"
+        )
+
+    if not items:
+        pytest.skip("Blocked: chưa có bản ghi container trong DB để kiểm thử GET /api/v1/containers/{id}.")
+
+    container_uuid = items[0]["id"]
+    detail_res = backend_client.get(
+        f"{CONTAINERS_PATH}/{container_uuid}", params={"include": "latest_metrics"}
+    )
+    _skip_if_route_unimplemented(detail_res, f"GET {CONTAINERS_PATH}/{{id}}")
+    assert detail_res.status_code == 200, (
+        f"GET {CONTAINERS_PATH}/{container_uuid} thất bại ({detail_res.status_code}): {detail_res.text}"
+    )
+    detail_body = detail_res.json()
+    _assert_meta(detail_body, expect_pagination=False)
+    detail = detail_body.get("data")
+    assert isinstance(detail, dict) and detail.get("id") == container_uuid, detail_body
+    for field in ("container_name", "status", "node"):
+        assert field in detail, f"ContainerDetail thiếu trường '{field}': {detail}"
+    node_summary = detail.get("node")
+    assert isinstance(node_summary, dict), f"ContainerDetail.node phải là dict: {detail}"
+    for field in ("id", "node_id", "hostname", "status"):
+        assert field in node_summary, f"ContainerDetail.node thiếu '{field}': {node_summary}"
+    _assert_latest_metrics_shape(detail.get("latest_metrics"), context=f"detail:{container_uuid}")
+
+    missing_res = backend_client.get(f"{CONTAINERS_PATH}/{uuid.uuid4()}")
+    _assert_error_response(
+        missing_res, expected_statuses=(404,), expected_code="NOT_FOUND"
+    )

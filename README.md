@@ -27,6 +27,7 @@
 | Thành phần | Công nghệ | Phiên bản khuyến nghị | Vai trò |
 | :--- | :--- | :--- | :--- |
 | **Container Engine** | Docker Engine & Compose | Docker 24+, Compose v2 | Đóng gói và điều phối dịch vụ |
+| **Database** | PostgreSQL | 17 | [Khởi tạo schema, migration và dữ liệu kiểm thử](database-setup.md) |
 | **Metrics Collector** | Node Exporter | v1.8.x | Thu thập metrics hệ điều hành Linux |
 | **Container Metrics** | cAdvisor | v0.49.x | Thu thập metrics Docker containers |
 | **Blackbox Prober** | Blackbox Exporter | v0.25.x | Kiểm tra sẵn sàng endpoint HTTP và cổng TCP |

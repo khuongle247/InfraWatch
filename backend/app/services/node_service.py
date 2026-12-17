@@ -21,6 +21,7 @@ from app.schemas.node import (
 )
 from app.schemas.service import ServiceItem
 from app.services.node_telemetry import NodeTelemetry, PrometheusClient
+from app.services.service_telemetry import get_service_health, service_inventory_options
 
 T = TypeVar("T")
 
@@ -235,44 +236,13 @@ class NodeService:
             select(Service)
             .join(ServiceNode, ServiceNode.service_id == Service.id)
             .where(ServiceNode.node_id == node_id, Service.deleted_at.is_(None))
-            .options(selectinload(Service.nodes), selectinload(Service.containers).joinedload(Container.node))
+            .options(*service_inventory_options())
         )
         if search_query:
             statement = statement.where(Service.name.icontains(search_query, autoescape=True))
-        services = await self.select_all(statement)
-        node_samples = await self.telemetry.nodes() if services else {}
-        container_samples = (None, None, None)
-        if any(
-            container.node.deleted_at is None
-            and self.telemetry.node_status(node_samples, container.node.node_id) == "UP"
-            for service in services for container in service.containers
-        ):
-            container_samples = await self.telemetry.containers()
-        probes, latencies = await self.telemetry.probes() if any(
-            service.endpoint_url and service.is_monitored for service in services
-        ) else ({}, {})
+        health = await get_service_health(await self.select_all(statement), self.telemetry)
 
-        rows = []
-        for service in services:
-            resources = [
-                self.telemetry.node_status(node_samples, node.node_id)
-                for node in service.nodes if node.deleted_at is None
-            ]
-            resources.extend(
-                self.telemetry.container_status(
-                    container_samples, self.telemetry.node_status(node_samples, container.node.node_id),
-                    (container.node.node_id, container.runtime_id),
-                )
-                for container in service.containers if container.node.deleted_at is None
-            )
-            probe_configured = bool(service.endpoint_url and service.is_monitored)
-            probe = latency = None
-            if probe_configured:
-                probe = (probes or {}).get(str(service.id)) or (probes or {}).get(service.endpoint_url)
-                latency = (latencies or {}).get(str(service.id)) or (latencies or {}).get(service.endpoint_url)
-            rows.append((service, self.telemetry.service_status(resources, probe_configured, probe, latency)))
-
-        selected, pagination = paginate(rows, statuses, sort_specs, page, page_size)
+        selected, pagination = paginate(health.rows, statuses, sort_specs, page, page_size)
         return InventoryPage(
             [named_item(ServiceItem, *row) for row in selected], pagination, self.telemetry.warnings
         )

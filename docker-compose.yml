@@ -8,6 +8,7 @@
 #   - grafana: Deep analysis and operational dashboards
 #   - backend: FastAPI application bridge to Prometheus & dashboard API
 #   - frontend: React + Vite web dashboard application
+#   - postgres: PostgreSQL application database
 # ==============================================================================
 
 networks:
@@ -20,6 +21,8 @@ volumes:
   grafana_data:
     driver: local
   alertmanager_data:
+    driver: local
+  postgres_data:
     driver: local
 
 services:
@@ -99,8 +102,9 @@ services:
       image: prom/alertmanager:v0.27.0
       container_name: infrawatch-alertmanager
       restart: unless-stopped
-      env_file:
-        - .env
+      environment:
+        TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+        TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
       entrypoint: ["/bin/sh", "-c"]
       command:
         - |
@@ -173,7 +177,10 @@ services:
     networks:
       - monitoring-network
     depends_on:
-      - prometheus
+      prometheus:
+        condition: service_started
+      postgres:
+        condition: service_healthy
 
   # ----------------------------------------------------------------------------
   # 8. Frontend - React + Vite Operations Web Dashboard
@@ -192,4 +199,27 @@ services:
       - monitoring-network
     depends_on:
       - backend
+
+  # ----------------------------------------------------------------------------
+  # 9. PostgreSQL - Application Database
+  # ----------------------------------------------------------------------------
+  postgres:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Missing POSTGRES_PASSWORD}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - monitoring-network
+    healthcheck:
+      test: ["CMD-SHELL", 'pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
 
