@@ -25,6 +25,12 @@ Tài liệu này xác định ranh giới phát triển của dự án nhằm đ
 - Cung cấp bộ script tự động: cài đặt (`setup.sh`), kiểm tra sức khỏe (`health-check.sh`), sao lưu/phục hồi (`backup.sh`, `restore.sh`).
 - Bộ kịch bản **Chaos Testing** (stress CPU, disk full, container crash).
 
+### 1.5. Mô phỏng Cloud và Data Center
+- Dùng bốn service Docker Compose riêng: `cloud-instance-01`, `cloud-instance-02`, `dc-node-01`, `dc-node-02`, cùng chạy trên VMware.
+- Các tên và labels Cloud/DC phân biệt những đối tượng logic trong lab; chúng **không** đại diện cho cloud provider, máy chủ vật lý, hay các failure domain độc lập.
+- Tách rõ số liệu máy chủ chung (Node Exporter), tài nguyên từng container (cAdvisor), khả dụng endpoint (Blackbox Exporter) và trạng thái/kịch bản logic (simulation exporter).
+- Cho phép kiểm thử sự cố có giới hạn như endpoint/container ngừng, CPU/RAM tăng và file disk-test trong container; không làm đầy ổ đĩa máy chủ.
+
 ---
 
 ## 2. Ngoài phạm vi thực hiện (Out-of-Scope)
@@ -35,6 +41,6 @@ Các thành phần dưới đây **chưa được triển khai** trong giai đo�
 - ❌ **Elasticsearch / Fluentd / Logstash (EFK/ELK):** Không thu thập log tập trung; hệ thống chỉ tập trung vào Metrics và Alarms.
 - ❌ **Kafka / RabbitMQ:** Không sử dụng message queue phân tán cho luồng metrics (Prometheus hoạt động theo mô hình Pull-based).
 - ❌ **PostgreSQL để lưu Time-Series:** Prometheus TSDB là nguồn lưu trữ time-series duy nhất; không sao chép time-series vào SQL database.
-- ❌ **Blackbox Exporter, JMX, SNMP:** Giữ danh sách exporters gọn gàng (chỉ Node Exporter và cAdvisor).
+- ❌ **JMX, SNMP:** Không triển khai giám sát middleware Java hoặc thiết bị mạng bằng các exporter/protocol này.
 - ❌ **Trí tuệ nhân tạo (AI/ML) dự đoán sự cố:** Chưa tích hợp các mô hình Machine Learning/Deep Learning vào luồng nghiệp vụ khi chưa hoàn thành hệ thống nền tảng.
 

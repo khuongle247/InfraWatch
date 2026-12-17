@@ -144,6 +144,8 @@ Thực hiện trong lab và dùng Telegram chat thử nghiệm. Tạo alert test
 - **INH-02:** critical resource và warning có cùng `environment`, `node_id`, `alert_group` phải ức chế warning; khác `alert_group` hoặc node thì không.
 - **INH-03:** `ContainerDown` phải ức chế `ServiceEndpointDown`/`BlackboxHighLatency` cùng `environment`, `cluster`, `service_name`; đổi service hoặc cluster thì target không bị ức chế.
 - **INH-04:** `ScrapeTargetDown` của job `cadvisor` phải ức chế `ContainerDown` trên cùng `environment`/`node_id`; các scrape target khác không bị ảnh hưởng.
+- **INH-05:** `CloudZoneUnavailable` phải ức chế `CloudInstanceUnavailable` cùng `environment`, `region`, `zone`; instance ở zone khác không bị ảnh hưởng.
+- **INH-06:** `DCRackUnavailable` phải ức chế `DCNodeUnavailable` cùng `environment`, `dc`, `rack`; node ở rack khác không bị ảnh hưởng.
 
 Prometheus `promtool test rules` không kiểm tra Alertmanager inhibition; lưu trạng thái API/ảnh chụp và Telegram notification làm evidence riêng.
 
