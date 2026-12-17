@@ -16,8 +16,17 @@ from .node import (
 )
 from .container import ContainerBase, ContainerCreate, ContainerUpdate, ContainerResponse
 from .service import (
-    ServiceBase, ServiceCreate, ServiceUpdate, ServiceResponse,
-    ServiceNodeLink, ServiceContainerLink,
+    ServiceBase,
+    ServiceContainerLink,
+    ServiceCreate,
+    ServiceCreateRequest,
+    ServiceDetail,
+    ServiceDetailResponse,
+    ServiceItem,
+    ServiceNodeLink,
+    ServiceResponse,
+    ServiceUpdate,
+    ServiceUpdateRequest,
 )
 from .alert import AlertHistoryBase, AlertHistoryCreate, AlertHistoryUpdate, AlertHistoryResponse
 from .incident import (
