@@ -65,13 +65,12 @@ def normalize_dataset(
     additional_value_columns = tuple(additional_value_columns)
     if len(additional_value_columns) != len(set(additional_value_columns)):
         raise ValueError("Additional value columns must be unique")
-    if any(column != "memory_bytes" for column in additional_value_columns):
-        raise ValueError("Supported additional value column: memory_bytes")
+    if any(column != "memory_usage" for column in additional_value_columns):
+        raise ValueError("Supported additional value column: memory_usage")
     if set(additional_value_columns) & {
         timestamp_column,
         value_column,
         "timestamp",
-        "value",
     }:
         raise ValueError(
             "Additional value columns must not duplicate timestamp or value"
@@ -95,7 +94,7 @@ def normalize_dataset(
         ) as temporary_file:
             temporary_path = Path(temporary_file.name)
             writer = csv.writer(temporary_file)
-            writer.writerow(("timestamp", "value", *additional_value_columns))
+            writer.writerow(("timestamp", value_column, *additional_value_columns))
 
             with source.open(newline="", encoding="utf-8-sig") as source_file:
                 reader = csv.DictReader(source_file)
@@ -219,7 +218,7 @@ def main() -> None:
     parser.add_argument(
         "--additional-value-column",
         action="append",
-        choices=("memory_bytes",),
+        choices=("memory_usage",),
         default=[],
         help="Copy an additional numeric metric column into the replay CSV.",
     )
@@ -253,7 +252,7 @@ def main() -> None:
     )
     if result.baseline_value is not None:
         print(
-            "Set SIMULATION_BASELINE_VALUE="
+            "Set SIMULATION_BASELINE_CPU_USAGE="
             f"{result.baseline_value:.12g} after confirming the selected samples are normal."
         )
     for column, value in result.additional_baseline_values.items():

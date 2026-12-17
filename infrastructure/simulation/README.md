@@ -221,10 +221,9 @@ Thực hiện các lệnh tại thư mục gốc của repository.
 
     python infrastructure/simulation/build_domain_datasets.py
 
-Cần có đủ sáu input theo `datasets/README.md`. Sau khi tạo hai file replay,
-cấu hình `SIMULATION_BASELINE_VALUE` cùng `SIMULATION_REPLAY_SPEED` trong
-`.env`. Nếu thiếu dữ liệu replay hoặc baseline value, service tương ứng sẽ
-không healthy.
+Cần có đủ sáu input theo `datasets/README.md`. Các service baseline đọc CSV
+domain tương ứng và tự tính snapshot median lúc khởi động; không cần khai báo
+giá trị baseline thủ công trong `.env`. Nếu thiếu CSV, service không healthy.
 
 ### Bước 2: Build Docker Image
 
@@ -279,9 +278,9 @@ Cần thống nhất với nhóm trước khi thực hiện trên VM chung.
 
     python infrastructure/simulation/build_domain_datasets.py
 
-Đảm bảo đã đặt sáu input theo `datasets/README.md`. Đặt
-`SIMULATION_BASELINE_VALUE` cùng `SIMULATION_REPLAY_SPEED` trong `.env` trên VM
-trước khi start.
+Đảm bảo đã đặt sáu input theo `datasets/README.md`. Chỉ cần cấu hình
+`SIMULATION_REPLAY_SPEED` trong `.env`; baseline Cloud/DC được tính riêng từ
+CSV tương ứng.
 
 ### Bước 2: Kiểm tra cấu hình Compose
 
@@ -402,8 +401,8 @@ nhỏ. Có thể đổi `clusterdata_2019_a` sang một cell khác từ `a` đ�
 ```sql
 SELECT
   CAST(FLOOR(start_time / (5 * 60 * 1e6)) * (5 * 60 * 1e6) AS INT64) AS timestamp,
-  SUM(average_usage.cpus) AS value,
-  SUM(average_usage.memory) AS memory_bytes
+  SUM(average_usage.cpus) AS cpu_usage,
+  SUM(average_usage.memory) AS memory_usage
 FROM `google.com:google-cluster-data`.clusterdata_2019_a.instance_usage
 WHERE (alloc_collection_id IS NULL OR alloc_collection_id = 0)
   AND (end_time - start_time) >= (5 * 60 * 1e6)
@@ -416,10 +415,11 @@ LIMIT 100000
 
 Truy vấn dùng các trường trong notebook Google: `instance_usage`,
 `start_time`, `end_time`, `alloc_collection_id`, `average_usage.cpus` và
-`average_usage.memory`. `timestamp` là microseconds tính từ đầu trace; `value`
-là tổng workload CPU theo GCU chuẩn hóa, còn `memory_bytes` là tổng workload RAM
-theo byte chuẩn hóa của cell trong bucket. Đây là dữ liệu workload cấp cell,
-không phải CPU/RAM đo trên từng Cloud Instance hay DC Node.
+`average_usage.memory`. `timestamp` là microseconds tính từ đầu trace;
+`cpu_usage` và `memory_usage` là tổng usage theo source units của cell trong
+bucket. Không chuyển đổi hay gọi các giá trị này là GCU, core, phần trăm hoặc
+bytes. Đây là dữ liệu workload cấp cell, không phải CPU/RAM đo trên từng Cloud
+Instance hay DC Node.
 
 Nếu chỉ cần demo nhanh, đổi giới hạn thời gian trong `WHERE` từ 24 giờ về 6 giờ;
 thường sẽ có khoảng 72 mẫu. Dữ liệu hiện có 71 mẫu trong 6 giờ vẫn đủ cho demo
@@ -434,7 +434,7 @@ C:\Users\<ten-ban>\Downloads\google-cluster-cell-a-cpu.csv
 
 #### C. Chuẩn hóa riêng Google-only (tùy chọn)
 
-`normalize_dataset.py` vẫn có thể tạo một trace Google-only theo schema cũ để
+`normalize_dataset.py` vẫn có thể tạo một trace Google-only theo schema canonical để
 kiểm thử riêng. File `normalized.csv` này **không còn được các service Compose
 hiện tại dùng**. Thay đường dẫn file và số mẫu baseline; chọn số mẫu đầu chỉ khi
 đã xác nhận khoảng đó là bình thường:
@@ -444,8 +444,8 @@ python infrastructure/simulation/normalize_dataset.py `
   --input "$env:USERPROFILE\Downloads\google-cluster-cell-a-cpu.csv" `
   --output datasets/google-cluster/data-public/normalized.csv `
   --timestamp-column timestamp `
-  --value-column value `
-  --additional-value-column memory_bytes `
+  --value-column cpu_usage `
+  --additional-value-column memory_usage `
   --timestamp-unit microseconds `
   --limit 100000 `
   --baseline-normal-samples 12
@@ -457,14 +457,13 @@ nếu một giờ đầu thật sự là đoạn bình thường. Nếu không, 
 
 Script kiểm tra timestamp tăng dần và các giá trị hữu hạn/không âm, sau đó tạo
 `datasets/google-cluster/data-public/normalized.csv` với các cột
-`timestamp,value,memory_bytes`. Nó in median của các mẫu baseline đã chọn:
-chép CPU GCU vào `SIMULATION_BASELINE_VALUE` và memory bytes vào
-`SIMULATION_BASELINE_MEMORY_BYTES` trong `.env`. `SIMULATION_REPLAY_SPEED=1`
-chạy theo tốc độ nguồn; tăng giá trị này để replay nhanh hơn.
+`timestamp,cpu_usage,memory_usage`. Median in ra chỉ là tham khảo; các service
+baseline Cloud/DC tính snapshot trực tiếp từ CSV domain, không đọc median thủ
+công từ `.env`. `SIMULATION_REPLAY_SPEED=1` chạy theo tốc độ nguồn; tăng giá trị
+này để replay nhanh hơn.
 
-Các file cũ chỉ có `timestamp,value` vẫn chạy được và tiếp tục cung cấp CPU
-workload; dashboard memory sẽ chưa có dữ liệu cho tới khi tạo lại CSV có cột
-`memory_bytes`.
+Trace mới cần cột `timestamp,cpu_usage`; `memory_usage` có thể để trống nếu
+nguồn không cung cấp. Các CSV Cloud/DC do builder tạo luôn dùng schema mới.
 
 #### D. Tạo hai dataset replay Cloud/DC hiện dùng
 
@@ -495,19 +494,17 @@ Trong `.env`, đặt:
 
 - `SIMULATION_REPLAY_SPEED=1` để chạy đúng tốc độ thời gian nguồn; giá trị lớn
   hơn 1 chạy nhanh hơn.
-- `SIMULATION_BASELINE_VALUE=<median>` cho hai service baseline.
-- `SIMULATION_BASELINE_MEMORY_BYTES=<median>` nếu muốn phát metric RAM cho baseline.
 
 Exporter dùng cùng image và cổng nội bộ 8001 cho cả bốn container; mỗi container
-có DNS/service riêng trong Docker Compose. Không publish cổng 8001 ra host.
+có DNS/service riêng trong Docker Compose. Các baseline node mount read-only CSV
+của domain tương ứng và tính median từng metric từ mẫu tham chiếu bình thường.
+Không publish cổng 8001 ra host.
 Prometheus scrape từng service riêng, còn Blackbox kiểm tra từng `/health`.
 
 ### 10.3. Metrics
 
 - `infrawatch_simulation_up`: exporter đã nạp cấu hình và sẵn sàng.
-- `infrawatch_simulation_workload_value`: workload CPU hiện tại, giữ lại để tương thích.
-- `infrawatch_simulation_workload_cpu_gcu`: workload CPU tổng hợp cấp cell theo GCU chuẩn hóa.
-- `infrawatch_simulation_workload_memory_bytes`: workload RAM tổng hợp cấp cell theo byte chuẩn hóa; chỉ có khi CSV chứa `memory_bytes`.
+- `infrawatch_simulation_workload_cpu_usage` và `infrawatch_simulation_workload_memory_usage`: workload CPU/RAM tổng hợp cấp cell, giữ source units, không phải metric tài nguyên của container.
 - `infrawatch_simulation_nab_disk_write_bytes_peak` và `infrawatch_simulation_nab_network_in_bytes_peak`: giá trị cao nhất trong mỗi khoảng mẫu NAB được ánh xạ; không phải disk/network đo trên Cloud instance.
 - `infrawatch_simulation_loghub_event_count`, `infrawatch_simulation_loghub_warning_count`, `infrawatch_simulation_loghub_error_count`: số log OpenStack (Cloud) hoặc BGL (DC) được ánh xạ vào khoảng replay.
 - `infrawatch_simulation_loghub_fatal_count` và `infrawatch_simulation_loghub_anomaly_count`: severity và nhãn bất thường của BGL LogHub (DC).
@@ -519,11 +516,47 @@ Prometheus scrape từng service riêng, còn Blackbox kiểm tra từng `/healt
 - `infrawatch_simulation_replay_sample_index`: vị trí mẫu hiện tại, bắt đầu từ 0.
 - `infrawatch_simulation_replay_eof`: bằng 1 khi replay đã tới mẫu cuối và giữ mẫu đó.
 - `infrawatch_simulation_uptime_seconds`: thời gian exporter hoạt động.
+- `infrawatch_simulation_workload_fault_active`: cho biết overlay workload có đang bật hay không; overlay tự hết hạn và không ghi sửa CSV.
 
 NAB disk/network và LogHub counts/latency là dữ liệu benchmark/log lịch sử được
 đưa lên cùng trục replay 24 giờ; chúng không phải metric đo thực tế của Cloud/DC.
 Uptime, tình trạng endpoint và tài nguyên container đang chạy được theo dõi riêng
 bởi Prometheus, Node Exporter, cAdvisor và Blackbox.
+
+### 10.3.1. Workload alerts và ngưỡng tham chiếu
+
+Workload alerts dùng `for: 30s`, severity `warning` và chỉ chọn target
+`simulation="true"`. Các ngưỡng dưới đây bằng giá trị lớn nhất trong reference
+bình thường nên mẫu bằng đúng ngưỡng không firing; fault overlay phải vượt
+ngưỡng. CPU/RAM tham chiếu toàn bộ 287 mẫu Google của từng domain. Với DC,
+thống kê BGL loại các bucket có `log_anomaly_count > 0` khỏi reference bình
+thường, còn lại 249 bucket.
+
+| Alert | Phạm vi và điều kiện |
+|---|---|
+| `SimulationWorkloadCpuHigh` | Cloud `cpu_usage > 3967.06189156`; DC `cpu_usage > 4585.47689152` (source units). |
+| `SimulationWorkloadMemoryHigh` | Cloud `memory_usage > 2812.87496662`; DC `memory_usage > 3462.8265295` (source units, không phải bytes). |
+| `SimulationWorkloadLogErrorsHigh` | Cloud log errors `> 0`; DC log errors `> 39` trên mỗi bucket. |
+| `CloudWorkloadDiskWriteHigh` | NAB disk-write peak `> 547457000`; không phải disk-full alert. |
+| `CloudWorkloadNetworkInHigh` | NAB network-in peak `> 245126000`; không phải live throughput. |
+| `CloudWorkloadHttpErrorsHigh` | HTTP 4xx count `> 1` hoặc 5xx count `> 0`, chỉ khi request count `> 0`. |
+| `CloudWorkloadHttpLatencyHigh` | LogHub HTTP latency `> 0.5021981` giây. |
+| `DCWorkloadFatalEventsHigh` | BGL fatal count `> 15` trên mỗi bucket bình thường. |
+| `DCWorkloadAnomaliesHigh` | BGL anomaly label count `> 0`; bucket có anomaly là positive event. |
+
+Ngưỡng được lấy từ các CSV replay hiện có để không firing trên reference.
+CSV có bucket 300 giây; `for: 30s` biểu thị thời gian Prometheus cần giữ điều
+kiện trên metric mô phỏng, không chứng minh sự cố nguồn kéo dài đúng 30 giây.
+`log_warning_count` chưa có alert riêng. Alert cAdvisor vẫn tách biệt để theo
+dõi tài nguyên container thực tế.
+
+### 10.3.2. Fault overlay có giới hạn
+
+Script `.\scripts\simulate-cloud-dc-fault.ps1` chỉ áp dụng workload overlay lên
+baseline node 02; CPU/memory còn có mode container riêng qua cAdvisor. HTTP/NAB
+chỉ hỗ trợ Cloud, fatal/anomaly chỉ hỗ trợ DC. Endpoint `/control/fault` từ
+chối request không phải loopback, chỉ cho phép một fault đang hoạt động, giới
+hạn thời gian tối đa 300 giây và tự khôi phục khi hết hạn.
 
 Node Exporter cung cấp CPU/RAM/disk/network/uptime của VMware lab host; cAdvisor
 đo CPU/RAM/network/uptime của từng Docker container. Các metrics cAdvisor có

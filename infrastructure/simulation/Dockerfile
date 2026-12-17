@@ -2,7 +2,7 @@ FROM python:3.12-slim
 
 WORKDIR /app
 
-COPY simulation.py .
+COPY simulation.py baseline.py ./
 
 ENV PYTHONUNBUFFERED=1
 

@@ -23,8 +23,8 @@ HTTP_LATENCY_PATTERN = re.compile(r"\btime:\s*([0-9]+(?:\.[0-9]+)?)\b")
 
 CLOUD_FIELDS = [
     "timestamp",
-    "value",
-    "memory_bytes",
+    "cpu_usage",
+    "memory_usage",
     "nab_disk_write_bytes_peak",
     "nab_network_in_bytes_peak",
     "log_event_count",
@@ -37,8 +37,8 @@ CLOUD_FIELDS = [
 ]
 DC_FIELDS = [
     "timestamp",
-    "value",
-    "memory_bytes",
+    "cpu_usage",
+    "memory_usage",
     "log_event_count",
     "log_warning_count",
     "log_error_count",
@@ -75,20 +75,20 @@ def _number(path, row_number, field, raw):
 
 def _load_google_trace(path):
     headers, rows = _read_csv(path)
-    _required_columns(path, headers, ["timestamp", "cpu"])
+    _required_columns(path, headers, ["timestamp", "cpu_usage", "memory_usage"])
     points = []
     for row_number, row in enumerate(rows, start=2):
         timestamp = _number(path, row_number, "timestamp", row["timestamp"]) / 1_000_000
-        cpu = _number(path, row_number, "cpu", row["cpu"])
+        cpu = _number(path, row_number, "cpu_usage", row["cpu_usage"])
         memory = (
-            _number(path, row_number, "memory_bytes", row["memory_bytes"])
-            if "memory_bytes" in headers and row["memory_bytes"].strip()
+            _number(path, row_number, "memory_usage", row["memory_usage"])
+            if row["memory_usage"].strip()
             else ""
         )
         if points and timestamp <= points[-1]["timestamp"]:
             raise ValueError(f"{path} timestamps must be strictly increasing")
         points.append(
-            {"timestamp": timestamp, "value": cpu, "memory_bytes": memory}
+            {"timestamp": timestamp, "cpu_usage": cpu, "memory_usage": memory}
         )
     if len(points) < 2:
         raise ValueError(f"{path} must contain at least two data rows")
@@ -256,8 +256,8 @@ def _write_trace(path, fields, google_points, added_metrics):
         for index, point in enumerate(google_points):
             row = {
                 "timestamp": point["timestamp"],
-                "value": point["value"],
-                "memory_bytes": point["memory_bytes"],
+                "cpu_usage": point["cpu_usage"],
+                "memory_usage": point["memory_usage"],
             }
             row.update(added_metrics[index])
             writer.writerow(row)

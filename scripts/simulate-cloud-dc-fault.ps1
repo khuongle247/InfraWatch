@@ -3,7 +3,22 @@ param(
     [string]$EnvironmentName,
     [ValidateSet('01', '02')]
     [string]$Node,
-    [ValidateSet('logical', 'cpu', 'disk', 'container-down')]
+    [ValidateSet(
+        'logical',
+        'cpu-workload',
+        'cpu-container',
+        'memory-workload',
+        'memory-container',
+        'log-error',
+        'http-5xx',
+        'http-latency',
+        'disk-write',
+        'network-in',
+        'log-fatal',
+        'log-anomaly',
+        'disk',
+        'container-down'
+    )]
     [string]$FailureMode,
     [ValidateRange(0, 300)]
     [int]$DurationSeconds = 0
@@ -97,8 +112,21 @@ with open("/var/tmp/infrawatch-chaos-disk-pressure.bin", "wb") as disk_file:
     os.fsync(disk_file.fileno())
 time.sleep(int(sys.argv[1]))
 '@
+    $memoryCode = @'
+import os, sys, time
+with open("/tmp/infrawatch-chaos.pid", "w") as pid_file:
+    pid_file.write(str(os.getpid()))
+memory = bytearray(205 * 1024 * 1024)
+for offset in range(0, len(memory), 4096):
+    memory[offset] = 1
+time.sleep(int(sys.argv[1]))
+'@
 
-    $pythonCode = if ($Mode -eq 'cpu') { $cpuCode } else { $diskCode }
+    $pythonCode = switch ($Mode) {
+        'cpu-container' { $cpuCode; break }
+        'memory-container' { $memoryCode; break }
+        default { $diskCode }
+    }
     & docker exec -d $ContainerName python -c $pythonCode $Duration
     if ($LASTEXITCODE -ne 0) {
         throw "Could not start the bounded $Mode fault in $ContainerName."
@@ -133,6 +161,50 @@ Path("/var/tmp/infrawatch-chaos-disk-pressure.bin").unlink(missing_ok=True)
     & docker exec $ContainerName python -c $cleanupCode
     if ($LASTEXITCODE -ne 0) {
         throw "Could not clean up the injected resource fault in $ContainerName."
+    }
+}
+
+function Start-WorkloadFault {
+    param(
+        [string]$ContainerName,
+        [string]$Mode,
+        [int]$Duration
+    )
+
+    $controlCode = @'
+import json, sys, urllib.request
+payload = json.dumps({"mode": sys.argv[1], "duration_seconds": int(sys.argv[2])}).encode()
+request = urllib.request.Request(
+    "http://127.0.0.1:8001/control/fault",
+    data=payload,
+    headers={"Content-Type": "application/json"},
+    method="POST",
+)
+with urllib.request.urlopen(request, timeout=5) as response:
+    print(response.read().decode())
+'@
+    & docker exec $ContainerName python -c $controlCode $Mode $Duration
+    if ($LASTEXITCODE -ne 0) {
+        throw "Could not start bounded workload overlay '$Mode' in $ContainerName."
+    }
+}
+
+function Stop-WorkloadFault {
+    param([string]$ContainerName)
+
+    $controlCode = @'
+import urllib.request
+request = urllib.request.Request(
+    "http://127.0.0.1:8001/control/fault/stop",
+    data=b"",
+    method="POST",
+)
+with urllib.request.urlopen(request, timeout=5) as response:
+    print(response.read().decode())
+'@
+    & docker exec $ContainerName python -c $controlCode
+    if ($LASTEXITCODE -ne 0) {
+        throw "Could not clear workload overlay in $ContainerName; it will auto-expire."
     }
 }
 
@@ -190,13 +262,28 @@ if (-not $EnvironmentName) {
     $EnvironmentName = Read-Selection -Prompt 'Moi truong (cloud/dc)' -Allowed @('cloud', 'dc') -Default 'cloud'
 }
 if (-not $Node) {
-    $Node = Read-Selection -Prompt 'Node (01/02)' -Allowed @('01', '02') -Default '01'
+    $Node = Read-Selection -Prompt 'Node (01/02)' -Allowed @('01', '02') -Default '02'
 }
 if (-not $FailureMode) {
-    $FailureMode = Read-Selection -Prompt 'Fault: logical=zone/rack, cpu, disk, container-down' -Allowed @('logical', 'cpu', 'disk', 'container-down') -Default 'container-down'
+    $FailureMode = Read-Selection -Prompt 'Chon mode workload/container/availability' -Allowed @(
+        'logical',
+        'cpu-workload',
+        'cpu-container',
+        'memory-workload',
+        'memory-container',
+        'log-error',
+        'http-5xx',
+        'http-latency',
+        'disk-write',
+        'network-in',
+        'log-fatal',
+        'log-anomaly',
+        'disk',
+        'container-down'
+    ) -Default 'container-down'
 }
 if ($DurationSeconds -eq 0) {
-    $defaultDuration = if ($FailureMode -eq 'cpu') { 210 } else { 90 }
+    $defaultDuration = if ($FailureMode -eq 'cpu-container') { 210 } else { 90 }
     $durationInput = Read-Host "Thoi gian loi, giay (60-300; mac dinh $defaultDuration)"
     if (-not [string]::IsNullOrWhiteSpace($durationInput)) {
         $parsedDuration = 0
@@ -211,6 +298,30 @@ if ($DurationSeconds -eq 0) {
 if ($DurationSeconds -lt 60) {
     throw 'DurationSeconds must be an integer from 60 through 300.'
 }
+$workloadModes = @(
+    'cpu-workload', 'memory-workload', 'log-error', 'http-5xx',
+    'http-latency', 'disk-write', 'network-in', 'log-fatal', 'log-anomaly'
+)
+if ($FailureMode -in $workloadModes -and $Node -ne '02') {
+    throw 'Workload overlays are restricted to baseline node 02. Select node 02.'
+}
+if ($EnvironmentName -eq 'cloud' -and $FailureMode -in @('log-fatal', 'log-anomaly')) {
+    throw 'log-fatal and log-anomaly modes are available only for the DC BGL dataset.'
+}
+if ($EnvironmentName -eq 'dc' -and $FailureMode -in @('http-5xx', 'http-latency', 'disk-write', 'network-in')) {
+    throw 'HTTP and NAB workload modes are available only for the Cloud dataset.'
+}
+$controlMode = switch ($FailureMode) {
+    'cpu-workload' { 'cpu'; break }
+    'memory-workload' { 'memory'; break }
+    'log-error' { 'log_error'; break }
+    'http-5xx' { 'http_5xx'; break }
+    'http-latency' { 'http_latency'; break }
+    'disk-write' { 'disk_write'; break }
+    'network-in' { 'network_in'; break }
+    'log-fatal' { 'log_fatal'; break }
+    'log-anomaly' { 'log_anomaly'; break }
+}
 
 $service = if ($EnvironmentName -eq 'cloud') { "cloud-instance-$Node" } else { "dc-node-$Node" }
 $container = "infrawatch-$service"
@@ -219,14 +330,24 @@ $faultVariable = if ($EnvironmentName -eq 'cloud') { 'CLOUD_UNAVAILABLE_ZONE' } 
 $faultLocation = if ($EnvironmentName -eq 'cloud') { "lab-zone-$Node" } else { "lab-rack-$Node" }
 $expectedAlert = switch ($FailureMode) {
     'container-down' { if ($EnvironmentName -eq 'cloud') { 'CloudSimulationServiceDown' } else { 'DCSimulationServiceDown' }; break }
-    'cpu' { if ($EnvironmentName -eq 'cloud') { 'CloudSimulationContainerHighCpu' } else { 'DCSimulationContainerHighCpu' }; break }
+    'cpu-container' { if ($EnvironmentName -eq 'cloud') { 'CloudSimulationContainerHighCpu' } else { 'DCSimulationContainerHighCpu' }; break }
+    'cpu-workload' { 'SimulationWorkloadCpuHigh'; break }
+    'memory-workload' { 'SimulationWorkloadMemoryHigh'; break }
+    'memory-container' { if ($EnvironmentName -eq 'cloud') { 'CloudSimulationContainerHighMemory' } else { 'DCSimulationContainerHighMemory' }; break }
+    'log-error' { 'SimulationWorkloadLogErrorsHigh'; break }
+    'http-5xx' { 'CloudWorkloadHttpErrorsHigh'; break }
+    'http-latency' { 'CloudWorkloadHttpLatencyHigh'; break }
+    'disk-write' { 'CloudWorkloadDiskWriteHigh'; break }
+    'network-in' { 'CloudWorkloadNetworkInHigh'; break }
+    'log-fatal' { 'DCWorkloadFatalEventsHigh'; break }
+    'log-anomaly' { 'DCWorkloadAnomaliesHigh'; break }
     'disk' { if ($EnvironmentName -eq 'cloud') { 'CloudSimulationDiskPressure' } else { 'DCSimulationDiskPressure' }; break }
     default { if ($EnvironmentName -eq 'cloud') { 'CloudZoneUnavailable' } else { 'DCRackUnavailable' } }
 }
 $runLogPath = Join-Path $env:TEMP 'infrawatch-cloud-dc-chaos.csv'
 
 if (-not (Test-Path (Join-Path $repoRoot '.env'))) {
-    throw 'Missing repository .env file. Configure Telegram settings there; this script never reads or prints its contents.'
+    throw 'Missing repository .env file. Docker Compose needs it for local configuration; this script never reads or prints its contents.'
 }
 if (-not (Get-Command docker -ErrorAction SilentlyContinue)) {
     throw 'Docker CLI was not found.'
@@ -251,7 +372,9 @@ if ($FailureMode -eq 'container-down') {
 } else {
     switch ($FailureMode) {
         'logical' { Write-Host 'Marks the selected Cloud zone/DC rack unavailable; exporter health stays up.' }
-        'cpu' { Write-Host 'Runs one bounded CPU load process inside the selected container; capped by its CPU limit.' }
+        { $_ -in $workloadModes } { Write-Host 'Applies a bounded workload-only overlay; the exporter automatically expires it and the script clears it during cleanup.' }
+        'cpu-container' { Write-Host 'Runs one bounded CPU load process inside the selected container; capped by its CPU limit.' }
+        'memory-container' { Write-Host 'Allocates at most 205 MiB in a bounded process, below the 256 MiB container limit.' }
         'disk' { Write-Host 'Writes a 64 MiB test file inside the selected container and deletes it during cleanup.' }
     }
 }
@@ -294,9 +417,13 @@ try {
             Invoke-Compose -Arguments @('up', '-d', '--no-deps', '--build', '--force-recreate', $service)
             Test-ContainerReady -ContainerName $container -Url 'http://127.0.0.1:8001/health' -UsePython
         }
-        { $_ -in 'cpu', 'disk' } {
+        { $_ -in 'cpu-container', 'memory-container', 'disk' } {
             $faultStarted = $true
             Start-ResourceFault -ContainerName $container -Mode $FailureMode -Duration $DurationSeconds
+        }
+        { $_ -in $workloadModes } {
+            $faultStarted = $true
+            Start-WorkloadFault -ContainerName $container -Mode $controlMode -Duration $DurationSeconds
         }
     }
     $faultStarted = $true
@@ -329,6 +456,8 @@ finally {
                     [Environment]::SetEnvironmentVariable($scenarioVariable, $originalScenario, 'Process')
                     [Environment]::SetEnvironmentVariable($faultVariable, $originalFaultSelector, 'Process')
                 }
+            } elseif ($FailureMode -in $workloadModes) {
+                Stop-WorkloadFault -ContainerName $container
             } else {
                 Stop-ResourceFault -ContainerName $container
             }

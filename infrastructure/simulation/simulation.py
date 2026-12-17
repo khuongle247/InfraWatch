@@ -1,11 +1,13 @@
 import bisect
 import csv
+import ipaddress
 import json
 import logging
 import math
 import os
 import signal
 import sys
+import threading
 import time
 from dataclasses import dataclass, field
 from functools import partial
@@ -14,15 +16,27 @@ from pathlib import Path
 from typing import Mapping, Sequence
 from urllib.parse import urlsplit
 
+if __package__:
+    from .baseline import load_baseline_snapshot
+else:
+    from baseline import load_baseline_snapshot
+
 
 DEFAULT_DATA_FILE = "/datasets/google-cluster/data-public/normalized.csv"
-DEFAULT_DISK_PRESSURE_FILE = "/tmp/infrawatch-chaos-disk-pressure.bin"
+DEFAULT_DISK_PRESSURE_FILE = "/var/tmp/infrawatch-chaos-disk-pressure.bin"
 MAX_REPLAY_SAMPLES = 100_000
+MAX_CONTROL_BODY_BYTES = 4096
+MIN_FAULT_DURATION_SECONDS = 15
+MAX_FAULT_DURATION_SECONDS = 300
 START_TIME = time.monotonic()
-REPLAY_METRICS = {
-    "memory_bytes": (
-        "infrawatch_simulation_workload_memory_bytes",
-        "Google Cluster aggregate workload memory in normalized bytes, not per-entity memory telemetry.",
+WORKLOAD_METRICS = {
+    "cpu_usage": (
+        "infrawatch_simulation_workload_cpu_usage",
+        "Google Cluster aggregate CPU usage in source units, not per-entity CPU telemetry.",
+    ),
+    "memory_usage": (
+        "infrawatch_simulation_workload_memory_usage",
+        "Google Cluster aggregate memory usage in source units, not bytes or per-entity memory telemetry.",
     ),
     "nab_disk_write_bytes_peak": (
         "infrawatch_simulation_nab_disk_write_bytes_peak",
@@ -69,9 +83,33 @@ REPLAY_METRICS = {
         "Average response latency parsed from OpenStack LogHub requests in this normalized replay interval.",
     ),
 }
+REPLAY_FIELDS = set(WORKLOAD_METRICS)
 PROFILE_SCENARIOS = {
     "cloud_instance": {"healthy", "instance-unavailable"},
     "dc_node": {"healthy", "node-unavailable"},
+}
+FAULT_FIELDS = {
+    "cpu": {"cpu_usage"},
+    "memory": {"memory_usage"},
+    "log_error": {"log_error_count"},
+    "http_5xx": {"http_5xx_count", "http_request_count"},
+    "http_latency": {"http_latency_seconds"},
+    "disk_write": {"nab_disk_write_bytes_peak"},
+    "network_in": {"nab_network_in_bytes_peak"},
+    "log_fatal": {"log_fatal_count"},
+    "log_anomaly": {"log_anomaly_count"},
+}
+PROFILE_FAULTS = {
+    "cloud_instance": {
+        "cpu",
+        "memory",
+        "log_error",
+        "http_5xx",
+        "http_latency",
+        "disk_write",
+        "network_in",
+    },
+    "dc_node": {"cpu", "memory", "log_error", "log_fatal", "log_anomaly"},
 }
 DOMAIN_FAULTS = {
     "cloud_instance": ("SIMULATION_ZONE", "SIMULATION_UNAVAILABLE_ZONE", "zone", "zone-unavailable"),
@@ -82,8 +120,8 @@ DOMAIN_FAULTS = {
 @dataclass(frozen=True)
 class Sample:
     timestamp: float
-    value: float
-    memory_bytes: float | None = None
+    cpu_usage: float
+    memory_usage: float | None = None
     additional_values: Mapping[str, float | None] = field(default_factory=dict)
 
 
@@ -96,12 +134,19 @@ class ReplayPosition:
 
 @dataclass(frozen=True)
 class WorkloadSnapshot:
-    value: float
-    memory_bytes: float | None = None
+    cpu_usage: float
+    memory_usage: float | None = None
     additional_values: Mapping[str, float | None] = field(default_factory=dict)
     source_timestamp: float | None = None
     sample_index: int | None = None
     eof: bool | None = None
+
+
+@dataclass(frozen=True)
+class FaultOverlay:
+    mode: str
+    values: Mapping[str, float]
+    expires_at: float
 
 
 class ReplaySeries:
@@ -118,6 +163,17 @@ class ReplaySeries:
 
         self.samples = tuple(samples)
         self.timestamps = tuple(sample.timestamp for sample in samples)
+        maxima: dict[str, float] = {}
+        for sample in samples:
+            values = {
+                "cpu_usage": sample.cpu_usage,
+                "memory_usage": sample.memory_usage,
+                **sample.additional_values,
+            }
+            for field_name, value in values.items():
+                if value is not None:
+                    maxima[field_name] = max(maxima.get(field_name, value), value)
+        self.reference_maxima = maxima
         self.speed = speed
         self.started_at = time.monotonic() if started_at is None else started_at
 
@@ -131,18 +187,17 @@ class ReplaySeries:
         samples: list[Sample] = []
         with Path(path).open(newline="", encoding="utf-8-sig") as file:
             reader = csv.DictReader(file)
-            if reader.fieldnames is None or not {"timestamp", "value"}.issubset(
+            if reader.fieldnames is None or not {"timestamp", "cpu_usage"}.issubset(
                 reader.fieldnames
             ):
                 raise ValueError(
-                    "Replay CSV must contain timestamp,value columns"
+                    "Replay CSV must contain timestamp,cpu_usage columns"
                 )
             if len(reader.fieldnames) != len(set(reader.fieldnames)):
                 raise ValueError("Replay CSV contains duplicate column names")
             unsupported_columns = set(reader.fieldnames) - {
                 "timestamp",
-                "value",
-                *REPLAY_METRICS,
+                *REPLAY_FIELDS,
             }
             if unsupported_columns:
                 raise ValueError(
@@ -158,13 +213,20 @@ class ReplaySeries:
                     )
                 try:
                     timestamp = float(row["timestamp"])
-                    value = float(row["value"])
+                    cpu_usage = float(row["cpu_usage"])
                 except (TypeError, ValueError) as error:
                     raise ValueError(
-                        f"Replay CSV line {line_number} has invalid timestamp or value"
+                        f"Replay CSV line {line_number} has invalid timestamp or cpu_usage"
                     ) from error
+                if not math.isfinite(cpu_usage) or cpu_usage < 0:
+                    raise ValueError(
+                        f"Replay CSV line {line_number} cpu_usage must be finite and non-negative"
+                    )
                 additional_values: dict[str, float | None] = {}
-                for field_name in set(reader.fieldnames) & set(REPLAY_METRICS):
+                memory_usage = None
+                for field_name in set(reader.fieldnames) & REPLAY_FIELDS:
+                    if field_name == "cpu_usage":
+                        continue
                     raw_value = row[field_name]
                     try:
                         metric_value = (
@@ -180,22 +242,20 @@ class ReplaySeries:
                         raise ValueError(
                             f"Replay CSV line {line_number} {field_name} must be finite and non-negative"
                         )
-                    additional_values[field_name] = metric_value
-                memory_bytes = additional_values.pop("memory_bytes", None)
+                    if field_name == "memory_usage":
+                        memory_usage = metric_value
+                    else:
+                        additional_values[field_name] = metric_value
                 if not math.isfinite(timestamp) or timestamp < 0:
                     raise ValueError(
                         f"Replay CSV line {line_number} timestamp must be finite and non-negative"
-                    )
-                if not math.isfinite(value) or value < 0:
-                    raise ValueError(
-                        f"Replay CSV line {line_number} value must be finite and non-negative"
                     )
                 if timestamp <= previous_timestamp:
                     raise ValueError(
                         f"Replay CSV line {line_number} timestamps must increase"
                     )
                 samples.append(
-                    Sample(timestamp, value, memory_bytes, additional_values)
+                    Sample(timestamp, cpu_usage, memory_usage, additional_values)
                 )
                 previous_timestamp = timestamp
 
@@ -221,26 +281,28 @@ class SimulationService:
         node_id: str,
         role: str,
         replay: ReplaySeries | None = None,
-        baseline_value: float | None = None,
+        baseline_values: Mapping[str, float | None] | None = None,
+        reference_maxima: Mapping[str, float] | None = None,
         profile: str = "cloud_instance",
         scenario: str = "healthy",
         fault_domain: str = "none",
         disk_pressure_file: str | Path = DEFAULT_DISK_PRESSURE_FILE,
-        baseline_memory_bytes: float | None = None,
         error: str | None = None,
         started_at: float | None = None,
     ):
         self.node_id = node_id
         self.role = role
         self.replay = replay
-        self.baseline_value = baseline_value
+        self.baseline_values = dict(baseline_values or {})
+        self.reference_maxima = dict(reference_maxima or {})
         self.profile = profile
         self.scenario = scenario
         self.fault_domain = fault_domain
         self.disk_pressure_file = Path(disk_pressure_file)
-        self.baseline_memory_bytes = baseline_memory_bytes
         self.error = error
         self.started_at = time.monotonic() if started_at is None else started_at
+        self._fault: FaultOverlay | None = None
+        self._fault_lock = threading.Lock()
 
     @property
     def available(self) -> bool:
@@ -250,25 +312,115 @@ class SimulationService:
     def entity_available(self) -> bool:
         return self.scenario == "healthy"
 
-    def snapshot(self, now: float | None = None) -> WorkloadSnapshot:
-        if not self.available:
-            raise RuntimeError(f"Simulation service unavailable: {self.error}")
+    def _base_snapshot(self, now: float | None = None) -> WorkloadSnapshot:
         if self.replay is not None:
             position = self.replay.current(now)
             return WorkloadSnapshot(
-                value=position.sample.value,
-                memory_bytes=position.sample.memory_bytes,
+                cpu_usage=position.sample.cpu_usage,
+                memory_usage=position.sample.memory_usage,
                 additional_values=position.sample.additional_values,
                 source_timestamp=position.sample.timestamp,
                 sample_index=position.index,
                 eof=position.eof,
             )
-        if self.baseline_value is None:
-            raise RuntimeError("Available baseline service has no configured value")
+        if self.baseline_values.get("cpu_usage") is None:
+            raise RuntimeError("Available baseline service has no cpu_usage snapshot")
+        additional_values = {
+            field_name: value
+            for field_name, value in self.baseline_values.items()
+            if field_name not in {"cpu_usage", "memory_usage"}
+        }
         return WorkloadSnapshot(
-            value=self.baseline_value,
-            memory_bytes=self.baseline_memory_bytes,
+            cpu_usage=self.baseline_values["cpu_usage"],
+            memory_usage=self.baseline_values.get("memory_usage"),
+            additional_values=additional_values,
         )
+
+    def snapshot(self, now: float | None = None) -> WorkloadSnapshot:
+        if not self.available:
+            raise RuntimeError(f"Simulation service unavailable: {self.error}")
+        base = self._base_snapshot(now)
+        current_time = time.monotonic() if now is None else now
+        with self._fault_lock:
+            if self._fault is None:
+                return base
+            if current_time >= self._fault.expires_at:
+                self._fault = None
+                return base
+            updated = {
+                "cpu_usage": base.cpu_usage,
+                "memory_usage": base.memory_usage,
+                **base.additional_values,
+            }
+            updated.update(self._fault.values)
+        return WorkloadSnapshot(
+            cpu_usage=updated["cpu_usage"],
+            memory_usage=updated.get("memory_usage"),
+            additional_values={
+                field_name: value
+                for field_name, value in updated.items()
+                if field_name not in {"cpu_usage", "memory_usage"}
+            },
+            source_timestamp=base.source_timestamp,
+            sample_index=base.sample_index,
+            eof=base.eof,
+        )
+
+    def start_fault(self, mode: str, duration: int) -> float:
+        if mode not in PROFILE_FAULTS.get(self.profile, set()):
+            raise ValueError(f"Fault mode {mode!r} is not valid for {self.profile}")
+        if type(duration) is not int or not (
+            MIN_FAULT_DURATION_SECONDS <= duration <= MAX_FAULT_DURATION_SECONDS
+        ):
+            raise ValueError(
+                f"Fault duration must be from {MIN_FAULT_DURATION_SECONDS} "
+                f"through {MAX_FAULT_DURATION_SECONDS} seconds"
+            )
+
+        now = time.monotonic()
+        current = self._base_snapshot(now)
+        current_values = {
+            "cpu_usage": current.cpu_usage,
+            "memory_usage": current.memory_usage,
+            **current.additional_values,
+        }
+        fields = FAULT_FIELDS[mode]
+        fault_values: dict[str, float] = {}
+        for field_name in fields:
+            reference = self.reference_maxima.get(field_name)
+            if reference is None:
+                raise ValueError(f"Fault mode {mode!r} has no reference for {field_name}")
+            current_value = current_values.get(field_name)
+            peak = max(reference, current_value or 0)
+            if field_name.endswith("_count"):
+                fault_values[field_name] = math.floor(peak) + 1
+            else:
+                fault_values[field_name] = peak + max(abs(peak) * 0.25, 1)
+
+        if mode == "http_5xx":
+            error_count = fault_values["http_5xx_count"]
+            request_reference = self.reference_maxima.get("http_request_count", 0)
+            fault_values["http_request_count"] = max(
+                request_reference, current_values.get("http_request_count") or 0, error_count
+            )
+
+        with self._fault_lock:
+            if self._fault is not None and now < self._fault.expires_at:
+                raise ValueError("A workload fault is already active on this node")
+            if self._fault is not None and now < self._fault.expires_at:
+                raise ValueError("A workload fault is already active on this node")
+            self._fault = FaultOverlay(
+                mode=mode,
+                values=fault_values,
+                expires_at=now + duration,
+            )
+        return now + duration
+
+    def stop_fault(self) -> bool:
+        with self._fault_lock:
+            was_active = self._fault is not None
+            self._fault = None
+        return was_active
 
     def health_payload(self, now: float | None = None) -> dict[str, object]:
         payload: dict[str, object] = {
@@ -280,6 +432,11 @@ class SimulationService:
             "fault_domain": self.fault_domain,
             "entity_available": self.entity_available,
         }
+        current_time = time.monotonic() if now is None else now
+        with self._fault_lock:
+            active_fault = self._fault if self._fault and current_time < self._fault.expires_at else None
+        payload["workload_fault"] = active_fault.mode if active_fault else "none"
+        payload["workload_fault_expires_at"] = active_fault.expires_at if active_fault else None
         if self.available and self.role == "replay":
             payload["eof"] = self.snapshot(now).eof
         if self.error is not None:
@@ -302,12 +459,6 @@ class SimulationService:
             "# HELP infrawatch_simulation_uptime_seconds Seconds since the exporter started.",
             "# TYPE infrawatch_simulation_uptime_seconds gauge",
             f"infrawatch_simulation_uptime_seconds {uptime:.6f}",
-            "# HELP infrawatch_simulation_workload_value Current replay or baseline workload value.",
-            "# TYPE infrawatch_simulation_workload_value gauge",
-            f"infrawatch_simulation_workload_value {snapshot.value:.12g}",
-            "# HELP infrawatch_simulation_workload_cpu_gcu Google Cluster aggregate CPU workload in normalized GCU units, not per-entity CPU telemetry.",
-            "# TYPE infrawatch_simulation_workload_cpu_gcu gauge",
-            f"infrawatch_simulation_workload_cpu_gcu {snapshot.value:.12g}",
             "# HELP infrawatch_simulation_entity_available Whether the simulated Cloud Instance or Data Center Node is available.",
             "# TYPE infrawatch_simulation_entity_available gauge",
             (
@@ -324,21 +475,13 @@ class SimulationService:
             "# TYPE infrawatch_simulation_disk_pressure_bytes gauge",
             f"infrawatch_simulation_disk_pressure_bytes {disk_pressure_bytes}",
         ]
-        if snapshot.memory_bytes is not None:
-            lines.extend(
-                [
-                    f"# HELP {REPLAY_METRICS['memory_bytes'][0]} {REPLAY_METRICS['memory_bytes'][1]}",
-                    "# TYPE infrawatch_simulation_workload_memory_bytes gauge",
-                    (
-                        "infrawatch_simulation_workload_memory_bytes "
-                        f"{snapshot.memory_bytes:.12g}"
-                    ),
-                ]
-            )
-        for field_name, (metric_name, help_text) in REPLAY_METRICS.items():
-            if field_name == "memory_bytes":
-                continue
-            metric_value = snapshot.additional_values.get(field_name)
+        snapshot_values = {
+            "cpu_usage": snapshot.cpu_usage,
+            "memory_usage": snapshot.memory_usage,
+            **snapshot.additional_values,
+        }
+        for field_name, (metric_name, help_text) in WORKLOAD_METRICS.items():
+            metric_value = snapshot_values.get(field_name)
             if metric_value is not None:
                 lines.extend(
                     [
@@ -347,6 +490,15 @@ class SimulationService:
                         f"{metric_name} {metric_value:.12g}",
                     ]
                 )
+        with self._fault_lock:
+            fault = self._fault
+        lines.extend(
+            [
+                "# HELP infrawatch_simulation_workload_fault_active Whether a bounded workload overlay is active.",
+                "# TYPE infrawatch_simulation_workload_fault_active gauge",
+                f"infrawatch_simulation_workload_fault_active {int(fault is not None and (time.monotonic() if now is None else now) < fault.expires_at)}",
+            ]
+        )
         if snapshot.source_timestamp is not None:
             lines.extend(
                 [
@@ -406,6 +558,7 @@ def load_service(environ: Mapping[str, str] | None = None) -> SimulationService:
                 node_id=node_id,
                 role=role,
                 replay=replay,
+                reference_maxima=replay.reference_maxima,
                 profile=profile,
                 scenario=scenario,
                 fault_domain=fault_domain,
@@ -415,36 +568,21 @@ def load_service(environ: Mapping[str, str] | None = None) -> SimulationService:
                 started_at=started_at,
             )
         if role == "baseline":
-            raw_value = values.get("SIMULATION_BASELINE_VALUE", "")
-            if not raw_value.strip():
-                raise ValueError("SIMULATION_BASELINE_VALUE must be configured")
-            baseline_value = float(raw_value)
-            if not math.isfinite(baseline_value) or baseline_value < 0:
-                raise ValueError(
-                    "SIMULATION_BASELINE_VALUE must be finite and non-negative"
-                )
-            raw_memory = values.get("SIMULATION_BASELINE_MEMORY_BYTES", "").strip()
-            baseline_memory_bytes = (
-                float(raw_memory) if raw_memory else None
-            )
-            if baseline_memory_bytes is not None and (
-                not math.isfinite(baseline_memory_bytes)
-                or baseline_memory_bytes < 0
-            ):
-                raise ValueError(
-                    "SIMULATION_BASELINE_MEMORY_BYTES must be finite and non-negative"
-                )
+            baseline_path = values.get("SIMULATION_DATA_FILE", "")
+            if not baseline_path.strip():
+                raise ValueError("SIMULATION_DATA_FILE must be configured for baseline")
+            snapshot = load_baseline_snapshot(baseline_path, profile)
             return SimulationService(
                 node_id=node_id,
                 role=role,
-                baseline_value=baseline_value,
+                baseline_values=snapshot.values,
+                reference_maxima=snapshot.reference_maxima,
                 profile=profile,
                 scenario=scenario,
                 fault_domain=fault_domain,
                 disk_pressure_file=values.get(
                     "SIMULATION_DISK_PRESSURE_FILE", DEFAULT_DISK_PRESSURE_FILE
                 ),
-                baseline_memory_bytes=baseline_memory_bytes,
                 started_at=started_at,
             )
         raise ValueError("SIMULATION_ROLE must be replay or baseline")
@@ -499,6 +637,58 @@ class Handler(BaseHTTPRequestHandler):
             )
             return
         self._respond(404, "Not Found\n", "text/plain; charset=utf-8")
+
+    def do_POST(self) -> None:
+        path = urlsplit(self.path).path
+        if path not in {"/control/fault", "/control/fault/stop"}:
+            self._respond(404, "Not Found\n", "text/plain; charset=utf-8")
+            return
+        try:
+            remote_address = ipaddress.ip_address(self.client_address[0])
+        except ValueError:
+            remote_address = None
+        if remote_address is None or not remote_address.is_loopback:
+            self._respond(403, "Fault control is restricted to loopback.\n", "text/plain; charset=utf-8")
+            return
+
+        if path == "/control/fault/stop":
+            stopped = self.service.stop_fault()
+            self._respond(
+                200,
+                json.dumps({"stopped": stopped}) + "\n",
+                "application/json; charset=utf-8",
+            )
+            return
+
+        content_length = self.headers.get("Content-Length")
+        try:
+            body_length = int(content_length) if content_length is not None else -1
+        except ValueError:
+            body_length = -1
+        if body_length < 0 or body_length > MAX_CONTROL_BODY_BYTES:
+            self._respond(400, "Invalid fault request body size.\n", "text/plain; charset=utf-8")
+            return
+        try:
+            payload = json.loads(self.rfile.read(body_length))
+            if not isinstance(payload, dict) or set(payload) != {"mode", "duration_seconds"}:
+                raise ValueError("Request must contain mode and duration_seconds only")
+            mode = payload["mode"]
+            duration = payload["duration_seconds"]
+            if not isinstance(mode, str):
+                raise ValueError("mode must be a string")
+            expiry = self.service.start_fault(mode, duration)
+        except (json.JSONDecodeError, UnicodeDecodeError, ValueError) as error:
+            self._respond(
+                400,
+                json.dumps({"error": str(error)}) + "\n",
+                "application/json; charset=utf-8",
+            )
+            return
+        self._respond(
+            202,
+            json.dumps({"mode": mode, "expires_at_monotonic": expiry}) + "\n",
+            "application/json; charset=utf-8",
+        )
 
     def log_message(self, format: str, *args: object) -> None:
         logging.info("%s - %s", self.address_string(), format % args)
