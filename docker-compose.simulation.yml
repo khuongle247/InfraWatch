@@ -61,8 +61,9 @@ services:
       SIMULATION_ZONE: lab-zone-02
       SIMULATION_UNAVAILABLE_ZONE: ${CLOUD_UNAVAILABLE_ZONE:-}
       SIMULATION_ROLE: baseline
-      SIMULATION_BASELINE_VALUE: ${SIMULATION_BASELINE_VALUE:-}
-      SIMULATION_BASELINE_MEMORY_BYTES: ${SIMULATION_BASELINE_MEMORY_BYTES:-}
+      SIMULATION_DATA_FILE: /datasets/cloud/cloud.csv
+    volumes:
+      - ./datasets/cloud:/datasets/cloud:ro
     labels:
       <<: *common-labels
       environment: cloud
@@ -109,8 +110,9 @@ services:
       SIMULATION_RACK: lab-rack-02
       SIMULATION_UNAVAILABLE_RACK: ${DC_UNAVAILABLE_RACK:-}
       SIMULATION_ROLE: baseline
-      SIMULATION_BASELINE_VALUE: ${SIMULATION_BASELINE_VALUE:-}
-      SIMULATION_BASELINE_MEMORY_BYTES: ${SIMULATION_BASELINE_MEMORY_BYTES:-}
+      SIMULATION_DATA_FILE: /datasets/dc/dc.csv
+    volumes:
+      - ./datasets/dc:/datasets/dc:ro
     labels:
       <<: *common-labels
       environment: dc
