@@ -1,9 +1,14 @@
 from datetime import datetime
 from typing import Optional
 from uuid import UUID
-from pydantic import BaseModel, ConfigDict, Field
+
+from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator
+
+from .alert import AlertHistoryResponse
 from .common import UTCDateTime
+from .container import ContainerItem
 from .enums import ServiceProtocol, ServiceStatus
+from .node import NodeSummary
 
 
 # --- services ---
@@ -57,11 +62,63 @@ class ServiceContainerLink(BaseModel):
 
     model_config = ConfigDict(from_attributes=True)
 
+
+SERVICE_LIST_SORT_FIELDS = {"name", "status", "created_at"}
+
+
+class ServiceListQuery(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    page: int = Field(1, ge=1)
+    page_size: int = Field(20, ge=1, le=100)
+    environment_id: str | None = Field(None, description="Comma-separated environment UUIDs.")
+    status: str | None = Field(None, description="Comma-separated ServiceStatus values.")
+    protocol: str | None = Field(None, description="Comma-separated ServiceProtocol values.")
+    q: str | None = Field(None, description="Case-insensitive substring of the name or endpoint URL.")
+    sort: str = Field(
+        "name",
+        description="Sort by name, status, or created_at. Separate fields with commas and prefix '-' for descending order.",
+    )
+
+    @field_validator("environment_id", "status", "protocol", "sort")
+    @classmethod
+    def validate_filter_or_sort(cls, value: str | None, info: ValidationInfo) -> str | None:
+        # Import lazily because the query parser's API exceptions also import schemas.
+        from app.core.exceptions import AppValidationError
+        from app.utils.query_parser import parse_enum_list, parse_uuid_list, validate_sort_param
+
+        if value is None:
+            return None
+        try:
+            match info.field_name:
+                case "environment_id":
+                    parse_uuid_list(value)
+                case "status":
+                    parse_enum_list(value, ServiceStatus, "status")
+                case "protocol":
+                    parse_enum_list(value, ServiceProtocol, "protocol")
+                case "sort":
+                    validate_sort_param(value, SERVICE_LIST_SORT_FIELDS)
+        except AppValidationError as exc:
+            issue = exc.details[0]["issue"] if exc.details else exc.message
+            raise ValueError(issue) from exc
+        return value
+
+
 class ServiceItem(ServiceBase):
     model_config = ConfigDict(from_attributes=True)
 
     id: UUID
     environment_id: UUID
     status: ServiceStatus
+    open_alert_count: int | None = Field(
+        None, ge=0, description="Number of open alerts, or null when the alert source is unavailable."
+    )
     created_at: UTCDateTime
     updated_at: UTCDateTime
+
+
+class ServiceDetail(ServiceItem):
+    nodes: list[NodeSummary] = Field(default_factory=list)
+    containers: list[ContainerItem] = Field(default_factory=list)
+    alerts: list[AlertHistoryResponse] = Field(default_factory=list)
