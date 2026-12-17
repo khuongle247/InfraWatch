@@ -91,6 +91,11 @@ def _send_webhook_or_skip(
         WEBHOOK_PATH, json=payload, headers=_webhook_headers()
     )
     _skip_if_route_unimplemented(res, f"POST {WEBHOOK_PATH}")
+    if res.status_code == 401:
+        pytest.skip(
+            "Blocked: POST /api/v1/webhooks/alertmanager trả HTTP 401 UNAUTHORIZED — "
+            "cần cấu hình WEBHOOK_TOKEN khớp với ALERTMANAGER_WEBHOOK_TOKEN trên Backend."
+        )
     assert res.status_code in (200, 201, 202), (
         f"POST {WEBHOOK_PATH} thất bại ({res.status_code}): {res.text}"
     )
@@ -471,8 +476,8 @@ def test_alert_resolved_webhook_does_not_auto_close_incident(
 
 
 @pytest.mark.api
-def test_incidents_and_webhook_negative_validation(backend_client: httpx.Client):
-    """TC-API-06, TC-INC-04..06: Kiểm tra 404/422 khi sai ID và 400/422 khi sai payload webhook."""
+def test_incidents_negative_validation(backend_client: httpx.Client):
+    """TC-API-06, TC-INC-04..06: Kiểm tra 404/422 khi truyền Incident ID không hợp lệ hoặc không tồn tại."""
     # Xác nhận route incidents đã mount trước khi kiểm thử ID không tồn tại (tránh false-positive 404)
     _fetch_incidents_or_skip(backend_client, page_size=5)
 
@@ -488,12 +493,21 @@ def test_incidents_and_webhook_negative_validation(backend_client: httpx.Client)
         f"Kỳ vọng 404 cho UUID không tồn tại, nhận {missing_uuid_res.status_code}"
     )
 
+
+@pytest.mark.api
+def test_webhook_negative_validation(backend_client: httpx.Client):
+    """TC-API-05, TC-INC-01: Kiểm tra POST /webhooks/alertmanager trả 400/422 với payload sai (tách khỏi /incidents)."""
     bad_webhook_res = backend_client.post(
         WEBHOOK_PATH,
         json={"invalid_field": "missing_alerts_list"},
         headers=_webhook_headers(),
     )
     _skip_if_route_unimplemented(bad_webhook_res, f"POST {WEBHOOK_PATH}")
+    if bad_webhook_res.status_code == 401:
+        pytest.skip(
+            "Blocked: POST /api/v1/webhooks/alertmanager trả HTTP 401 UNAUTHORIZED — "
+            "cần cấu hình WEBHOOK_TOKEN khớp với ALERTMANAGER_WEBHOOK_TOKEN trên Backend."
+        )
     _assert_no_traceback(bad_webhook_res)
     assert bad_webhook_res.status_code in (400, 422), (
         f"Webhook payload sai phải trả 400/422 thay vì {bad_webhook_res.status_code}: {bad_webhook_res.text}"
