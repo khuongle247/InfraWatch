@@ -1,60 +1,3 @@
-import asyncio
-from collections import Counter, defaultdict
-from collections.abc import Sequence
-from uuid import UUID
-
-from httpx import AsyncClient, HTTPError, InvalidURL
-from pydantic import BaseModel, TypeAdapter
-from sqlalchemy import or_, select
-from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import Session
-
-from app.core.config import settings
-from app.core.exceptions import ResourceNotFoundError
-from app.models.alert import AlertHistory
-from app.models.infrastructure import Service
-from app.schemas.alert import AlertHistoryResponse
-from app.schemas.common import WarningItem
-from app.schemas.container import ContainerItem
-from app.schemas.enums import ContainerStatus, ServiceProtocol, ServiceStatus
-from app.schemas.node import NodeSummary
-from app.schemas.service import ServiceDetail, ServiceItem
-from app.services.node_service import InventoryPage, named_item, paginate, select_inventory_rows
-from app.services.node_telemetry import NodeTelemetry, PrometheusClient, environment_label
-from app.services.service_telemetry import (
-    ServiceHealth, get_service_health, service_environment_labels, service_inventory_options,
-)
-
-
-class _OpenAlert(BaseModel):
-    labels: dict[str, str]
-
-
-_OPEN_ALERTS = TypeAdapter(list[_OpenAlert])
-
-
-async def _get_open_alerts() -> list[_OpenAlert] | None:
-    try:
-        async with AsyncClient(timeout=5.0) as client:
-            response = await client.get(f"{settings.ALERTMANAGER_URL.rstrip('/')}/api/v2/alerts")
-            response.raise_for_status()
-        return _OPEN_ALERTS.validate_json(response.content)
-    except (HTTPError, InvalidURL, TimeoutError, ValueError):
-        return None
-
-
-def _count_service_alerts(services: Sequence[Service], alerts: list[_OpenAlert]) -> Counter[str]:
-    scopes_by_id = {str(service.id): service_environment_labels(service) for service in services}
-    ids_by_name: dict[tuple[str, str], set[str]] = defaultdict(set)
-    for service in services:
-        service_id = str(service.id)
-        for scope in scopes_by_id[service_id]:
-            ids_by_name[scope, service.name].add(service_id)
-
-    counts: Counter[str] = Counter()
-    for alert in alerts:
-        scope = environment_label(alert.labels)
-        if service_id := alert.labels.get("service_id", "").casefold():
             if service_id in scopes_by_id and (not scope or scope in scopes_by_id[service_id]):
                 counts[service_id] += 1
         else:
@@ -137,7 +80,7 @@ class ServiceInventory:
         health, counts, warnings = await self._monitor_services(services)
         service, status = health.rows[0]
         nodes = [
-            named_item(NodeSummary, node, health.node_statuses[node.id])
+            named_item(ServiceNodeSummary, node, health.node_statuses[node.id])
             for node in sorted(service.nodes, key=lambda node: node.node_id)
             if node.deleted_at is None
         ]
