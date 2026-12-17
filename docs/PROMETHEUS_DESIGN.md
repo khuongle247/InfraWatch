@@ -68,9 +68,9 @@ Chín scrape jobs được định nghĩa trong `infrastructure/prometheus/prome
 
 | Tín hiệu | Metric | Ý nghĩa |
 |---|---|---|
-| Workload CPU tương thích | `infrawatch_simulation_workload_value` | Giá trị CPU workload hiện tại, giữ lại cho truy vấn cũ |
-| Workload CPU Google Cluster | `infrawatch_simulation_workload_cpu_gcu` | CPU workload tổng hợp cấp cell theo GCU chuẩn hóa; không phải CPU đo trên instance/node cụ thể |
-| Workload RAM Google Cluster | `infrawatch_simulation_workload_memory_bytes` | RAM workload tổng hợp cấp cell theo byte chuẩn hóa; chỉ có khi replay CSV chứa `memory_bytes`, không phải RAM đo trên instance/node cụ thể |
+| Workload CPU Google Cluster | `infrawatch_simulation_workload_cpu_usage` | CPU workload tổng hợp cấp cell theo source units; không phải CPU đo trên instance/node cụ thể |
+| Workload RAM Google Cluster | `infrawatch_simulation_workload_memory_usage` | RAM workload tổng hợp cấp cell theo source units; không phải bytes hay RAM đo trên instance/node cụ thể |
+| Workload log/HTTP/NAB | `infrawatch_simulation_*` | Counters/gauges theo bucket của dataset lịch sử; không phải log, HTTP traffic hoặc throughput live |
 | Trạng thái entity | `infrawatch_simulation_entity_available` | `1` healthy hoặc `0` unavailable theo kịch bản mô phỏng; có thêm labels `scenario`, `fault_domain` cùng topology |
 | Scenario hiện tại | `infrawatch_simulation_scenario_info` | Metric one-hot với `healthy`, `instance-unavailable`, `node-unavailable`, `zone-unavailable` hoặc `rack-unavailable` |
 | Disk test file | `infrawatch_simulation_disk_pressure_bytes` | Bytes của file thử nghiệm có giới hạn trong container; không phải tổng disk của container/host |
@@ -111,6 +111,15 @@ resource trên host Compose, không phải tài nguyên của Cloud thật hoặ
 | `DCSimulationContainerHighMemory` | DC simulation working set `> 192 MiB` | `> 192 MiB` | `30s` | `warning` | `resource` | 75% of 256 MiB container limit |
 | `CloudSimulationDiskPressure` | `infrawatch_simulation_disk_pressure_bytes{environment="cloud"} > 33554432` | `> 32 MiB` | `30s` | `warning` | `resource` | Bounded scratch-file test only |
 | `DCSimulationDiskPressure` | `infrawatch_simulation_disk_pressure_bytes{environment="dc"} > 33554432` | `> 32 MiB` | `30s` | `warning` | `resource` | Bounded scratch-file test only |
+| `SimulationWorkloadCpuHigh` | Workload CPU > domain maximum normal reference | Cloud `> 3967.06189156`; DC `> 4585.47689152` source units | `30s` | `warning` | `workload` | All 287 Google samples are reference |
+| `SimulationWorkloadMemoryHigh` | Workload memory > domain maximum normal reference | Cloud `> 2812.87496662`; DC `> 3462.8265295` source units | `30s` | `warning` | `workload` | All 287 Google samples are reference; source units, not bytes |
+| `SimulationWorkloadLogErrorsHigh` | Log error count > normal maximum | Cloud `> 0`; DC `> 39` per bucket | `30s` | `warning` | `workload` | DC normal reference excludes BGL anomaly-labeled buckets |
+| `CloudWorkloadDiskWriteHigh` | NAB disk-write peak > Cloud reference maximum | `> 547457000` | `30s` | `warning` | `workload` | Not disk-capacity pressure |
+| `CloudWorkloadNetworkInHigh` | NAB network-in peak > Cloud reference maximum | `> 245126000` | `30s` | `warning` | `workload` | Not live host throughput |
+| `CloudWorkloadHttpErrorsHigh` | 4xx count `> 1` or 5xx count `> 0`, and request count `> 0` | Per replay bucket | `30s` | `warning` | `workload` | Cloud OpenStack LogHub |
+| `CloudWorkloadHttpLatencyHigh` | Historical HTTP latency > Cloud reference maximum | `> 0.5021981s` | `30s` | `warning` | `workload` | Not Blackbox probe latency |
+| `DCWorkloadFatalEventsHigh` | BGL fatal count > normal maximum | `> 15` per bucket | `30s` | `warning` | `workload` | Normal reference excludes anomaly-labeled buckets |
+| `DCWorkloadAnomaliesHigh` | BGL anomaly label count | `> 0` | `30s` | `warning` | `workload` | Known positive labels, not normal reference |
 
 ### 3.2. Container Alerts (`infrastructure/prometheus/rules/container_alerts.yml`)
 
@@ -165,7 +174,7 @@ resource trên host Compose, không phải tài nguyên của Cloud thật hoặ
 | `infrastructure/prometheus/blackbox.yml` | Cấu hình module kiểm tra `http_2xx` và `tcp_connect` |
 | `infrastructure/prometheus/prometheus.yml` | Định nghĩa 9 scrape jobs và target labels chuẩn hóa |
 | `infrastructure/prometheus/rules/host_alerts.yml` | 10 alert rules cho Node Exporter/target health và tài nguyên host, cùng freshness recording rules |
-| `infrastructure/prometheus/rules/simulation_alerts.yml` | Cloud Instance và DC Node logic availability alerts, cách ly bởi `simulation=true` |
+| `infrastructure/prometheus/rules/simulation_alerts.yml` | Cloud/DC availability, container-resource, and workload alerts, isolated by `simulation=true` |
 | `infrastructure/prometheus/rules/container_alerts.yml` | 3 quy tắc cảnh báo cho Docker Container |
 | `infrastructure/prometheus/rules/blackbox_alerts.yml` | 2 quy tắc cảnh báo cho HTTP/TCP Endpoints |
 | `infrastructure/alertmanager/alertmanager.yml.example` | Template cấu hình Alertmanager (sử dụng biến môi trường, không hardcode token) |
