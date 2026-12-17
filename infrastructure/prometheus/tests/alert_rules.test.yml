@@ -62,8 +62,8 @@ tests:
               cluster: infrawatch-lab
               node_id: monitoring-vm-01
             exp_annotations:
-              summary: "Scrape target cadvisor DOWN [local]"
-              description: "Prometheus không scrape được cadvisor:8080 của job cadvisor trong 30 giây."
+              summary: "Prometheus không thu thập được dữ liệu từ cadvisor [local]"
+              description: "Prometheus không thể thu thập dữ liệu từ cadvisor:8080 thuộc job cadvisor trong 30 giây."
       - eval_time: 6m
         alertname: NodeDown
         exp_alerts:
@@ -79,7 +79,7 @@ tests:
               provider: local-virtualization
               hostname: InfraWatch-server
             exp_annotations:
-              summary: "Node monitoring-vm-01 DOWN [local]"
+              summary: "Node monitoring-vm-01 không phản hồi [local]"
               description: "Target node-exporter:9100 trong môi trường local không phản hồi trong 30 giây."
       - eval_time: 6m
         alertname: HostHighCpuUsageWarning
@@ -109,7 +109,7 @@ tests:
               cluster: infrawatch-lab
               node_id: monitoring-vm-01
             exp_annotations:
-              summary: "CPU Critical trên node-exporter:9100 [local]"
+              summary: "CPU ở mức nghiêm trọng trên node-exporter:9100 [local]"
               description: "Máy chủ node-exporter:9100 (instance: node-exporter:9100) CPU sử dụng vượt quá 90% trong 30 giây."
       - eval_time: 6m
         alertname: HostHighMemoryUsageWarning
@@ -145,7 +145,7 @@ tests:
               provider: local-virtualization
               hostname: InfraWatch-server
             exp_annotations:
-              summary: "RAM Critical trên node-exporter:9100 [local]"
+              summary: "RAM ở mức nghiêm trọng trên node-exporter:9100 [local]"
               description: "Máy chủ node-exporter:9100 RAM sử dụng vượt quá 95% trong 30 giây."
       - eval_time: 6m
         alertname: HostDiskSpaceFillingWarning
@@ -207,7 +207,7 @@ tests:
               device: eth0
             exp_annotations:
               summary: "Lưu lượng mạng nhận cao trên node-exporter:9100 [local]"
-              description: "Interface mạng trên node-exporter:9100 nhận dữ liệu vượt quá 100 MB/s trong 120 giây."
+              description: "Giao diện mạng trên node-exporter:9100 nhận dữ liệu vượt quá 100 MB/s trong 120 giây."
       - eval_time: 6m
         alertname: ContainerHighCpuUsage
         exp_alerts:
@@ -257,7 +257,7 @@ tests:
               service_name: infrawatch-backend
             exp_annotations:
               summary: "ContainerDown trên infrawatch-backend"
-              description: "Container infrawatch-backend mất heartbeat hơn 25 giây; điều kiện này được duy trì thêm 30 giây trước khi cảnh báo."
+              description: "Container infrawatch-backend không gửi tín hiệu hoạt động trong hơn 25 giây; điều kiện này được duy trì thêm 30 giây trước khi cảnh báo."
       - eval_time: 7m
         alertname: ContainerDown
         exp_alerts: []
@@ -278,8 +278,8 @@ tests:
               node_id: monitoring-vm-01
               service_name: infrawatch-grafana
             exp_annotations:
-              summary: "Endpoint http://grafana:3000/api/health DOWN [local]"
-              description: "Dịch vụ infrawatch-grafana (http://grafana:3000/api/health) không phản hồi kiểm tra sức khỏe trong 30 giây."
+              summary: "Endpoint http://grafana:3000/api/health không phản hồi [local]"
+              description: "Dịch vụ infrawatch-grafana (http://grafana:3000/api/health) không phản hồi phép kiểm tra tình trạng trong 30 giây."
       - eval_time: 15s
         alertname: BlackboxHighLatency
         exp_alerts: []
@@ -297,8 +297,8 @@ tests:
               node_id: monitoring-vm-01
               service_name: infrawatch-slow-demo
             exp_annotations:
-              summary: "Độ trễ probe cao trên http://slow.example/health"
-              description: "Thời gian phản hồi endpoint http://slow.example/health vượt quá 2 giây trong 60 giây."
+              summary: "Độ trễ kiểm tra endpoint cao trên http://slow.example/health"
+              description: "Thời gian phản hồi của endpoint http://slow.example/health vượt quá 2 giây trong 60 giây."
 
   - interval: 15s
     input_series:
@@ -348,8 +348,8 @@ tests:
               cluster: infrawatch-lab
               node_id: monitoring-vm-01
             exp_annotations:
-              summary: "Metrics cpu stale trên monitoring-vm-01 [local]"
-              description: "Các metrics cpu của node-exporter-local (node-exporter:9100) không được cập nhật trong 30 giây."
+              summary: "Số liệu cpu không được cập nhật trên monitoring-vm-01 [local]"
+              description: "Các số liệu cpu của job node-exporter-local (node-exporter:9100) không được cập nhật trong 30 giây."
           - exp_labels:
               severity: warning
               alert_class: monitoring_health
@@ -361,8 +361,8 @@ tests:
               cluster: infrawatch-lab
               node_id: monitoring-vm-01
             exp_annotations:
-              summary: "Metrics memory stale trên monitoring-vm-01 [local]"
-              description: "Các metrics memory của node-exporter-local (node-exporter:9100) không được cập nhật trong 30 giây."
+              summary: "Số liệu memory không được cập nhật trên monitoring-vm-01 [local]"
+              description: "Các số liệu memory của job node-exporter-local (node-exporter:9100) không được cập nhật trong 30 giây."
           - exp_labels:
               severity: warning
               alert_class: monitoring_health
@@ -374,5 +374,5 @@ tests:
               cluster: infrawatch-lab
               node_id: monitoring-vm-01
             exp_annotations:
-              summary: "Metrics filesystem stale trên monitoring-vm-01 [local]"
-              description: "Các metrics filesystem của node-exporter-local (node-exporter:9100) không được cập nhật trong 30 giây."
+              summary: "Số liệu filesystem không được cập nhật trên monitoring-vm-01 [local]"
+              description: "Các số liệu filesystem của job node-exporter-local (node-exporter:9100) không được cập nhật trong 30 giây."

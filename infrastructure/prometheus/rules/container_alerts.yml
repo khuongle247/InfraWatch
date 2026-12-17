@@ -51,4 +51,4 @@ groups:
           alert_class: availability
         annotations:
           summary: "ContainerDown trên {{ $labels.name }}"
-          description: "Container {{ $labels.name }} mất heartbeat hơn 25 giây; điều kiện này được duy trì thêm 30 giây trước khi cảnh báo."
+          description: "Container {{ $labels.name }} không gửi tín hiệu hoạt động trong hơn 25 giây; điều kiện này được duy trì thêm 30 giây trước khi cảnh báo."

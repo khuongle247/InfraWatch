@@ -80,8 +80,8 @@ tests:
               site: lab-site-01
               zone: lab-zone-01
             exp_annotations:
-              summary: "Cloud Instance cloud-instance-01 unavailable [lab-region-01/lab-zone-01]"
-              description: "Cloud Instance logic cloud-instance-01 in simulated vmware-lab region lab-region-01 zone lab-zone-01 is unavailable. Exporter scrape health is tracked separately."
+              summary: "Cloud Instance cloud-instance-01 không khả dụng [lab-region-01/lab-zone-01]"
+              description: "Cloud Instance logic cloud-instance-01 tại vùng lab-region-01, zone lab-zone-01 của vmware-lab đang được mô phỏng là không khả dụng. Tình trạng scrape của exporter được theo dõi riêng."
       - eval_time: 1m
         alertname: DCNodeUnavailable
         exp_alerts:
@@ -104,8 +104,8 @@ tests:
               simulation: "true"
               site: lab-site-01
             exp_annotations:
-              summary: "DC Node dc-node-02 unavailable [lab-dc-01/lab-rack-02]"
-              description: "Data Center node logic dc-node-02 in simulated lab-dc-01 rack lab-rack-02 is unavailable. Exporter scrape health is tracked separately."
+              summary: "DC Node dc-node-02 không khả dụng [lab-dc-01/lab-rack-02]"
+              description: "DC Node logic dc-node-02 tại Data Center lab-dc-01, rack lab-rack-02 đang được mô phỏng là không khả dụng. Tình trạng scrape của exporter được theo dõi riêng."
 
   - interval: 15s
     input_series:
@@ -134,8 +134,8 @@ tests:
               simulation: "true"
               zone: lab-zone-01
             exp_annotations:
-              summary: "Cloud zone lab-zone-01 unavailable [lab-region-01]"
-              description: "Simulated Cloud zone lab-zone-01 in region lab-region-01 is unavailable. Exporter scrape health is tracked separately."
+              summary: "Cloud zone lab-zone-01 không khả dụng [lab-region-01]"
+              description: "Cloud zone lab-zone-01 thuộc region lab-region-01 đang được mô phỏng là không khả dụng. Tình trạng scrape của exporter được theo dõi riêng."
       - eval_time: 1m
         alertname: DCRackUnavailable
         exp_alerts:
@@ -152,8 +152,8 @@ tests:
               severity: critical
               simulation: "true"
             exp_annotations:
-              summary: "DC rack lab-rack-01 unavailable [lab-dc-01]"
-              description: "Simulated Data Center rack lab-rack-01 in DC lab-dc-01 is unavailable. Exporter scrape health is tracked separately."
+              summary: "DC rack lab-rack-01 không khả dụng [lab-dc-01]"
+              description: "Rack lab-rack-01 thuộc Data Center lab-dc-01 đang được mô phỏng là không khả dụng. Tình trạng scrape của exporter được theo dõi riêng."
 
   - interval: 15s
     input_series:
@@ -182,8 +182,8 @@ tests:
               simulation: "true"
               zone: lab-zone-01
             exp_annotations:
-              summary: "Cloud Instance service cloud-instance-01 is not responding [lab-region-01/lab-zone-01]"
-              description: "Blackbox probe to http://cloud-instance-01:8001/health has failed for 30 seconds. This indicates the simulated service endpoint is down; it does not represent a real cloud-provider outage."
+              summary: "Dịch vụ Cloud Instance cloud-instance-01 không phản hồi [lab-region-01/lab-zone-01]"
+              description: "Blackbox probe tới http://cloud-instance-01:8001/health thất bại liên tục trong 30 giây. Đây là endpoint dịch vụ mô phỏng bị gián đoạn, không phải sự cố của nhà cung cấp Cloud thực tế."
       - eval_time: 1m
         alertname: DCSimulationServiceDown
         exp_alerts:
@@ -200,8 +200,8 @@ tests:
               severity: critical
               simulation: "true"
             exp_annotations:
-              summary: "DC Node service dc-node-02 is not responding [lab-dc-01/lab-rack-02]"
-              description: "Blackbox probe to http://dc-node-02:8001/health has failed for 30 seconds. This indicates the simulated service endpoint is down; it does not represent a physical rack or facility outage."
+              summary: "Dịch vụ DC Node dc-node-02 không phản hồi [lab-dc-01/lab-rack-02]"
+              description: "Blackbox probe tới http://dc-node-02:8001/health thất bại liên tục trong 30 giây. Đây là endpoint dịch vụ mô phỏng bị gián đoạn, không phải sự cố rack hoặc cơ sở vật lý."
 
   - interval: 15s
     input_series:
@@ -249,8 +249,8 @@ tests:
               simulation: "true"
               zone: lab-zone-01
             exp_annotations:
-              summary: "Cloud simulation container cloud-instance-01 CPU usage is high"
-              description: "Container CPU usage is above 0.4 core (80% of its 0.5-core limit) for 30 seconds in lab-region-01/lab-zone-01."
+              summary: "Container mô phỏng Cloud cloud-instance-01 sử dụng CPU cao"
+              description: "Container sử dụng CPU vượt 0,4 core (80% giới hạn 0,5 core) liên tục trong 30 giây tại lab-region-01/lab-zone-01."
       - eval_time: 2m
         alertname: DCSimulationContainerHighCpu
         exp_alerts:
@@ -270,8 +270,8 @@ tests:
               severity: warning
               simulation: "true"
             exp_annotations:
-              summary: "DC simulation container dc-node-02 CPU usage is high"
-              description: "Container CPU usage is above 0.4 core (80% of its 0.5-core limit) for 30 seconds in lab-dc-01/lab-rack-02."
+              summary: "Container mô phỏng DC dc-node-02 sử dụng CPU cao"
+              description: "Container sử dụng CPU vượt 0,4 core (80% giới hạn 0,5 core) liên tục trong 30 giây tại lab-dc-01/lab-rack-02."
       - eval_time: 1m
         alertname: CloudSimulationContainerHighMemory
         exp_alerts:
@@ -291,8 +291,8 @@ tests:
               simulation: "true"
               zone: lab-zone-01
             exp_annotations:
-              summary: "Cloud simulation container cloud-instance-01 memory usage is high"
-              description: "Container memory is above 192 MiB (75% of its 256 MiB limit) in lab-region-01/lab-zone-01."
+              summary: "Container mô phỏng Cloud cloud-instance-01 sử dụng RAM cao"
+              description: "RAM container vượt 192 MiB (75% giới hạn 256 MiB) tại lab-region-01/lab-zone-01."
       - eval_time: 1m
         alertname: DCSimulationContainerHighMemory
         exp_alerts:
@@ -312,8 +312,8 @@ tests:
               severity: warning
               simulation: "true"
             exp_annotations:
-              summary: "DC simulation container dc-node-02 memory usage is high"
-              description: "Container memory is above 192 MiB (75% of its 256 MiB limit) in lab-dc-01/lab-rack-02."
+              summary: "Container mô phỏng DC dc-node-02 sử dụng RAM cao"
+              description: "RAM container vượt 192 MiB (75% giới hạn 256 MiB) tại lab-dc-01/lab-rack-02."
       - eval_time: 1m
         alertname: CloudSimulationDiskPressure
         exp_alerts:
@@ -331,8 +331,8 @@ tests:
               simulation: "true"
               zone: lab-zone-01
             exp_annotations:
-              summary: "Cloud simulation disk pressure on cloud-instance-01"
-              description: "The bounded test file in lab-region-01/lab-zone-01 exceeds 32 MiB. This is a container-local disk-write exercise, not a full host-disk condition."
+              summary: "Container mô phỏng Cloud cloud-instance-01 ghi file kiểm thử vượt ngưỡng"
+              description: "File kiểm thử có giới hạn tại lab-region-01/lab-zone-01 vượt 32 MiB. Đây là bài diễn tập ghi đĩa trong container, không phản ánh tình trạng đầy ổ đĩa của máy chủ."
       - eval_time: 1m
         alertname: DCSimulationDiskPressure
         exp_alerts:
@@ -350,5 +350,5 @@ tests:
               severity: warning
               simulation: "true"
             exp_annotations:
-              summary: "DC simulation disk pressure on dc-node-02"
-              description: "The bounded test file in lab-dc-01/lab-rack-02 exceeds 32 MiB. This is a container-local disk-write exercise, not a full host-disk condition."
+              summary: "Container mô phỏng DC dc-node-02 ghi file kiểm thử vượt ngưỡng"
+              description: "File kiểm thử có giới hạn tại lab-dc-01/lab-rack-02 vượt 32 MiB. Đây là bài diễn tập ghi đĩa trong container, không phản ánh tình trạng đầy ổ đĩa của máy chủ."

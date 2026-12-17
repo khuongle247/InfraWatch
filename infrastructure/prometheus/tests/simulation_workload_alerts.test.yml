@@ -1,0 +1,255 @@
+rule_files:
+  - ../rules/simulation_alerts.yml
+
+evaluation_interval: 15s
+
+tests:
+  - interval: 15s
+    input_series:
+      - series: 'infrawatch_simulation_workload_cpu_usage{simulation="true",environment="cloud",node_id="cloud-instance-02",service_name="cloud-instance-02"}'
+        values: '3967.06189156+0x10'
+      - series: 'infrawatch_simulation_workload_cpu_usage{simulation="true",environment="dc",node_id="dc-node-02",service_name="dc-node-02"}'
+        values: '4585.47689152+0x10'
+      - series: 'infrawatch_simulation_workload_memory_usage{simulation="true",environment="cloud",node_id="cloud-instance-02",service_name="cloud-instance-02"}'
+        values: '2812.87496662+0x10'
+      - series: 'infrawatch_simulation_workload_memory_usage{simulation="true",environment="dc",node_id="dc-node-02",service_name="dc-node-02"}'
+        values: '3462.8265295+0x10'
+      - series: 'infrawatch_simulation_loghub_error_count{simulation="true",environment="cloud",node_id="cloud-instance-02",service_name="cloud-instance-02"}'
+        values: '0+0x10'
+      - series: 'infrawatch_simulation_loghub_error_count{simulation="true",environment="dc",node_id="dc-node-02",service_name="dc-node-02"}'
+        values: '39+0x10'
+      - series: 'infrawatch_simulation_nab_disk_write_bytes_peak{simulation="true",environment="cloud",node_id="cloud-instance-02",service_name="cloud-instance-02"}'
+        values: '547457000+0x10'
+      - series: 'infrawatch_simulation_nab_network_in_bytes_peak{simulation="true",environment="cloud",node_id="cloud-instance-02",service_name="cloud-instance-02"}'
+        values: '245126000+0x10'
+      - series: 'infrawatch_simulation_loghub_http_4xx_count{simulation="true",environment="cloud",node_id="cloud-instance-02",service_name="cloud-instance-02"}'
+        values: '1+0x10'
+      - series: 'infrawatch_simulation_loghub_http_5xx_count{simulation="true",environment="cloud",node_id="cloud-instance-02",service_name="cloud-instance-02"}'
+        values: '0+0x10'
+      - series: 'infrawatch_simulation_loghub_http_request_count{simulation="true",environment="cloud",node_id="cloud-instance-02",service_name="cloud-instance-02"}'
+        values: '23+0x10'
+      - series: 'infrawatch_simulation_loghub_http_latency_seconds{simulation="true",environment="cloud",node_id="cloud-instance-02",service_name="cloud-instance-02"}'
+        values: '0.5021981+0x10'
+      - series: 'infrawatch_simulation_loghub_fatal_count{simulation="true",environment="dc",node_id="dc-node-02",service_name="dc-node-02"}'
+        values: '15+0x10'
+      - series: 'infrawatch_simulation_loghub_anomaly_count{simulation="true",environment="dc",node_id="dc-node-02",service_name="dc-node-02"}'
+        values: '0+0x10'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: SimulationWorkloadCpuHigh
+        exp_alerts: []
+      - eval_time: 1m
+        alertname: SimulationWorkloadMemoryHigh
+        exp_alerts: []
+      - eval_time: 1m
+        alertname: SimulationWorkloadLogErrorsHigh
+        exp_alerts: []
+      - eval_time: 1m
+        alertname: CloudWorkloadDiskWriteHigh
+        exp_alerts: []
+      - eval_time: 1m
+        alertname: CloudWorkloadNetworkInHigh
+        exp_alerts: []
+      - eval_time: 1m
+        alertname: CloudWorkloadHttpErrorsHigh
+        exp_alerts: []
+      - eval_time: 1m
+        alertname: CloudWorkloadHttpLatencyHigh
+        exp_alerts: []
+      - eval_time: 1m
+        alertname: DCWorkloadFatalEventsHigh
+        exp_alerts: []
+      - eval_time: 1m
+        alertname: DCWorkloadAnomaliesHigh
+        exp_alerts: []
+
+  - interval: 15s
+    input_series:
+      - series: 'infrawatch_simulation_workload_cpu_usage{simulation="true",environment="cloud",node_id="cloud-instance-02",service_name="cloud-instance-02"}'
+        values: '3968.06189156+0x10'
+      - series: 'infrawatch_simulation_workload_cpu_usage{simulation="true",environment="dc",node_id="dc-node-02",service_name="dc-node-02"}'
+        values: '4586.47689152+0x10'
+      - series: 'infrawatch_simulation_workload_memory_usage{simulation="true",environment="cloud",node_id="cloud-instance-02",service_name="cloud-instance-02"}'
+        values: '2813.87496662+0x10'
+      - series: 'infrawatch_simulation_workload_memory_usage{simulation="true",environment="dc",node_id="dc-node-02",service_name="dc-node-02"}'
+        values: '3463.8265295+0x10'
+      - series: 'infrawatch_simulation_loghub_error_count{simulation="true",environment="cloud",node_id="cloud-instance-02",service_name="cloud-instance-02"}'
+        values: '1+0x10'
+      - series: 'infrawatch_simulation_loghub_error_count{simulation="true",environment="dc",node_id="dc-node-02",service_name="dc-node-02"}'
+        values: '40+0x10'
+      - series: 'infrawatch_simulation_nab_disk_write_bytes_peak{simulation="true",environment="cloud",node_id="cloud-instance-02",service_name="cloud-instance-02"}'
+        values: '547457001+0x10'
+      - series: 'infrawatch_simulation_nab_network_in_bytes_peak{simulation="true",environment="cloud",node_id="cloud-instance-02",service_name="cloud-instance-02"}'
+        values: '245126001+0x10'
+      - series: 'infrawatch_simulation_loghub_http_4xx_count{simulation="true",environment="cloud",node_id="cloud-instance-02",service_name="cloud-instance-02"}'
+        values: '2+0x10'
+      - series: 'infrawatch_simulation_loghub_http_5xx_count{simulation="true",environment="cloud",node_id="cloud-instance-02",service_name="cloud-instance-02"}'
+        values: '1+0x10'
+      - series: 'infrawatch_simulation_loghub_http_request_count{simulation="true",environment="cloud",node_id="cloud-instance-02",service_name="cloud-instance-02"}'
+        values: '23+0x10'
+      - series: 'infrawatch_simulation_loghub_http_latency_seconds{simulation="true",environment="cloud",node_id="cloud-instance-02",service_name="cloud-instance-02"}'
+        values: '0.5121981+0x10'
+      - series: 'infrawatch_simulation_loghub_fatal_count{simulation="true",environment="dc",node_id="dc-node-02",service_name="dc-node-02"}'
+        values: '16+0x10'
+      - series: 'infrawatch_simulation_loghub_anomaly_count{simulation="true",environment="dc",node_id="dc-node-02",service_name="dc-node-02"}'
+        values: '1+0x10'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: SimulationWorkloadCpuHigh
+        exp_alerts:
+          - exp_labels:
+              alertname: SimulationWorkloadCpuHigh
+              alert_class: workload
+              environment: cloud
+              node_id: cloud-instance-02
+              service_name: cloud-instance-02
+              severity: warning
+              simulation: "true"
+            exp_annotations:
+              summary: "Workload CPU mô phỏng của cloud trên cloud-instance-02 đang cao"
+              description: "Mức sử dụng CPU tổng hợp từ Google Cluster vượt giá trị cao nhất trong 287 mẫu tham chiếu bình thường (đơn vị nguồn). Đây là tín hiệu workload replay, không phải mức sử dụng CPU của container."
+          - exp_labels:
+              alertname: SimulationWorkloadCpuHigh
+              alert_class: workload
+              environment: dc
+              node_id: dc-node-02
+              service_name: dc-node-02
+              severity: warning
+              simulation: "true"
+            exp_annotations:
+              summary: "Workload CPU mô phỏng của dc trên dc-node-02 đang cao"
+              description: "Mức sử dụng CPU tổng hợp từ Google Cluster vượt giá trị cao nhất trong 287 mẫu tham chiếu bình thường (đơn vị nguồn). Đây là tín hiệu workload replay, không phải mức sử dụng CPU của container."
+      - eval_time: 1m
+        alertname: SimulationWorkloadMemoryHigh
+        exp_alerts:
+          - exp_labels:
+              alertname: SimulationWorkloadMemoryHigh
+              alert_class: workload
+              environment: cloud
+              node_id: cloud-instance-02
+              service_name: cloud-instance-02
+              severity: warning
+              simulation: "true"
+            exp_annotations:
+              summary: "Workload bộ nhớ mô phỏng của cloud trên cloud-instance-02 đang cao"
+              description: "Mức sử dụng bộ nhớ tổng hợp từ Google Cluster vượt giá trị cao nhất trong 287 mẫu tham chiếu bình thường (đơn vị nguồn), không phải byte hoặc RAM của từng container."
+          - exp_labels:
+              alertname: SimulationWorkloadMemoryHigh
+              alert_class: workload
+              environment: dc
+              node_id: dc-node-02
+              service_name: dc-node-02
+              severity: warning
+              simulation: "true"
+            exp_annotations:
+              summary: "Workload bộ nhớ mô phỏng của dc trên dc-node-02 đang cao"
+              description: "Mức sử dụng bộ nhớ tổng hợp từ Google Cluster vượt giá trị cao nhất trong 287 mẫu tham chiếu bình thường (đơn vị nguồn), không phải byte hoặc RAM của từng container."
+      - eval_time: 1m
+        alertname: SimulationWorkloadLogErrorsHigh
+        exp_alerts:
+          - exp_labels:
+              alertname: SimulationWorkloadLogErrorsHigh
+              alert_class: workload
+              environment: cloud
+              node_id: cloud-instance-02
+              service_name: cloud-instance-02
+              severity: warning
+              simulation: "true"
+            exp_annotations:
+              summary: "Workload mô phỏng cloud trên cloud-instance-02 có số lỗi log tăng cao"
+              description: "Số lỗi log trong một khoảng replay vượt mức cao nhất của dữ liệu tham chiếu bình thường."
+          - exp_labels:
+              alertname: SimulationWorkloadLogErrorsHigh
+              alert_class: workload
+              environment: dc
+              node_id: dc-node-02
+              service_name: dc-node-02
+              severity: warning
+              simulation: "true"
+            exp_annotations:
+              summary: "Workload mô phỏng dc trên dc-node-02 có số lỗi log tăng cao"
+              description: "Số lỗi log trong một khoảng replay vượt mức cao nhất của dữ liệu tham chiếu bình thường."
+      - eval_time: 1m
+        alertname: CloudWorkloadDiskWriteHigh
+        exp_alerts:
+          - exp_labels:
+              alertname: CloudWorkloadDiskWriteHigh
+              alert_class: workload
+              environment: cloud
+              node_id: cloud-instance-02
+              service_name: cloud-instance-02
+              severity: warning
+              simulation: "true"
+            exp_annotations:
+              summary: "Workload ghi đĩa mô phỏng Cloud trên cloud-instance-02 tăng cao"
+              description: "Giá trị ghi đĩa đỉnh từ NAB vượt mức cao nhất của dữ liệu Cloud tham chiếu. Đây không phải cảnh báo dung lượng đĩa hoặc ổ đĩa đầy."
+      - eval_time: 1m
+        alertname: CloudWorkloadNetworkInHigh
+        exp_alerts:
+          - exp_labels:
+              alertname: CloudWorkloadNetworkInHigh
+              alert_class: workload
+              environment: cloud
+              node_id: cloud-instance-02
+              service_name: cloud-instance-02
+              severity: warning
+              simulation: "true"
+            exp_annotations:
+              summary: "Workload lưu lượng mạng vào mô phỏng Cloud trên cloud-instance-02 tăng cao"
+              description: "Lưu lượng mạng vào đỉnh từ NAB vượt mức cao nhất của dữ liệu Cloud tham chiếu; giá trị này không đại diện cho thông lượng mạng hiện tại của máy chủ."
+      - eval_time: 1m
+        alertname: CloudWorkloadHttpErrorsHigh
+        exp_alerts:
+          - exp_labels:
+              alertname: CloudWorkloadHttpErrorsHigh
+              alert_class: workload
+              environment: cloud
+              node_id: cloud-instance-02
+              service_name: cloud-instance-02
+              severity: warning
+              simulation: "true"
+            exp_annotations:
+              summary: "Workload mô phỏng Cloud trên cloud-instance-02 có nhiều lỗi HTTP"
+              description: "Số lỗi 4xx từ OpenStack LogHub vượt mức bình thường hoặc xuất hiện lỗi 5xx, đồng thời khoảng replay có ít nhất một request."
+      - eval_time: 1m
+        alertname: CloudWorkloadHttpLatencyHigh
+        exp_alerts:
+          - exp_labels:
+              alertname: CloudWorkloadHttpLatencyHigh
+              alert_class: workload
+              environment: cloud
+              node_id: cloud-instance-02
+              service_name: cloud-instance-02
+              severity: warning
+              simulation: "true"
+            exp_annotations:
+              summary: "Độ trễ HTTP mô phỏng Cloud trên cloud-instance-02 cao"
+              description: "Độ trễ phản hồi lịch sử từ OpenStack LogHub vượt giá trị cao nhất không rỗng trong dữ liệu Cloud tham chiếu."
+      - eval_time: 1m
+        alertname: DCWorkloadFatalEventsHigh
+        exp_alerts:
+          - exp_labels:
+              alertname: DCWorkloadFatalEventsHigh
+              alert_class: workload
+              environment: dc
+              node_id: dc-node-02
+              service_name: dc-node-02
+              severity: warning
+              simulation: "true"
+            exp_annotations:
+              summary: "Số sự kiện fatal mô phỏng DC trên dc-node-02 tăng cao"
+              description: "Số sự kiện fatal BGL trong một khoảng vượt mức cao nhất của các khoảng không có nhãn bất thường."
+      - eval_time: 1m
+        alertname: DCWorkloadAnomaliesHigh
+        exp_alerts:
+          - exp_labels:
+              alertname: DCWorkloadAnomaliesHigh
+              alert_class: workload
+              environment: dc
+              node_id: dc-node-02
+              service_name: dc-node-02
+              severity: warning
+              simulation: "true"
+            exp_annotations:
+              summary: "Phát hiện nhãn bất thường LogHub DC trên dc-node-02"
+              description: "Khoảng replay có ít nhất một sự kiện BGL mang nhãn bất thường trong bộ dữ liệu công khai."

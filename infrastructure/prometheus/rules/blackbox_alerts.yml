@@ -23,8 +23,8 @@ groups:
           severity: critical
           alert_class: availability
         annotations:
-          summary: "Endpoint {{ $labels.instance }} DOWN [{{ $labels.environment }}]"
-          description: "Dịch vụ {{ $labels.service_name }} ({{ $labels.instance }}) không phản hồi kiểm tra sức khỏe trong 30 giây."
+          summary: "Endpoint {{ $labels.instance }} không phản hồi [{{ $labels.environment }}]"
+          description: "Dịch vụ {{ $labels.service_name }} ({{ $labels.instance }}) không phản hồi phép kiểm tra tình trạng trong 30 giây."
 
       # ------------------------------------------------------------------------
       # 2. BlackboxHighLatency — Warning (> 2s, for: 60s)
@@ -46,5 +46,5 @@ groups:
           severity: warning
           alert_class: performance
         annotations:
-          summary: "Độ trễ probe cao trên {{ $labels.instance }}"
-          description: "Thời gian phản hồi endpoint {{ $labels.instance }} vượt quá 2 giây trong 60 giây."
+          summary: "Độ trễ kiểm tra endpoint cao trên {{ $labels.instance }}"
+          description: "Thời gian phản hồi của endpoint {{ $labels.instance }} vượt quá 2 giây trong 60 giây."
