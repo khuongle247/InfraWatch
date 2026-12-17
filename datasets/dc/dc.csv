@@ -1,4 +1,4 @@
-timestamp,value,memory_bytes,log_event_count,log_warning_count,log_error_count,log_fatal_count,log_anomaly_count
+timestamp,cpu_usage,memory_usage,log_event_count,log_warning_count,log_error_count,log_fatal_count,log_anomaly_count
 300.0,3463.3289136886597,3310.548747062683,10,0,2,2,2
 600.0,3544.792788505554,3307.188268661499,0,0,0,0,0
 900.0,3546.9156427383423,3338.6170921325684,46,0,1,1,0

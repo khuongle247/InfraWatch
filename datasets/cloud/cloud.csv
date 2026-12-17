@@ -1,4 +1,4 @@
-timestamp,value,memory_bytes,nab_disk_write_bytes_peak,nab_network_in_bytes_peak,log_event_count,log_warning_count,log_error_count,http_request_count,http_4xx_count,http_5xx_count,http_latency_seconds
+timestamp,cpu_usage,memory_usage,nab_disk_write_bytes_peak,nab_network_in_bytes_peak,log_event_count,log_warning_count,log_error_count,http_request_count,http_4xx_count,http_5xx_count,http_latency_seconds
 300.0,3551.5100536346436,2717.4093542099,0.0,3203510.0,3,0,0,3,0,0,0.25955469999999997
 600.0,3335.573962211609,2690.372925758362,0.0,3231740.0,5,0,0,3,0,0,0.26501036666666666
 900.0,3266.4867238998413,2644.9808950424194,0.0,3221290.0,8,0,0,4,0,0,0.30157025000000004
