@@ -3,6 +3,7 @@ import Icon from '../components/common/Icon.jsx';
 
 const NAV_ITEMS = [
   { id: 'overview', icon: 'dashboard', label: 'Tổng quan', href: '#/overview' },
+  { id: 'environments', icon: 'network', label: 'Môi trường', href: '#/environments' },
   { id: 'hosts', icon: 'server', label: 'Máy chủ', href: '#/hosts' },
   { id: 'containers', icon: 'box', label: 'Containers', href: '#/containers' },
   { id: 'services', icon: 'activity', label: 'Dịch vụ', href: '#/services' },

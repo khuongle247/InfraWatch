@@ -4,6 +4,7 @@ import Hosts from './pages/Hosts.jsx';
 import Containers from './pages/Containers.jsx';
 import Services from './pages/Services.jsx';
 import Alerts from './pages/Alerts.jsx';
+import Environments from './pages/Environments.jsx';
 import useDashboardRoute from './hooks/useDashboardRoute.js';
 import { EnvironmentFilterProvider } from './contexts/EnvironmentFilterContext.jsx';
 import './styles/overview.css';
@@ -12,6 +13,7 @@ import './styles/w04-refresh.css';
 
 const DASHBOARD_PAGES = {
   overview: Overview,
+  environments: Environments,
   hosts: Hosts,
   containers: Containers,
   services: Services,

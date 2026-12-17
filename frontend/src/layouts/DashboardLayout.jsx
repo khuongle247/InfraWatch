@@ -20,7 +20,9 @@ export default function DashboardLayout({ activePage, title, alerts = [], onRefr
 
   const refresh = () => {
     onRefresh?.();
-    setNotice('Đã làm mới dữ liệu mô phỏng — chưa kết nối API.');
+    setNotice(onRefresh
+      ? 'Đã yêu cầu tải lại dữ liệu.'
+      : 'Đã làm mới dữ liệu mô phỏng — chưa kết nối API.');
   };
 
   return (
