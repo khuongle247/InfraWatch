@@ -22,15 +22,15 @@ class DomainDatasetBuilderTests(unittest.TestCase):
             writer.writerows(rows)
 
     def test_builds_cloud_and_dc_traces_from_separate_source_profiles(self):
-        google_headers = ["timestamp", "cpu", "memory_bytes"]
+        google_headers = ["timestamp", "cpu_usage", "memory_usage"]
         for cell, cpu in (("a", 10), ("b", 20)):
             self.write_csv(
                 self.root / "google-cluster" / f"google-cell-{cell}.csv",
                 google_headers,
                 [
-                    {"timestamp": 300_000_000, "cpu": cpu, "memory_bytes": 100},
-                    {"timestamp": 600_000_000, "cpu": cpu + 1, "memory_bytes": 110},
-                    {"timestamp": 900_000_000, "cpu": cpu + 2, "memory_bytes": 120},
+                    {"timestamp": 300_000_000, "cpu_usage": cpu, "memory_usage": 100},
+                    {"timestamp": 600_000_000, "cpu_usage": cpu + 1, "memory_usage": 110},
+                    {"timestamp": 900_000_000, "cpu_usage": cpu + 2, "memory_usage": 120},
                 ],
             )
 
@@ -85,23 +85,23 @@ class DomainDatasetBuilderTests(unittest.TestCase):
         self.assertEqual(len(cloud_rows), 3)
         self.assertEqual(len(dc_rows), 3)
         self.assertEqual(cloud_rows[0]["timestamp"], "300.0")
-        self.assertEqual(cloud_rows[0]["value"], "10.0")
-        self.assertEqual(cloud_rows[1]["memory_bytes"], "110.0")
+        self.assertEqual(cloud_rows[0]["cpu_usage"], "10.0")
+        self.assertEqual(cloud_rows[1]["memory_usage"], "110.0")
         self.assertEqual(cloud_rows[-1]["nab_disk_write_bytes_peak"], "3.0")
         self.assertEqual(cloud_rows[-1]["nab_network_in_bytes_peak"], "3.0")
         self.assertEqual(cloud_rows[0]["http_request_count"], "1")
         self.assertEqual(cloud_rows[-1]["http_5xx_count"], "1")
         self.assertEqual(cloud_rows[-1]["http_latency_seconds"], "0.5")
-        self.assertEqual(dc_rows[0]["value"], "20.0")
+        self.assertEqual(dc_rows[0]["cpu_usage"], "20.0")
         self.assertEqual(dc_rows[1]["log_fatal_count"], "1")
         self.assertEqual(dc_rows[1]["log_anomaly_count"], "1")
         self.assertEqual(dc_rows[-1]["log_error_count"], "1")
 
     def test_requires_matching_google_time_axes(self):
-        headers = ["timestamp", "cpu", "memory_bytes"]
+        headers = ["timestamp", "cpu_usage", "memory_usage"]
         rows = [
-            {"timestamp": 300_000_000, "cpu": 10, "memory_bytes": 100},
-            {"timestamp": 600_000_000, "cpu": 11, "memory_bytes": 110},
+            {"timestamp": 300_000_000, "cpu_usage": 10, "memory_usage": 100},
+            {"timestamp": 600_000_000, "cpu_usage": 11, "memory_usage": 110},
         ]
         self.write_csv(
             self.root / "google-cluster" / "google-cell-a.csv", headers, rows
@@ -110,8 +110,8 @@ class DomainDatasetBuilderTests(unittest.TestCase):
             self.root / "google-cluster" / "google-cell-b.csv",
             headers,
             [
-                {"timestamp": 300_000_000, "cpu": 20, "memory_bytes": 200},
-                {"timestamp": 601_000_000, "cpu": 21, "memory_bytes": 210},
+                {"timestamp": 300_000_000, "cpu_usage": 20, "memory_usage": 200},
+                {"timestamp": 601_000_000, "cpu_usage": 21, "memory_usage": 210},
             ],
         )
 
