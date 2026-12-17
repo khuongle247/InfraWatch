@@ -452,12 +452,12 @@
       },
       "targets": [
         {
-          "expr": "infrawatch_simulation_workload_value{simulation=\"true\",environment=~\"$environment\",entity_type=~\"$entity_type\",workload_mode=~\"$workload_mode\",region=~\"$region\",zone=~\"$zone\",dc=~\"$dc\",rack=~\"$rack\",site=~\"$site\",cluster=~\"$cluster\",node_id=~\"$node_id\"}",
+          "expr": "infrawatch_simulation_workload_cpu_usage{simulation=\"true\",environment=~\"$environment\",entity_type=~\"$entity_type\",workload_mode=~\"$workload_mode\",region=~\"$region\",zone=~\"$zone\",dc=~\"$dc\",rack=~\"$rack\",site=~\"$site\",cluster=~\"$cluster\",node_id=~\"$node_id\"}",
           "legendFormat": "{{environment}} / {{entity_type}} / {{node_id}} ({{region}} / {{zone}} · {{dc}} / {{rack}} · {{workload_mode}})",
           "refId": "A"
         }
       ],
-      "title": "Replay / baseline workload value",
+      "title": "Replay / baseline CPU workload (source units)",
       "type": "timeseries"
     },
     {
@@ -845,12 +845,12 @@
       },
       "targets": [
         {
-          "expr": "infrawatch_simulation_workload_cpu_gcu{simulation=\"true\",environment=\"cloud\",environment=~\"$environment\",entity_type=\"cloud_instance\",workload_mode=~\"$workload_mode\",region=~\"$region\",zone=~\"$zone\",site=~\"$site\",cluster=~\"$cluster\",node_id=~\"$node_id\"}",
+          "expr": "infrawatch_simulation_workload_cpu_usage{simulation=\"true\",environment=\"cloud\",environment=~\"$environment\",entity_type=\"cloud_instance\",workload_mode=~\"$workload_mode\",region=~\"$region\",zone=~\"$zone\",site=~\"$site\",cluster=~\"$cluster\",node_id=~\"$node_id\"}",
           "legendFormat": "{{node_id}} / {{region}} / {{zone}} ({{workload_mode}})",
           "refId": "A"
         }
       ],
-      "title": "Cloud - Google Cluster CPU workload (GCU)",
+      "title": "Cloud - Google Cluster CPU workload (source units)",
       "type": "timeseries"
     },
     {
@@ -858,10 +858,10 @@
         "type": "prometheus",
         "uid": "PBFA97CFB590B2093"
       },
-      "description": "Google ClusterData aggregate workload memory replayed for the logical Cloud profile. This is dataset workload in normalized bytes, not memory measured inside the Cloud simulation container.",
+      "description": "Google ClusterData aggregate workload memory replayed for the logical Cloud profile. Values retain Google source units and are not bytes or memory measured inside the simulation container.",
       "fieldConfig": {
         "defaults": {
-          "unit": "bytes"
+          "unit": "short"
         },
         "overrides": []
       },
@@ -886,7 +886,7 @@
       },
       "targets": [
         {
-          "expr": "infrawatch_simulation_workload_memory_bytes{simulation=\"true\",environment=\"cloud\",environment=~\"$environment\",entity_type=\"cloud_instance\",workload_mode=~\"$workload_mode\",region=~\"$region\",zone=~\"$zone\",site=~\"$site\",cluster=~\"$cluster\",node_id=~\"$node_id\"}",
+          "expr": "infrawatch_simulation_workload_memory_usage{simulation=\"true\",environment=\"cloud\",environment=~\"$environment\",entity_type=\"cloud_instance\",workload_mode=~\"$workload_mode\",region=~\"$region\",zone=~\"$zone\",site=~\"$site\",cluster=~\"$cluster\",node_id=~\"$node_id\"}",
           "legendFormat": "{{node_id}} / {{region}} / {{zone}} ({{workload_mode}})",
           "refId": "A"
         }
@@ -899,7 +899,7 @@
         "type": "prometheus",
         "uid": "PBFA97CFB590B2093"
       },
-      "description": "Google ClusterData cell-level CPU workload replayed for the logical Data Center profile. Values are normalized GCU workload, not CPU utilization measured on a physical DC node.",
+      "description": "Google ClusterData aggregate CPU workload replayed for the logical Data Center profile. Values retain Google source units and are not CPU utilization measured on a DC node.",
       "fieldConfig": {
         "defaults": {
           "unit": "short"
@@ -927,12 +927,12 @@
       },
       "targets": [
         {
-          "expr": "infrawatch_simulation_workload_cpu_gcu{simulation=\"true\",environment=\"dc\",environment=~\"$environment\",entity_type=\"dc_node\",workload_mode=~\"$workload_mode\",dc=~\"$dc\",rack=~\"$rack\",site=~\"$site\",cluster=~\"$cluster\",node_id=~\"$node_id\"}",
+          "expr": "infrawatch_simulation_workload_cpu_usage{simulation=\"true\",environment=\"dc\",entity_type=\"dc_node\",workload_mode=~\"$workload_mode\",dc=~\"$dc\",rack=~\"$rack\",site=~\"$site\",cluster=~\"$cluster\",node_id=~\"$node_id\"}",
           "legendFormat": "{{node_id}} / {{dc}} / {{rack}} ({{workload_mode}})",
           "refId": "A"
         }
       ],
-      "title": "DC - Google Cluster CPU workload (GCU)",
+      "title": "DC - Google Cluster CPU workload (source units)",
       "type": "timeseries"
     },
     {
@@ -940,10 +940,10 @@
         "type": "prometheus",
         "uid": "PBFA97CFB590B2093"
       },
-      "description": "Google ClusterData aggregate workload memory replayed for the logical Data Center profile. This is dataset workload in normalized bytes, not memory measured inside the DC simulation container.",
+      "description": "Google ClusterData aggregate workload memory replayed for the logical Data Center profile. Values retain Google source units and are not bytes or memory measured inside the DC simulation container.",
       "fieldConfig": {
         "defaults": {
-          "unit": "bytes"
+          "unit": "short"
         },
         "overrides": []
       },
@@ -968,7 +968,7 @@
       },
       "targets": [
         {
-          "expr": "infrawatch_simulation_workload_memory_bytes{simulation=\"true\",environment=\"dc\",environment=~\"$environment\",entity_type=\"dc_node\",workload_mode=~\"$workload_mode\",dc=~\"$dc\",rack=~\"$rack\",site=~\"$site\",cluster=~\"$cluster\",node_id=~\"$node_id\"}",
+          "expr": "infrawatch_simulation_workload_memory_usage{simulation=\"true\",environment=\"dc\",entity_type=\"dc_node\",workload_mode=~\"$workload_mode\",dc=~\"$dc\",rack=~\"$rack\",site=~\"$site\",cluster=~\"$cluster\",node_id=~\"$node_id\"}",
           "legendFormat": "{{node_id}} / {{dc}} / {{rack}} ({{workload_mode}})",
           "refId": "A"
         }
@@ -1219,6 +1219,47 @@
         }
       ],
       "title": "DC - BGL LogHub severity and anomaly counts",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "PBFA97CFB590B2093"
+      },
+      "description": "Workload alert states are separate from cAdvisor container-resource alerts. Alerts appear here while Prometheus marks them firing.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 136
+      },
+      "id": 27,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        }
+      },
+      "targets": [
+        {
+          "expr": "ALERTS{alert_class=\"workload\",alertstate=\"firing\",simulation=\"true\",environment=~\"$environment\",node_id=~\"$node_id\"}",
+          "legendFormat": "{{alertname}} / {{environment}} / {{node_id}}",
+          "refId": "A"
+        }
+      ],
+      "title": "Firing Cloud/DC workload alerts",
       "type": "timeseries"
     }
   ],
