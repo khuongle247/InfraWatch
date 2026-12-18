@@ -1,9 +1,9 @@
 """Standardized environment, host, and container fixtures for InfraWatch QA.
 
 Aligned with:
-- docker-compose.yml (7 core containers + infrawatch-frontend)
-- docker-compose.simulation.yml (PR #31: 4 W07 simulation services on port 8001)
-- infrastructure/prometheus/prometheus.yml (active local labels & simulation contract)
+- docker-compose.yml (7 original core containers + infrawatch-postgres-1 PR #41 + infrawatch-frontend)
+- docker-compose.simulation.yml (PR #31 + PR #42: 4 W07 simulation services on port 8001)
+- infrastructure/prometheus/prometheus.yml (active local labels & simulation contract post PR #42)
 - backend/app/models/enums.py (EnvironmentTypeEnum: ON_PREM / CLOUD)
 - backend/app/schemas/environment.py
 """
@@ -17,7 +17,8 @@ LOCAL_NODE_ID = "monitoring-vm-01"
 LAB_SITE = "lab-site-01"
 LAB_CLUSTER = "infrawatch-lab"
 
-# 7 core containers verified in lab baseline (docker-compose.yml)
+# 8 core containers verified in lab baseline (docker-compose.yml: 7 monitoring/backend + postgres-1 from PR #41)
+POSTGRES_CONTAINER = "infrawatch-postgres-1"
 CORE_CONTAINERS: tuple[str, ...] = (
     "infrawatch-prometheus",
     "infrawatch-alertmanager",
@@ -26,18 +27,19 @@ CORE_CONTAINERS: tuple[str, ...] = (
     "infrawatch-blackbox-exporter",
     "infrawatch-backend",
     "infrawatch-grafana",
+    POSTGRES_CONTAINER,
 )
 
-# 8th service defined in docker-compose.yml (`frontend`); IF-010 React structure restored in PR #28
+# 9th service defined in docker-compose.yml (`frontend`); IF-010 React structure restored in PR #28/PR #47
 FRONTEND_CONTAINER = "infrawatch-frontend"
 FRONTEND_STATUS_NOTE = (
-    "Defined in docker-compose.yml (`frontend`); W06 React structure restored in PR #28, "
+    "Defined in docker-compose.yml (`frontend`); W07 React topology merged in PR #45-#47, "
     "runtime availability depends on M04 container build/deployment."
 )
 
 ALL_COMPOSE_CONTAINERS: tuple[str, ...] = CORE_CONTAINERS + (FRONTEND_CONTAINER,)
 
-# W07 simulation specification confirmed with M03 & PR #31 (docker-compose.simulation.yml)
+# W07 simulation specification aligned with M03 & M02 (docker-compose.simulation.yml + prometheus.yml PR #42)
 SIMULATION_PORT = 8001
 SIMULATION_ENDPOINTS: tuple[str, ...] = ("/metrics", "/health")
 
@@ -45,81 +47,129 @@ SIMULATION_SERVICES: dict[str, dict[str, Any]] = {
     "cloud-instance-01": {
         "environment": "cloud",
         "backend_env_type": "CLOUD",
+        "entity_type": "cloud_instance",
         "node_id": "cloud-instance-01",
         "service_name": "cloud-instance-01",
         "container_name": "infrawatch-cloud-instance-01",
         "port": SIMULATION_PORT,
         "endpoints": SIMULATION_ENDPOINTS,
         "role": "replay",
-        "source": "google_cluster_data",
+        "workload_mode": "replay",
+        "source": "google-cluster-2019-nab-loghub",
+        "source_by_job": {
+            "simulation-exporter": "google-cluster-2019-nab-loghub",
+            "blackbox-http": "simulation-health",
+            "cadvisor": "docker-cadvisor",
+        },
+        "region": "lab-region-01",
+        "zone": "lab-zone-01",
         "prometheus_labels": {
             "environment": "cloud",
+            "entity_type": "cloud_instance",
             "node_id": "cloud-instance-01",
             "service_name": "cloud-instance-01",
             "site": LAB_SITE,
             "cluster": LAB_CLUSTER,
             "simulation": "true",
             "provider": "vmware-lab",
+            "region": "lab-region-01",
+            "zone": "lab-zone-01",
         },
     },
     "cloud-instance-02": {
         "environment": "cloud",
         "backend_env_type": "CLOUD",
+        "entity_type": "cloud_instance",
         "node_id": "cloud-instance-02",
         "service_name": "cloud-instance-02",
         "container_name": "infrawatch-cloud-instance-02",
         "port": SIMULATION_PORT,
         "endpoints": SIMULATION_ENDPOINTS,
         "role": "baseline",
-        "source": None,
+        "workload_mode": "baseline",
+        "source": "normal-baseline",
+        "source_by_job": {
+            "simulation-exporter": "normal-baseline",
+            "blackbox-http": "normal-baseline",
+            "cadvisor": "docker-cadvisor",
+        },
+        "region": "lab-region-01",
+        "zone": "lab-zone-02",
         "prometheus_labels": {
             "environment": "cloud",
+            "entity_type": "cloud_instance",
             "node_id": "cloud-instance-02",
             "service_name": "cloud-instance-02",
             "site": LAB_SITE,
             "cluster": LAB_CLUSTER,
             "simulation": "true",
             "provider": "vmware-lab",
+            "region": "lab-region-01",
+            "zone": "lab-zone-02",
         },
     },
     "dc-node-01": {
         "environment": "dc",
         "backend_env_type": "ON_PREM",
+        "entity_type": "dc_node",
         "node_id": "dc-node-01",
         "service_name": "dc-node-01",
         "container_name": "infrawatch-dc-node-01",
         "port": SIMULATION_PORT,
         "endpoints": SIMULATION_ENDPOINTS,
         "role": "replay",
-        "source": "google_cluster_data",
+        "workload_mode": "replay",
+        "source": "google-cluster-2019-nab-loghub",
+        "source_by_job": {
+            "simulation-exporter": "google-cluster-2019-nab-loghub",
+            "blackbox-http": "simulation-health",
+            "cadvisor": "docker-cadvisor",
+        },
+        "dc": "lab-dc-01",
+        "rack": "lab-rack-01",
         "prometheus_labels": {
             "environment": "dc",
+            "entity_type": "dc_node",
             "node_id": "dc-node-01",
             "service_name": "dc-node-01",
             "site": LAB_SITE,
             "cluster": LAB_CLUSTER,
             "simulation": "true",
             "provider": "vmware-lab",
+            "dc": "lab-dc-01",
+            "rack": "lab-rack-01",
         },
     },
     "dc-node-02": {
         "environment": "dc",
         "backend_env_type": "ON_PREM",
+        "entity_type": "dc_node",
         "node_id": "dc-node-02",
         "service_name": "dc-node-02",
         "container_name": "infrawatch-dc-node-02",
         "port": SIMULATION_PORT,
         "endpoints": SIMULATION_ENDPOINTS,
         "role": "baseline",
-        "source": None,
+        "workload_mode": "baseline",
+        "source": "normal-baseline",
+        "source_by_job": {
+            "simulation-exporter": "normal-baseline",
+            "blackbox-http": "normal-baseline",
+            "cadvisor": "docker-cadvisor",
+        },
+        "dc": "lab-dc-01",
+        "rack": "lab-rack-02",
         "prometheus_labels": {
             "environment": "dc",
+            "entity_type": "dc_node",
             "node_id": "dc-node-02",
             "service_name": "dc-node-02",
             "site": LAB_SITE,
             "cluster": LAB_CLUSTER,
             "simulation": "true",
             "provider": "vmware-lab",
+            "dc": "lab-dc-01",
+            "rack": "lab-rack-02",
         },
     },
 }
@@ -175,25 +225,32 @@ def _build_simulation_node(service_key: str, suffix: str = "") -> dict[str, Any]
     }
     node_meta: dict[str, Any] = {
         "provider": "vmware-lab",
+        "entity_type": spec["entity_type"],
         "simulation": "true",
         "role": spec["role"],
+        "workload_mode": spec["workload_mode"],
+        "source": spec["source"],
         "port": spec["port"],
         "endpoints": list(spec["endpoints"]),
     }
-    if spec["source"]:
-        node_meta["source"] = spec["source"]
+    for domain_key in ("region", "zone", "dc", "rack"):
+        if domain_key in spec:
+            node_meta[domain_key] = spec[domain_key]
     return {
         "node_id": node_id,
         "hostname": node_id,
         "service_name": node_id,
         "container_name": _with_suffix(spec["container_name"], suffix),
         "environment": spec["environment"],
+        "entity_type": spec["entity_type"],
         "site": LAB_SITE,
         "cluster": LAB_CLUSTER,
         "port": spec["port"],
         "endpoints": list(spec["endpoints"]),
         "role": spec["role"],
+        "workload_mode": spec["workload_mode"],
         "source": spec["source"],
+        "source_by_job": dict(spec["source_by_job"]),
         "is_simulated": True,
         "prometheus_labels": prom_labels,
         "metadata": node_meta,
@@ -211,6 +268,7 @@ def build_cloud_environment(suffix: str = "") -> dict[str, Any]:
             "site": LAB_SITE,
             "cluster": LAB_CLUSTER,
             "provider": "vmware-lab",
+            "region": "lab-region-01",
             "is_simulated": True,
             "simulation": "true",
         },
@@ -232,6 +290,7 @@ def build_dc_environment(suffix: str = "") -> dict[str, Any]:
             "site": LAB_SITE,
             "cluster": LAB_CLUSTER,
             "provider": "vmware-lab",
+            "dc": "lab-dc-01",
             "is_simulated": True,
             "simulation": "true",
         },

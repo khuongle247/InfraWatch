@@ -2,13 +2,10 @@
 
 Covers:
 - TC-ENV-01, TC-CLOUD-01, TC-DC-01: Independent Prometheus simulation targets,
-  standard label contracts, and Prometheus <-> Backend API node_id/environment_id mapping.
-- Layered assertions:
-  * Prometheus/Alertmanager layer validates `site`, `cluster`, `simulation`, `provider`,
-    `environment`, `node_id`, `service_name`.
-  * Backend API/PostgreSQL layer validates `node_id`, `environment_id`, and explicit
-    `local`/`dc` -> `ON_PREM`, `cloud` -> `CLOUD` mapping (without relying on dynamic IPs
-    or requiring `site`/`cluster` DB columns).
+  standard label contracts post PR #42 (`entity_type`, `region`/`zone`, `dc`/`rack`,
+  `workload_mode`, job-specific `source`), `cAdvisor` container_label propagation,
+  `infrawatch_simulation_up` / `infrawatch_simulation_entity_available` metrics,
+  and Prometheus <-> Backend API `node_id`/`environment_id` mapping.
 """
 
 from __future__ import annotations
@@ -31,34 +28,42 @@ def _fetch_prom_active_targets(prom_client: httpx.Client) -> list[dict[str, Any]
     return payload.get("data", {}).get("activeTargets", [])
 
 
-def _index_sim_targets(active_targets: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
-    """Index active simulation targets by `node_id` (or `service_name`), never by IP."""
-    indexed: dict[str, dict[str, Any]] = {}
+def _index_sim_targets_by_job(
+    active_targets: list[dict[str, Any]],
+) -> dict[str, dict[str, dict[str, Any]]]:
+    """Index active simulation targets by job (`simulation-exporter`, `blackbox-http`) and `node_id`."""
+    by_job: dict[str, dict[str, dict[str, Any]]] = {
+        "simulation-exporter": {},
+        "blackbox-http": {},
+    }
     for target in active_targets:
         labels = target.get("labels", {})
-        env = labels.get("environment")
-        if env not in {"cloud", "dc"}:
+        job = labels.get("job")
+        if job not in by_job or labels.get("environment") not in {"cloud", "dc"}:
             continue
         key = labels.get("node_id") or labels.get("service_name")
         if key in SIMULATION_SERVICES:
-            indexed[key] = target
-    return indexed
+            by_job[job][key] = target
+    return by_job
 
 
-def _require_all_sim_targets(prom_client: httpx.Client) -> dict[str, dict[str, Any]]:
+def _require_all_sim_targets(
+    prom_client: httpx.Client,
+) -> dict[str, dict[str, dict[str, Any]]]:
     active_targets = _fetch_prom_active_targets(prom_client)
-    sim_targets = _index_sim_targets(active_targets)
-    missing = sorted(set(SIMULATION_SERVICES) - set(sim_targets))
-    if not sim_targets:
+    by_job = _index_sim_targets_by_job(active_targets)
+    exp_targets = by_job["simulation-exporter"]
+    missing = sorted(set(SIMULATION_SERVICES) - set(exp_targets))
+    if not exp_targets and not by_job["blackbox-http"]:
         pytest.skip(
-            "Blocked: 4 target mô phỏng (cloud-instance-01..02, dc-node-01..02) "
-            "chưa được nạp vào activeTargets trên Prometheus (targets: [])."
+            "Blocked: 4 container mô phỏng (cloud-instance-01..02, dc-node-01..02) "
+            "chưa chạy hoặc chưa nạp vào activeTargets trên Prometheus."
         )
     if missing:
         pytest.skip(
-            f"Blocked: Thiếu target mô phỏng trên Prometheus activeTargets: {missing}"
+            f"Blocked: Thiếu target trong job simulation-exporter trên Prometheus: {missing}"
         )
-    return sim_targets
+    return by_job
 
 
 def _backend_get_or_skip(
@@ -74,51 +79,98 @@ def _backend_get_or_skip(
     return res.json()
 
 
-@pytest.mark.smoke
-def test_simulation_targets_isolated_and_labeled_on_prometheus(prom_client: httpx.Client):
-    """TC-ENV-01/CLOUD-01/DC-01: Xác minh 4 target mô phỏng độc lập & đúng bộ nhãn Prometheus."""
-    sim_targets = _require_all_sim_targets(prom_client)
-
-    for node_id, spec in SIMULATION_SERVICES.items():
-        target = sim_targets[node_id]
-        labels = target.get("labels", {})
-
-        assert target.get("health") == "up", (
-            f"Target mô phỏng {node_id} chưa UP: {target.get('lastError')}"
-        )
-        assert target.get("scrapeInterval") == "15s", (
-            f"Target {node_id} có scrapeInterval={target.get('scrapeInterval')}, kỳ vọng 15s"
-        )
-
-        # Kiểm tra bộ nhãn chuẩn tầng Prometheus (gồm site, cluster, simulation, provider)
-        for label_key, expected_val in spec["prometheus_labels"].items():
-            assert labels.get(label_key) == expected_val, (
-                f"Target {node_id} lệch nhãn '{label_key}': "
-                f"nhận '{labels.get(label_key)}', kỳ vọng '{expected_val}'"
-            )
-
-        # Vai trò replay (cloud-instance-01, dc-node-01) nếu có nhãn source phải khớp google_cluster_data
-        if spec["source"] and "source" in labels:
-            assert labels["source"] == spec["source"], (
-                f"Target replay {node_id} lệch nhãn source={labels['source']}"
-            )
-
-    # Kiểm tra metric simulation_up == 1 cho cả 4 node mô phỏng
-    q_res = prom_client.get("/api/v1/query", params={"query": "simulation_up"})
-    assert q_res.status_code == 200
-    series = q_res.json().get("data", {}).get("result", [])
-    up_by_node = {
+def _assert_latest_gauge_value(
+    prom_client: httpx.Client, metric_name: str, expected_value: float
+) -> None:
+    res = prom_client.get("/api/v1/query", params={"query": metric_name})
+    assert res.status_code == 200, f"PromQL '{metric_name}' lỗi: {res.text}"
+    series = res.json().get("data", {}).get("result", [])
+    by_node = {
         item.get("metric", {}).get("node_id"): item
         for item in series
         if item.get("metric", {}).get("node_id") in SIMULATION_SERVICES
     }
+    missing = sorted(set(SIMULATION_SERVICES) - set(by_node))
+    assert not missing, f"Thiếu chuỗi '{metric_name}' cho node mô phỏng: {missing}"
+
     for node_id, spec in SIMULATION_SERVICES.items():
-        if node_id in up_by_node:
-            metric_labels = up_by_node[node_id].get("metric", {})
-            value_pair = up_by_node[node_id].get("value", [])
-            assert metric_labels.get("environment") == spec["environment"]
-            assert len(value_pair) == 2 and float(value_pair[1]) == 1.0, (
-                f"simulation_up của {node_id} không bằng 1: {value_pair}"
+        labels = by_node[node_id].get("metric", {})
+        value_pair = by_node[node_id].get("value", [])
+        assert labels.get("environment") == spec["environment"]
+        assert labels.get("entity_type") == spec["entity_type"]
+        assert labels.get("simulation") == "true"
+        assert len(value_pair) == 2 and float(value_pair[1]) == expected_value, (
+            f"{metric_name} của {node_id} = {value_pair}, kỳ vọng {expected_value}"
+        )
+
+
+@pytest.mark.smoke
+def test_simulation_targets_isolated_and_labeled_on_prometheus(prom_client: httpx.Client):
+    """TC-ENV-01/CLOUD-01/DC-01: Xác minh 4 target mô phỏng, nhãn PR #42, metric & cAdvisor relabel."""
+    by_job = _require_all_sim_targets(prom_client)
+    exp_targets = by_job["simulation-exporter"]
+    bb_targets = by_job["blackbox-http"]
+
+    for node_id, spec in SIMULATION_SERVICES.items():
+        # 1. Kiểm tra simulation-exporter target
+        exp_target = exp_targets[node_id]
+        exp_labels = exp_target.get("labels", {})
+        assert exp_target.get("health") == "up", (
+            f"Target simulation-exporter {node_id} chưa UP: {exp_target.get('lastError')}"
+        )
+        assert exp_target.get("scrapeInterval") == "15s"
+
+        for label_key, expected_val in spec["prometheus_labels"].items():
+            assert exp_labels.get(label_key) == expected_val, (
+                f"Target {node_id} (simulation-exporter) lệch nhãn '{label_key}': "
+                f"nhận '{exp_labels.get(label_key)}', kỳ vọng '{expected_val}'"
+            )
+        assert exp_labels.get("workload_mode") == spec["workload_mode"], exp_labels
+        assert exp_labels.get("source") == spec["source_by_job"]["simulation-exporter"], exp_labels
+
+        # 2. Kiểm tra blackbox-http target cho 4 simulation endpoints
+        assert node_id in bb_targets, f"Thiếu target {node_id} trong job blackbox-http"
+        bb_target = bb_targets[node_id]
+        bb_labels = bb_target.get("labels", {})
+        assert bb_target.get("health") == "up", (
+            f"Target blackbox-http {node_id} chưa UP: {bb_target.get('lastError')}"
+        )
+        for label_key, expected_val in spec["prometheus_labels"].items():
+            assert bb_labels.get(label_key) == expected_val, (
+                f"Target {node_id} (blackbox-http) lệch nhãn '{label_key}': "
+                f"nhận '{bb_labels.get(label_key)}', kỳ vọng '{expected_val}'"
+            )
+        assert bb_labels.get("source") == spec["source_by_job"]["blackbox-http"], bb_labels
+
+    # 3. Kiểm tra metrics mới sau PR #42: infrawatch_simulation_up & infrawatch_simulation_entity_available
+    _assert_latest_gauge_value(prom_client, "infrawatch_simulation_up", 1.0)
+    _assert_latest_gauge_value(prom_client, "infrawatch_simulation_entity_available", 1.0)
+
+    # 4. Kiểm tra nhãn relabel của cAdvisor (container_label_{region,zone,dc,rack} -> region/zone/dc/rack)
+    cad_res = prom_client.get(
+        "/api/v1/query",
+        params={"query": 'container_memory_working_set_bytes{simulation="true"}'},
+    )
+    assert cad_res.status_code == 200
+    cad_series = cad_res.json().get("data", {}).get("result", [])
+    cad_by_node = {
+        item.get("metric", {}).get("node_id"): item.get("metric", {})
+        for item in cad_series
+        if item.get("metric", {}).get("node_id") in SIMULATION_SERVICES
+    }
+    missing_cad = sorted(set(SIMULATION_SERVICES) - set(cad_by_node))
+    assert not missing_cad, (
+        f"cAdvisor thiếu series simulation='true' cho {missing_cad}; kiểm tra metric_relabel_configs."
+    )
+    for node_id, spec in SIMULATION_SERVICES.items():
+        cad_labels = cad_by_node[node_id]
+        assert cad_labels.get("source") == spec["source_by_job"]["cadvisor"], cad_labels
+        assert cad_labels.get("entity_type") == spec["entity_type"], cad_labels
+        domain_keys = ("region", "zone") if spec["environment"] == "cloud" else ("dc", "rack")
+        for key in domain_keys:
+            assert cad_labels.get(key) == spec[key], (
+                f"cAdvisor không xuất nhãn '{key}' cho {node_id} (nhận '{cad_labels.get(key)}', "
+                f"kỳ vọng '{spec[key]}') — kiểm tra relabel container_label_{key} trên cAdvisor v0.61.1."
             )
 
 
@@ -127,7 +179,8 @@ def test_simulation_prometheus_to_backend_label_metadata_mapping(
     prom_client: httpx.Client, backend_client: httpx.Client
 ):
     """TC-ENV-01/CLOUD-01/DC-01: Đối chiếu mapping node_id & environment_id giữa Prometheus và Backend."""
-    sim_targets = _require_all_sim_targets(prom_client)
+    by_job = _require_all_sim_targets(prom_client)
+    exp_targets = by_job["simulation-exporter"]
 
     envs_body = _backend_get_or_skip(
         backend_client, ENVIRONMENTS_PATH, params={"page_size": 100}
@@ -147,9 +200,8 @@ def test_simulation_prometheus_to_backend_label_metadata_mapping(
 
     env_ids_by_prom_env: dict[str, set[str]] = {"local": set(), "cloud": set(), "dc": set()}
 
-    # Đối chiếu 4 simulated nodes theo node_id (không dùng IP động)
     for node_id, spec in SIMULATION_SERVICES.items():
-        prom_labels = sim_targets[node_id].get("labels", {})
+        prom_labels = exp_targets[node_id].get("labels", {})
         db_node = nodes_by_node_id[node_id]
         env_id = str(db_node["environment_id"])
 
@@ -161,7 +213,6 @@ def test_simulation_prometheus_to_backend_label_metadata_mapping(
         assert envs_by_id[env_id].get("type") == spec["backend_env_type"]
         env_ids_by_prom_env[spec["environment"]].add(env_id)
 
-    # Nếu node local (monitoring-vm-01) cũng có trong DB thì phải tách environment_id với DC dù cùng ON_PREM
     if LOCAL_NODE_ID in nodes_by_node_id:
         local_node = nodes_by_node_id[LOCAL_NODE_ID]
         assert local_node.get("env_type") == "ON_PREM"
