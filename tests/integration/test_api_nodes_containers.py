@@ -474,7 +474,7 @@ def test_api_08_09_node_subresources_containers_and_services(backend_client: htt
     _assert_meta(c_body, expect_pagination=True)
     assert isinstance(c_body.get("data"), list), c_body
     for item in c_body["data"]:
-        for field in ("id", "container_name", "status"):
+        for field in ("id", "name", "status"):
             assert field in item, f"Container item thiếu trường '{field}': {item}"
 
     services_res = backend_client.get(
@@ -514,8 +514,9 @@ def test_api_container_detail_latest_metrics_and_not_found(backend_client: httpx
     items = list_body.get("data")
     assert isinstance(items, list), list_body
     for item in items:
+        assert "name" in item, f"ContainerItem thiếu trường 'name': {item}"
         _assert_latest_metrics_shape(
-            item.get("latest_metrics"), context=f"list:{item.get('container_name')}"
+            item.get("latest_metrics"), context=f"list:{item.get('name')}"
         )
 
     if not items:
@@ -533,12 +534,13 @@ def test_api_container_detail_latest_metrics_and_not_found(backend_client: httpx
     _assert_meta(detail_body, expect_pagination=False)
     detail = detail_body.get("data")
     assert isinstance(detail, dict) and detail.get("id") == container_uuid, detail_body
-    for field in ("container_name", "status", "node"):
+    for field in ("name", "status", "node"):
         assert field in detail, f"ContainerDetail thiếu trường '{field}': {detail}"
     node_summary = detail.get("node")
     assert isinstance(node_summary, dict), f"ContainerDetail.node phải là dict: {detail}"
     for field in ("id", "node_id", "hostname", "status"):
         assert field in node_summary, f"ContainerDetail.node thiếu '{field}': {node_summary}"
+    # GET /containers/{id} dùng response_model_exclude_unset=True -> latest_metrics có thể bị bỏ qua hoặc None
     _assert_latest_metrics_shape(detail.get("latest_metrics"), context=f"detail:{container_uuid}")
 
     missing_res = backend_client.get(f"{CONTAINERS_PATH}/{uuid.uuid4()}")
