@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.exceptions import AppValidationError, ResourceNotFoundError, ServiceUnavailableError
+from app.integrations.prometheus.client import PrometheusClient
 from app.models.alert import AlertHistory
 from app.models.enums import ServiceProtocolEnum
 from app.models.infrastructure import Service
@@ -24,7 +25,7 @@ from app.schemas.service import (
     ServiceCreateRequest, ServiceDetail, ServiceItem, ServiceNodeSummary, ServiceUpdateRequest,
 )
 from app.services.node_service import InventoryPage, named_item, paginate, select_inventory_rows
-from app.services.node_telemetry import NodeTelemetry, PrometheusClient, environment_label
+from app.services.node_telemetry import NodeTelemetry, environment_label
 from app.services.service_telemetry import (
     ServiceHealth, get_service_health, service_environment_labels, service_inventory_options,
 )

@@ -171,6 +171,7 @@ services:
       - ENVIRONMENT=${ENVIRONMENT:-development}
       - DATABASE_URL=${DATABASE_URL:-}
       - PROMETHEUS_URL=${PROMETHEUS_URL:-http://prometheus:9090}
+      - PROMETHEUS_TIMEOUT_SECONDS=${PROMETHEUS_TIMEOUT_SECONDS:-5}
       - ALERTMANAGER_URL=${ALERTMANAGER_URL:-http://alertmanager:9093}
     ports:
       - "${BACKEND_PORT:-8000}:8000"

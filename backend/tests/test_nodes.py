@@ -332,6 +332,124 @@ def test_openapi_response_models():
         assert schema["$ref"].split("/")[-1].startswith(model)
 
 
+async def test_instant_metrics_cpu_memory_contract(client, nodes, respx_mock):
+    node = nodes["alpha"]
+    request_id = str(uuid4())
+    timestamp = datetime(2026, 12, 17, 7, tzinfo=UTC)
+
+    def vector(request: httpx.Request):
+        expression = request.url.params["query"]
+        assert 'node_id="alpha"' in expression
+        if "node_cpu_seconds_total" in expression:
+            assert 'mode="idle"' in expression and "[5m]" in expression
+            value = "25.6"
+        else:
+            assert "node_memory_MemAvailable_bytes" in expression and "node_memory_MemTotal_bytes" in expression
+            value = "64.2"
+        return httpx.Response(200, json={
+            "status": "success", "data": {"resultType": "vector", "result": [
+                {"metric": {}, "value": [timestamp.timestamp(), value]},
+            ]},
+        })
+
+    route = respx_mock.get(f"{settings.PROMETHEUS_URL.rstrip('/')}/api/v1/query").mock(side_effect=vector)
+    path = f"{settings.API_V1_STR}/monitoring/nodes"
+    for missing in (uuid4(), nodes["deleted"].id):
+        response = await client.get(f"{path}/{missing}")
+        assert response.status_code == 404
+        assert response.json()["error"]["code"] == "NOT_FOUND"
+    assert not route.called
+    response = await client.get(
+        f"{path}/{node.id}", params={"metrics": "cpu_usage_percent,memory_usage_percent"},
+        headers={"X-Request-ID": request_id},
+    )
+    assert response.status_code == 200
+    assert route.call_count == 2
+    assert len({call.request.url.params["time"] for call in route.calls}) == 1
+    assert response.headers["X-Request-ID"] == request_id
+    assert response.json() == {
+        "data": {
+            "target_id": str(node.id), "target_type": "node",
+            "metrics": {
+                "cpu_usage_percent": {"value": 25.6, "unit": "percent", "timestamp": "2026-12-17T07:00:00Z"},
+                "memory_usage_percent": {"value": 64.2, "unit": "percent", "timestamp": "2026-12-17T07:00:00Z"},
+            },
+        },
+        "meta": {"request_id": request_id},
+    }
+
+
+async def test_monitoring_range_one_hour_cpu_memory(client, nodes, respx_mock):
+    start = datetime(2026, 12, 17, 6, tzinfo=UTC)
+    params = {
+        "metrics": "cpu_usage_percent,memory_usage_percent",
+        "from": "2026-12-17T06:00:00Z", "to": "2026-12-17T07:00:00Z", "step": "1m",
+    }
+
+    def matrix(request: httpx.Request):
+        sent = request.url.params
+        assert 'node_id="alpha"' in sent["query"]
+        assert float(sent["start"]) == start.timestamp()
+        assert float(sent["end"]) == start.timestamp() + 59 * 60
+        assert sent["step"] == "60"
+        if "node_cpu_seconds_total" in sent["query"]:
+            base = 25.6
+        else:
+            assert "node_memory_MemAvailable_bytes" in sent["query"]
+            base = 64.2
+        # Even if the upstream includes 07:00, the API must stop at 06:59.
+        values = [[start.timestamp() + i * 60, f"{base + i / 10:.1f}"] for i in range(61)]
+        return httpx.Response(200, json={
+            "status": "success", "data": {"resultType": "matrix", "result": [
+                {"metric": {}, "values": values},
+            ]},
+        })
+
+    route = respx_mock.get(f"{settings.PROMETHEUS_URL.rstrip('/')}/api/v1/query_range").mock(side_effect=matrix)
+    node_id = nodes["alpha"].id
+    response = await client.get(f"{settings.API_V1_STR}/monitoring/nodes/{node_id}/range", params=params)
+    assert response.status_code == 200
+    assert route.call_count == 2
+    body = response.json()
+    assert body["meta"] == {"request_id": response.headers["X-Request-ID"]}
+    data = body["data"]
+    assert data["target_id"] == str(node_id) and data["target_type"] == "node"
+    assert (data["from"], data["to"], data["step_seconds"]) == (params["from"], params["to"], 60)
+    assert [s["metric"] for s in data["series"]] == params["metrics"].split(",")
+    for series, base in zip(data["series"], (25.6, 64.2), strict=True):
+        assert series["unit"] == "percent"
+        assert series["points"] == [
+            {"timestamp": f"2026-12-17T06:{i:02d}:00Z", "value": round(base + i / 10, 1)}
+            for i in range(60)
+        ]
+
+
+async def test_monitoring_range_resolves_node_and_excludes_end(client, nodes, respx_mock):
+    route = respx_mock.get(f"{settings.PROMETHEUS_URL.rstrip('/')}/api/v1/query_range").mock(
+        return_value=httpx.Response(200, json={
+            "status": "success",
+            "data": {"resultType": "matrix", "result": [
+                {"metric": {}, "values": [[0, "0"], [15, "NaN"], [30, "42.5"]]},
+            ]},
+        }),
+    )
+    params = {
+        "metrics": "cpu_usage_percent", "from": "1970-01-01T00:00:00Z",
+        "to": "1970-01-01T00:00:45Z", "step": "15s",
+    }
+    path = f"{settings.API_V1_STR}/monitoring/nodes"
+    deleted = await client.get(f"{path}/{nodes['deleted'].id}/range", params=params)
+    assert deleted.status_code == 404
+    assert not route.called
+    response = await client.get(f"{path}/{nodes['alpha'].id}/range", params=params)
+    assert response.status_code == 200
+    assert route.call_count == 1
+    sent = route.calls.last.request.url.params
+    assert 'node_id="alpha"' in sent["query"]
+    assert float(sent["start"]) == 0 and float(sent["end"]) == 30 and sent["step"] == "15"
+    assert [p["value"] for p in response.json()["data"]["series"][0]["points"]] == [0.0, None, 42.5]
+
+
 async def test_prometheus_client_reads_raw_sample_timestamp(respx_mock):
     route = respx_mock.get(f"{settings.PROMETHEUS_URL.rstrip('/')}/api/v1/query").mock(
         return_value=httpx.Response(200, json={

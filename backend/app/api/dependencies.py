@@ -13,10 +13,10 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.exceptions import AppUnauthorizedError
 from app.db.session import AsyncSessionLocal, sync_session_factory
+from app.integrations.prometheus.client import PrometheusClient
 from app.models.user import User
 from app.services.container_service import ContainerService
 from app.services.node_service import NodeService
-from app.services.node_telemetry import PrometheusClient
 from app.services.service_service import ServiceInventory
 
 

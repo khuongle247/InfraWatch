@@ -1,14 +1,13 @@
 
 import asyncio
 import json
-import math
 import re
 import time
-from dataclasses import dataclass
 
 import httpx
 
 from app.core.config import settings
+from app.integrations.prometheus.client import PrometheusClient, PrometheusError, Sample
 from app.schemas.common import WarningItem
 from app.schemas.enums import ContainerStatus, NodeStatus, ServiceStatus
 
@@ -16,13 +15,15 @@ FRESHNESS_SECONDS = 120
 DOCKER_CGROUP_ID = re.compile(r"(?:^|/)(?:docker-)?([a-f0-9]{64})(?:\.scope)?$")
 
 
-def node_job_matcher() -> str:
+def node_job_matcher(node_id: str | None = None) -> str:
     regex = json.dumps(settings.PROMETHEUS_NODE_JOB_REGEX, ensure_ascii=False)
+    if node_id is not None:
+        return f"job=~{regex},node_id={json.dumps(node_id, ensure_ascii=False)}"
     return f"job=~{regex}"
 
 
-def node_metric_queries() -> tuple[str, str]:
-    job = node_job_matcher()
+def node_metric_queries(node_id: str | None = None) -> tuple[str, str]:
+    job = node_job_matcher(node_id)
     cpu = (
         '100 * (1 - avg by (node_id, instance) '
         f'(rate(node_cpu_seconds_total{{{job},mode="idle"}}[5m])))'
@@ -32,36 +33,6 @@ def node_metric_queries() -> tuple[str, str]:
         f'/ node_memory_MemTotal_bytes{{{job}}})'
     )
     return cpu, memory
-
-
-@dataclass(frozen=True)
-class Sample:
-    labels: dict[str, str]
-    timestamp: float
-    value: float
-
-
-class PrometheusClient:
-    async def query(self, expression: str, at: float) -> list[Sample]:
-        async with httpx.AsyncClient(timeout=5.0) as client:
-            response = await client.get(
-                f"{settings.PROMETHEUS_URL.rstrip('/')}/api/v1/query",
-                params={"query": expression, "time": at},
-            )
-            response.raise_for_status()
-        payload = response.json()
-        if payload["status"] != "success":
-            raise ValueError("Prometheus query failed")
-        data = payload["data"]
-        if data["resultType"] not in {"matrix", "vector"}:
-            raise ValueError("Expected Prometheus time series")
-        samples = []
-        for series in data["result"]:
-            timestamp, value = series["values"][-1] if "values" in series else series["value"]
-            timestamp, value = float(timestamp), float(value)
-            if math.isfinite(timestamp) and math.isfinite(value):
-                samples.append(Sample(series["metric"], timestamp, value))
-        return samples
 
 
 def node_key(sample: Sample) -> str | None:
@@ -121,7 +92,7 @@ class NodeTelemetry:
                 ):
                     indexed[identity] = sample
             return indexed
-        except (httpx.HTTPError, TimeoutError, ValueError, KeyError, IndexError, TypeError):
+        except (PrometheusError, httpx.HTTPError, TimeoutError):
             if not self.warnings:
                 self.warnings.append(WarningItem(
                     code="PROMETHEUS_UNAVAILABLE",

@@ -2,7 +2,6 @@
 from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import UTC, datetime
 from typing import Generic, TypeVar
 
 from sqlalchemy import Select, func, or_, select
@@ -12,6 +11,7 @@ from sqlalchemy.orm import Session, joinedload, selectinload
 from starlette.concurrency import run_in_threadpool
 
 from app.core.exceptions import ResourceNotFoundError, ServiceUnavailableError
+from app.integrations.prometheus.client import PrometheusClient
 from app.models.infrastructure import Container, Environment, Node, Service, ServiceNode
 from app.schemas.common import PaginationInfo, WarningItem
 from app.schemas.container import ContainerItem
@@ -20,7 +20,7 @@ from app.schemas.node import (
     NodeSummary, ProviderGroup, ProviderGrouping, RackGroup, RegionGroup,
 )
 from app.schemas.service import ServiceItem
-from app.services.node_telemetry import NodeTelemetry, PrometheusClient
+from app.services.node_telemetry import NodeTelemetry
 from app.services.service_telemetry import get_service_health, service_inventory_options
 
 T = TypeVar("T")
@@ -141,9 +141,7 @@ class NodeService:
                     item.latest_metrics = NodeLatestMetrics(
                         cpu_usage_percent=c.value if c else None,
                         memory_usage_percent=m.value if m else None,
-                        collected_at=datetime.fromtimestamp(
-                            max(sample.timestamp for sample in (c, m) if sample), UTC
-                        ),
+                        collected_at=max(sample.collected_at for sample in (c, m) if sample),
                     )
         return InventoryPage(items, pagination, self.telemetry.warnings)
 
