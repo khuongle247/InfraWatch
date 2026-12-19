@@ -19,7 +19,22 @@ function NotificationMenu({ alerts }) {
   );
 }
 
-export default function Header({ title, alerts, bellOpen, onToggleBell, onOpenMenu, onRefresh }) {
+const DATA_SOURCE_LABELS = {
+  api: 'BACKEND API',
+  demo: 'DEMO · MOCK DATA',
+  error: 'BACKEND API UNAVAILABLE',
+  loading: 'CONNECTING BACKEND',
+};
+
+export default function Header({
+  title,
+  alerts,
+  bellOpen,
+  onToggleBell,
+  onOpenMenu,
+  onRefresh,
+  dataSource = 'demo',
+}) {
   return (
     <header className="iw-topbar">
       <div className="iw-breadcrumb">
@@ -32,7 +47,9 @@ export default function Header({ title, alerts, bellOpen, onToggleBell, onOpenMe
       </div>
       <EnvironmentFilter />
       <div className="iw-top-actions">
-        <span className="iw-mock-pill"><i /> DEMO · MOCK DATA</span>
+        <span className={`iw-mock-pill iw-mock-pill--${dataSource}`}>
+          <i /> {DATA_SOURCE_LABELS[dataSource] ?? DATA_SOURCE_LABELS.demo}
+        </span>
         <span className="iw-top-divider" />
         <div className="iw-bell-wrap">
           <button

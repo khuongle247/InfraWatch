@@ -1,3 +1,5 @@
+import { getEnvironmentStatus } from '../services/environmentService.js';
+
 function normalizeQuery(query) {
   return String(query ?? '').trim().toLowerCase();
 }
@@ -57,5 +59,24 @@ export function filterEnvironments(environments, kind = 'all', status = 'all', q
       || getEnvironmentSearchText(environment).includes(normalizedQuery)
       || filterEnvironmentNodes(environment, normalizedQuery, 'all').length > 0;
     return kindMatches && statusMatches && queryMatches;
+  });
+}
+
+export function filterEnvironmentInventory(environments, kind = 'all', status = 'all', query = '') {
+  return filterEnvironments(environments, kind, status, query).map((environment) => {
+    const nodes = filterEnvironmentNodes(environment, query, status);
+    const nodeCounts = {
+      total: nodes.length,
+      up: nodes.filter((node) => node.status === 'UP').length,
+      down: nodes.filter((node) => node.status === 'DOWN').length,
+      unknown: nodes.filter((node) => node.status === 'UNKNOWN').length,
+    };
+
+    return {
+      ...environment,
+      nodes,
+      nodeCounts,
+      status: getEnvironmentStatus(nodes),
+    };
   });
 }

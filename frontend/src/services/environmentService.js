@@ -22,7 +22,7 @@ function responseData(response, expectedType, endpoint) {
   return response.data;
 }
 
-async function fetchCollection(client, path, signal) {
+async function fetchCollection(client, path, signal, warningSink = []) {
   const rows = [];
   let page = 1;
   let totalPages = 1;
@@ -31,6 +31,7 @@ async function fetchCollection(client, path, signal) {
     const separator = path.includes('?') ? '&' : '?';
     const endpoint = `${path}${separator}page=${page}&page_size=${PAGE_SIZE}`;
     const response = await client.request(endpoint, { signal });
+    warningSink.push(...mergeWarnings(response.meta?.warnings));
     rows.push(...responseData(response, true, endpoint));
     const reportedPages = response.meta?.pagination?.total_pages;
     totalPages = Number.isInteger(reportedPages) && reportedPages > 0
@@ -261,18 +262,22 @@ export async function loadEnvironmentTopology({
     return { source: 'demo', environments: buildDemoEnvironments(), warnings: [] };
   }
 
+  const environmentListWarnings = [];
   const environmentSummaries = await fetchCollection(
     client,
     '/environments?sort=name',
     signal,
+    environmentListWarnings,
   );
   const environments = await Promise.all(environmentSummaries.map(async (summary) => {
+    const inventoryWarnings = [];
     const [detailResponse, nodeRecords] = await Promise.all([
       client.request(`/environments/${encodeURIComponent(summary.id)}`, { signal }),
       fetchCollection(
         client,
         `/nodes?environment_id=${encodeURIComponent(summary.id)}&sort=node_id`,
         signal,
+        inventoryWarnings,
       ),
     ]);
     const detail = detailResponse?.data;
@@ -292,12 +297,14 @@ export async function loadEnvironmentTopology({
         )
         : Promise.resolve({ data: { group_by: groupBy, groups: [] } }),
       Promise.all(nodeRecords.map(async (node) => {
+        const serviceWarnings = [];
         const [detailResult, serviceRecords] = await Promise.all([
           client.request(`/nodes/${encodeURIComponent(node.id)}`, { signal }),
           fetchCollection(
             client,
             `/nodes/${encodeURIComponent(node.id)}/services?sort=name`,
             signal,
+            serviceWarnings,
           ).catch((error) => ({ error })),
         ]);
         if (!isRecord(detailResult?.data)) {
@@ -312,6 +319,7 @@ export async function loadEnvironmentTopology({
             ? serviceRecords
             : [],
           serviceError: serviceRecords?.error,
+          serviceWarnings,
         };
       })),
     ]);
@@ -324,10 +332,13 @@ export async function loadEnvironmentTopology({
         }]
         : []
     ));
+    const apiWarnings = nodeDetails.flatMap(({ serviceWarnings: serviceApiWarnings }) => serviceApiWarnings);
     const warnings = mergeWarnings(
+      inventoryWarnings,
       detailResponse.meta?.warnings,
       groupingResponse.meta?.warnings,
       ...nodeDetails.map(({ detail: nodeDetail }) => nodeDetail.meta?.warnings),
+      apiWarnings,
       serviceWarnings,
     );
 
@@ -369,7 +380,10 @@ export async function loadEnvironmentTopology({
   return {
     source: 'api',
     environments: result,
-    warnings: result.flatMap((environment) => environment.warnings),
+    warnings: [
+      ...environmentListWarnings,
+      ...result.flatMap((environment) => environment.warnings),
+    ],
   };
 }
 
