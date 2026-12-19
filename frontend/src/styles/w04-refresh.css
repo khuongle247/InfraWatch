@@ -94,6 +94,24 @@
   background: #102629;
 }
 
+.iw-mock-pill--error {
+  border-color: #65354a;
+  color: #ffabbc;
+  background: #2a1725;
+}
+
+.iw-mock-pill--loading {
+  border-color: #655333;
+  color: #ffd18b;
+  background: #2a2316;
+}
+
+.iw-mock-pill--api {
+  border-color: #31517a;
+  color: #b7ceff;
+  background: #16243b;
+}
+
 .iw-refresh,
 .iw-outline-btn {
   border-color: #30425f;

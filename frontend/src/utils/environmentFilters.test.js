@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { filterEnvironmentNodes, filterEnvironments } from './environmentFilters.js';
+import {
+  filterEnvironmentInventory,
+  filterEnvironmentNodes,
+  filterEnvironments,
+} from './environmentFilters.js';
 
 const inventory = [
   {
@@ -60,5 +64,17 @@ describe('environment topology filters', () => {
   it('matches environment-level searches while retaining all matching topology nodes', () => {
     expect(filterEnvironmentNodes(inventory[1], 'cloud simulation').map(({ id }) => id))
       .toEqual(['cloud-up', 'cloud-down']);
+  });
+
+  it('keeps overview counts and aggregate health consistent with filtered topology nodes', () => {
+    const filtered = filterEnvironmentInventory(inventory, 'all', 'DOWN');
+
+    expect(filtered).toHaveLength(1);
+    expect(filtered[0]).toMatchObject({
+      id: 'cloud',
+      status: 'DOWN',
+      nodeCounts: { total: 1, up: 0, down: 1, unknown: 0 },
+      nodes: [{ id: 'cloud-down' }],
+    });
   });
 });

@@ -5,7 +5,14 @@ import Sidebar from './Sidebar.jsx';
 import { useEnvironmentFilter } from '../contexts/EnvironmentFilterContext.jsx';
 import { filterByEnvironment } from '../utils/environments.js';
 
-export default function DashboardLayout({ activePage, title, alerts = [], onRefresh, children }) {
+export default function DashboardLayout({
+  activePage,
+  title,
+  alerts = [],
+  onRefresh,
+  dataSource = 'demo',
+  children,
+}) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [bellOpen, setBellOpen] = useState(false);
   const [notice, setNotice] = useState('');
@@ -41,6 +48,7 @@ export default function DashboardLayout({ activePage, title, alerts = [], onRefr
           onToggleBell={() => setBellOpen((open) => !open)}
           onOpenMenu={() => setMobileOpen(true)}
           onRefresh={refresh}
+          dataSource={dataSource}
         />
         {children}
       </main>

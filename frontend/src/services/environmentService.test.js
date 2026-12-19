@@ -88,7 +88,10 @@ describe('environment topology adapter', () => {
     const responses = {
       '/environments?sort=name&page=1&page_size=100': {
         data: [{ id: 'dc-1', name: 'HCM Core DC', type: 'ON_PREM' }],
-        meta: { pagination: { total_pages: 1 } },
+        meta: {
+          pagination: { total_pages: 1 },
+          warnings: [{ code: 'PROMETHEUS_UNAVAILABLE', message: 'Environment metrics are unavailable.' }],
+        },
       },
       '/environments/dc-1': {
         data: {
@@ -108,7 +111,10 @@ describe('environment topology adapter', () => {
           dc: 'DC-HCM-01',
           rack: 'RACK-A01',
         }],
-        meta: { pagination: { total_pages: 1 } },
+        meta: {
+          pagination: { total_pages: 1 },
+          warnings: [{ code: 'NODE_STATUS_UNKNOWN', message: 'Node status is unknown.' }],
+        },
       },
       '/nodes/grouped?environment_id=dc-1&group_by=dc_rack': {
         data: {
@@ -156,6 +162,10 @@ describe('environment topology adapter', () => {
     });
     expect(requests).toContain('/nodes/grouped?environment_id=dc-1&group_by=dc_rack');
     expect(requests).toContain('/nodes/node-1/services?sort=name&page=1&page_size=100');
+    expect(result.warnings).toEqual(expect.arrayContaining([
+      { code: 'PROMETHEUS_UNAVAILABLE', message: 'Environment metrics are unavailable.' },
+      { code: 'NODE_STATUS_UNKNOWN', message: 'Node status is unknown.' },
+    ]));
   });
 
   it('surfaces API errors instead of silently switching to mock content', async () => {

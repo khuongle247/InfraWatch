@@ -11,7 +11,7 @@ import useEnvironmentTopology from '../hooks/useEnvironmentTopology.js';
 import {
   ENVIRONMENT_KIND_OPTIONS,
 } from '../services/environmentService.js';
-import { filterEnvironmentNodes, filterEnvironments } from '../utils/environmentFilters.js';
+import { filterEnvironmentInventory } from '../utils/environmentFilters.js';
 import '../styles/environments.css';
 
 const KIND_DETAILS = {
@@ -330,7 +330,7 @@ function EnvironmentWorkspace({ environments, source, warnings }) {
   const [selectedId, setSelectedId] = useState('');
   const query = search.trim();
   const filteredEnvironments = useMemo(
-    () => filterEnvironments(environments, environment, status, query),
+    () => filterEnvironmentInventory(environments, environment, status, query),
     [environments, environment, status, query],
   );
   const kindsToShow = environment === 'all'
@@ -341,7 +341,7 @@ function EnvironmentWorkspace({ environments, source, warnings }) {
     environments: filteredEnvironments.filter((item) => item.kind === kind),
   }));
   const flattenedNodes = filteredEnvironments.flatMap((item) => (
-    filterEnvironmentNodes(item, query, status).map((node) => ({ environment: item, node }))
+    item.nodes.map((node) => ({ environment: item, node }))
   ));
   const selected = flattenedNodes.find(({ node }) => node.id === selectedId) ?? flattenedNodes[0] ?? null;
 
@@ -389,7 +389,7 @@ function EnvironmentWorkspace({ environments, source, warnings }) {
           </div>
           <div className="iw-env-tree">
             {filteredEnvironments.map((item) => {
-              const nodes = filterEnvironmentNodes(item, query, status);
+              const { nodes } = item;
               return (
                 <details className="iw-env-tree-environment" key={item.id} open>
                   <summary>
@@ -448,9 +448,15 @@ function EnvironmentWorkspace({ environments, source, warnings }) {
 export default function Environments() {
   const { status, data, error, reload } = useEnvironmentTopology();
   const source = data?.source ?? 'api';
+  const headerDataSource = status === 'success' ? source : status;
 
   return (
-    <DashboardLayout activePage="environments" title="Environments" onRefresh={reload}>
+    <DashboardLayout
+      activePage="environments"
+      title="Environments"
+      onRefresh={reload}
+      dataSource={headerDataSource}
+    >
       <div className="iw-page iw-env-page">
         <DemoBanner>
           {status === 'loading'
@@ -466,7 +472,7 @@ export default function Environments() {
           title="Environments &"
           highlight="topology"
           description="Explore environment inventory and the placement of logical instances and nodes."
-          action={<span className="iw-monitor-snapshot"><Icon name="network" size={15} /> IF-016 · W07</span>}
+          action={<span className="iw-monitor-snapshot"><Icon name="network" size={15} /> IF-016</span>}
         />
         {status === 'loading' && <LoadingState label="Loading environments and topology..." />}
         {status === 'error' && (
