@@ -4,6 +4,7 @@ from fastapi import HTTPException, status
 from sqlalchemy import asc, desc, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.integrations.prometheus.client import PrometheusClient
 from app.models.infrastructure import (Environment, Node)
 from app.models.system import AuditLog
 from app.schemas.environment import (
@@ -13,7 +14,7 @@ from app.schemas.environment import (
     NodeCounts,
 )
 
-from app.services.node_telemetry import NodeTelemetry, PrometheusClient
+from app.services.node_telemetry import NodeTelemetry
 
 
 async def _fetch_node_statuses_from_prometheus() -> tuple[dict[str, str] | None, list[dict[str, str]]]:

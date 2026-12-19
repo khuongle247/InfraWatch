@@ -1,5 +1,4 @@
 from collections.abc import Sequence
-from datetime import UTC, datetime
 from uuid import UUID
 
 from sqlalchemy import Select, or_, select
@@ -7,13 +6,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session, contains_eager
 
 from app.core.exceptions import ResourceNotFoundError
+from app.integrations.prometheus.client import PrometheusClient
 from app.models.infrastructure import Container, Node
 from app.schemas.common import WarningItem
 from app.schemas.container import ContainerDetail, ContainerItem, ContainerLatestMetrics
 from app.schemas.enums import ContainerStatus, NodeStatus
 from app.schemas.node import NodeSummary
 from app.services.node_service import InventoryPage, named_item, paginate, select_inventory_rows
-from app.services.node_telemetry import NodeTelemetry, PrometheusClient
+from app.services.node_telemetry import NodeTelemetry
 
 
 def _container_inventory_query() -> Select[tuple[Container]]:
@@ -95,9 +95,7 @@ class ContainerService:
                     item.latest_metrics = ContainerLatestMetrics(
                         cpu_usage_percent=cpu.value if cpu is not None else None,
                         memory_usage_bytes=int(memory.value) if memory is not None else None,
-                        collected_at=datetime.fromtimestamp(
-                            max(sample.timestamp for sample in (cpu, memory) if sample is not None), UTC,
-                        ),
+                        collected_at=max(sample.collected_at for sample in (cpu, memory) if sample),
                     )
         return InventoryPage(items, pagination, telemetry.warnings)
 

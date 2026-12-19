@@ -24,6 +24,7 @@ class Settings(BaseSettings):
 
     # Prometheus Integration Settings
     PROMETHEUS_URL: str = "http://prometheus:9090"
+    PROMETHEUS_TIMEOUT_SECONDS: PositiveFloat = 5.0
     PROMETHEUS_NODE_JOB_REGEX: str = "node-exporter-(local|cloud|dc)"
     ALERTMANAGER_URL: str = "http://alertmanager:9093"
 

@@ -205,6 +205,8 @@ def register_exception_handlers(app: FastAPI) -> None:
         request_id = _extract_request_id(request)
         details: list[ErrorDetail] = []
         for err in exc.errors():
+            if err["type"] == "range_too_large":
+                return await app_exception_handler(request, RangeTooLargeError(message=err["msg"]))
             loc = [str(part) for part in err.get("loc", []) if part not in ("query", "body", "path")]
             field_name = ".".join(loc) if loc else None
             details.append(ErrorDetail(field=field_name, issue=err.get("msg", "Giá trị không hợp lệ.")))
