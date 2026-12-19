@@ -1,0 +1,354 @@
+rule_files:
+  - ../rules/host_alerts.yml
+  - ../rules/container_alerts.yml
+  - ../rules/blackbox_alerts.yml
+  - ../rules/simulation_alerts.yml
+
+evaluation_interval: 15s
+
+tests:
+  - interval: 15s
+    input_series:
+      - series: 'up{job="simulation-exporter",instance="cloud-instance-01:8001",environment="cloud",site="lab-site-01",cluster="infrawatch-lab",node_id="cloud-instance-01",simulation="true"}'
+        values: '0+0x10'
+      - series: 'container_cpu_usage_seconds_total{instance="cadvisor:8080",environment="cloud",site="lab-site-01",cluster="infrawatch-lab",node_id="cloud-instance-01",name="infrawatch-cloud-instance-01",simulation="true"}'
+        values: '0+20x10'
+      - series: 'container_memory_working_set_bytes{instance="cadvisor:8080",environment="cloud",site="lab-site-01",cluster="infrawatch-lab",node_id="cloud-instance-01",name="infrawatch-cloud-instance-01",simulation="true"}'
+        values: '600000000+0x10'
+      - series: 'container_last_seen{instance="cadvisor:8080",environment="cloud",site="lab-site-01",cluster="infrawatch-lab",node_id="cloud-instance-01",name="infrawatch-cloud-instance-01",simulation="true"}'
+        values: '0'
+      - series: 'probe_success{job="blackbox-http",instance="http://cloud-instance-01:8001/health",environment="cloud",site="lab-site-01",cluster="infrawatch-lab",node_id="cloud-instance-01",service_name="cloud-instance-01",simulation="true"}'
+        values: '0+0x10'
+      - series: 'probe_duration_seconds{job="blackbox-http",instance="http://cloud-instance-01:8001/health",environment="cloud",site="lab-site-01",cluster="infrawatch-lab",node_id="cloud-instance-01",service_name="cloud-instance-01",simulation="true"}'
+        values: '3+0x10'
+      - series: 'probe_success{job="blackbox-http",instance="http://dc-node-02:8001/health",environment="dc",site="lab-site-01",cluster="infrawatch-lab",node_id="dc-node-02",service_name="dc-node-02",simulation="true"}'
+        values: '1+0x10'
+      - series: 'probe_duration_seconds{job="blackbox-http",instance="http://dc-node-02:8001/health",environment="dc",site="lab-site-01",cluster="infrawatch-lab",node_id="dc-node-02",service_name="dc-node-02",simulation="true"}'
+        values: '3+0x10'
+
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: ScrapeTargetDown
+        exp_alerts: []
+      - eval_time: 2m
+        alertname: ContainerHighCpuUsage
+        exp_alerts: []
+      - eval_time: 2m
+        alertname: ContainerHighMemoryUsage
+        exp_alerts: []
+      - eval_time: 2m
+        alertname: ContainerDown
+        exp_alerts: []
+      - eval_time: 2m
+        alertname: ServiceEndpointDown
+        exp_alerts: []
+      - eval_time: 2m
+        alertname: BlackboxHighLatency
+        exp_alerts: []
+
+  - interval: 15s
+    input_series:
+      - series: 'infrawatch_simulation_entity_available{job="simulation-exporter",instance="cloud-instance-01:8001",environment="cloud",entity_type="cloud_instance",site="lab-site-01",cluster="infrawatch-lab",node_id="cloud-instance-01",service_name="cloud-instance-01",simulation="true",provider="vmware-lab",region="lab-region-01",zone="lab-zone-01",scenario="instance-unavailable",fault_domain="instance"}'
+        values: '0+0x10'
+      - series: 'infrawatch_simulation_entity_available{job="simulation-exporter",instance="cloud-instance-02:8001",environment="cloud",entity_type="cloud_instance",site="lab-site-01",cluster="infrawatch-lab",node_id="cloud-instance-02",service_name="cloud-instance-02",simulation="true",provider="vmware-lab",region="lab-region-01",zone="lab-zone-02",scenario="healthy",fault_domain="none"}'
+        values: '1+0x10'
+      - series: 'infrawatch_simulation_entity_available{job="simulation-exporter",instance="dc-node-01:8001",environment="dc",entity_type="dc_node",site="lab-site-01",cluster="infrawatch-lab",node_id="dc-node-01",service_name="dc-node-01",simulation="true",provider="vmware-lab",dc="lab-dc-01",rack="lab-rack-01",scenario="healthy",fault_domain="none"}'
+        values: '1+0x10'
+      - series: 'infrawatch_simulation_entity_available{job="simulation-exporter",instance="dc-node-02:8001",environment="dc",entity_type="dc_node",site="lab-site-01",cluster="infrawatch-lab",node_id="dc-node-02",service_name="dc-node-02",simulation="true",provider="vmware-lab",dc="lab-dc-01",rack="lab-rack-02",scenario="node-unavailable",fault_domain="node"}'
+        values: '0+0x10'
+
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: CloudInstanceUnavailable
+        exp_alerts:
+          - exp_labels:
+              alertname: CloudInstanceUnavailable
+              alert_class: availability
+              cluster: infrawatch-lab
+              entity_type: cloud_instance
+              environment: cloud
+              fault_domain: instance
+              instance: cloud-instance-01:8001
+              job: simulation-exporter
+              node_id: cloud-instance-01
+              provider: vmware-lab
+              region: lab-region-01
+              scenario: instance-unavailable
+              service_name: cloud-instance-01
+              severity: critical
+              simulation: "true"
+              site: lab-site-01
+              zone: lab-zone-01
+            exp_annotations:
+              summary: "Cloud Instance cloud-instance-01 không khả dụng [lab-region-01/lab-zone-01]"
+              description: "Cloud Instance logic cloud-instance-01 tại vùng lab-region-01, zone lab-zone-01 của vmware-lab đang được mô phỏng là không khả dụng. Tình trạng scrape của exporter được theo dõi riêng."
+      - eval_time: 1m
+        alertname: DCNodeUnavailable
+        exp_alerts:
+          - exp_labels:
+              alertname: DCNodeUnavailable
+              alert_class: availability
+              cluster: infrawatch-lab
+              dc: lab-dc-01
+              entity_type: dc_node
+              environment: dc
+              fault_domain: node
+              instance: dc-node-02:8001
+              job: simulation-exporter
+              node_id: dc-node-02
+              provider: vmware-lab
+              rack: lab-rack-02
+              scenario: node-unavailable
+              service_name: dc-node-02
+              severity: critical
+              simulation: "true"
+              site: lab-site-01
+            exp_annotations:
+              summary: "DC Node dc-node-02 không khả dụng [lab-dc-01/lab-rack-02]"
+              description: "DC Node logic dc-node-02 tại Data Center lab-dc-01, rack lab-rack-02 đang được mô phỏng là không khả dụng. Tình trạng scrape của exporter được theo dõi riêng."
+
+  - interval: 15s
+    input_series:
+      - series: 'infrawatch_simulation_entity_available{environment="cloud",entity_type="cloud_instance",simulation="true",scenario="zone-unavailable",fault_domain="zone",node_id="cloud-instance-01",region="lab-region-01",zone="lab-zone-01"}'
+        values: '0+0x10'
+      - series: 'infrawatch_simulation_entity_available{environment="cloud",entity_type="cloud_instance",simulation="true",scenario="healthy",fault_domain="none",node_id="cloud-instance-02",region="lab-region-01",zone="lab-zone-02"}'
+        values: '1+0x10'
+      - series: 'infrawatch_simulation_entity_available{environment="dc",entity_type="dc_node",simulation="true",scenario="rack-unavailable",fault_domain="rack",node_id="dc-node-01",dc="lab-dc-01",rack="lab-rack-01"}'
+        values: '0+0x10'
+      - series: 'infrawatch_simulation_entity_available{environment="dc",entity_type="dc_node",simulation="true",scenario="healthy",fault_domain="none",node_id="dc-node-02",dc="lab-dc-01",rack="lab-rack-02"}'
+        values: '1+0x10'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: CloudZoneUnavailable
+        exp_alerts:
+          - exp_labels:
+              alertname: CloudZoneUnavailable
+              alert_class: availability
+              entity_type: cloud_instance
+              environment: cloud
+              fault_domain: zone
+              node_id: cloud-instance-01
+              region: lab-region-01
+              scenario: zone-unavailable
+              severity: critical
+              simulation: "true"
+              zone: lab-zone-01
+            exp_annotations:
+              summary: "Cloud zone lab-zone-01 không khả dụng [lab-region-01]"
+              description: "Cloud zone lab-zone-01 thuộc region lab-region-01 đang được mô phỏng là không khả dụng. Tình trạng scrape của exporter được theo dõi riêng."
+      - eval_time: 1m
+        alertname: DCRackUnavailable
+        exp_alerts:
+          - exp_labels:
+              alertname: DCRackUnavailable
+              alert_class: availability
+              dc: lab-dc-01
+              entity_type: dc_node
+              environment: dc
+              fault_domain: rack
+              node_id: dc-node-01
+              rack: lab-rack-01
+              scenario: rack-unavailable
+              severity: critical
+              simulation: "true"
+            exp_annotations:
+              summary: "DC rack lab-rack-01 không khả dụng [lab-dc-01]"
+              description: "Rack lab-rack-01 thuộc Data Center lab-dc-01 đang được mô phỏng là không khả dụng. Tình trạng scrape của exporter được theo dõi riêng."
+
+  - interval: 15s
+    input_series:
+      - series: 'probe_success{job="blackbox-http",instance="http://cloud-instance-01:8001/health",environment="cloud",entity_type="cloud_instance",simulation="true",node_id="cloud-instance-01",region="lab-region-01",zone="lab-zone-01"}'
+        values: '0+0x10'
+      - series: 'probe_success{job="blackbox-http",instance="http://cloud-instance-02:8001/health",environment="cloud",entity_type="cloud_instance",simulation="true",node_id="cloud-instance-02",region="lab-region-01",zone="lab-zone-02"}'
+        values: '1+0x10'
+      - series: 'probe_success{job="blackbox-http",instance="http://dc-node-01:8001/health",environment="dc",entity_type="dc_node",simulation="true",node_id="dc-node-01",dc="lab-dc-01",rack="lab-rack-01"}'
+        values: '1+0x10'
+      - series: 'probe_success{job="blackbox-http",instance="http://dc-node-02:8001/health",environment="dc",entity_type="dc_node",simulation="true",node_id="dc-node-02",dc="lab-dc-01",rack="lab-rack-02"}'
+        values: '0+0x10'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: CloudSimulationServiceDown
+        exp_alerts:
+          - exp_labels:
+              alertname: CloudSimulationServiceDown
+              alert_class: availability
+              entity_type: cloud_instance
+              environment: cloud
+              instance: http://cloud-instance-01:8001/health
+              job: blackbox-http
+              node_id: cloud-instance-01
+              region: lab-region-01
+              severity: critical
+              simulation: "true"
+              zone: lab-zone-01
+            exp_annotations:
+              summary: "Dịch vụ Cloud Instance cloud-instance-01 không phản hồi [lab-region-01/lab-zone-01]"
+              description: "Blackbox probe tới http://cloud-instance-01:8001/health thất bại liên tục trong 30 giây. Đây là endpoint dịch vụ mô phỏng bị gián đoạn, không phải sự cố của nhà cung cấp Cloud thực tế."
+      - eval_time: 1m
+        alertname: DCSimulationServiceDown
+        exp_alerts:
+          - exp_labels:
+              alertname: DCSimulationServiceDown
+              alert_class: availability
+              dc: lab-dc-01
+              entity_type: dc_node
+              environment: dc
+              instance: http://dc-node-02:8001/health
+              job: blackbox-http
+              node_id: dc-node-02
+              rack: lab-rack-02
+              severity: critical
+              simulation: "true"
+            exp_annotations:
+              summary: "Dịch vụ DC Node dc-node-02 không phản hồi [lab-dc-01/lab-rack-02]"
+              description: "Blackbox probe tới http://dc-node-02:8001/health thất bại liên tục trong 30 giây. Đây là endpoint dịch vụ mô phỏng bị gián đoạn, không phải sự cố rack hoặc cơ sở vật lý."
+
+  - interval: 15s
+    input_series:
+      - series: 'container_cpu_usage_seconds_total{job="cadvisor",name="infrawatch-cloud-instance-01",simulation="true",environment="cloud",entity_type="cloud_instance",site="lab-site-01",cluster="infrawatch-lab",node_id="cloud-instance-01",service_name="cloud-instance-01",provider="vmware-lab",region="lab-region-01",zone="lab-zone-01"}'
+        values: '0+15x10'
+      - series: 'container_cpu_usage_seconds_total{job="cadvisor",name="infrawatch-cloud-instance-02",simulation="true",environment="cloud",entity_type="cloud_instance",site="lab-site-01",cluster="infrawatch-lab",node_id="cloud-instance-02",service_name="cloud-instance-02",provider="vmware-lab",region="lab-region-01",zone="lab-zone-02"}'
+        values: '0+1x10'
+      - series: 'container_cpu_usage_seconds_total{job="cadvisor",name="infrawatch-dc-node-01",simulation="true",environment="dc",entity_type="dc_node",site="lab-site-01",cluster="infrawatch-lab",node_id="dc-node-01",service_name="dc-node-01",provider="vmware-lab",dc="lab-dc-01",rack="lab-rack-01"}'
+        values: '0+1x10'
+      - series: 'container_cpu_usage_seconds_total{job="cadvisor",name="infrawatch-dc-node-02",simulation="true",environment="dc",entity_type="dc_node",site="lab-site-01",cluster="infrawatch-lab",node_id="dc-node-02",service_name="dc-node-02",provider="vmware-lab",dc="lab-dc-01",rack="lab-rack-02"}'
+        values: '0+15x10'
+      - series: 'container_memory_working_set_bytes{job="cadvisor",name="infrawatch-cloud-instance-01",simulation="true",environment="cloud",entity_type="cloud_instance",node_id="cloud-instance-01",service_name="cloud-instance-01",provider="vmware-lab",region="lab-region-01",zone="lab-zone-01"}'
+        values: '230000000+0x10'
+      - series: 'container_memory_working_set_bytes{job="cadvisor",name="infrawatch-cloud-instance-02",simulation="true",environment="cloud",entity_type="cloud_instance",node_id="cloud-instance-02",service_name="cloud-instance-02",provider="vmware-lab",region="lab-region-01",zone="lab-zone-02"}'
+        values: '12000000+0x10'
+      - series: 'container_memory_working_set_bytes{job="cadvisor",name="infrawatch-dc-node-01",simulation="true",environment="dc",entity_type="dc_node",node_id="dc-node-01",service_name="dc-node-01",provider="vmware-lab",dc="lab-dc-01",rack="lab-rack-01"}'
+        values: '12000000+0x10'
+      - series: 'container_memory_working_set_bytes{job="cadvisor",name="infrawatch-dc-node-02",simulation="true",environment="dc",entity_type="dc_node",node_id="dc-node-02",service_name="dc-node-02",provider="vmware-lab",dc="lab-dc-01",rack="lab-rack-02"}'
+        values: '230000000+0x10'
+      - series: 'infrawatch_simulation_disk_pressure_bytes{job="simulation-exporter",environment="cloud",entity_type="cloud_instance",simulation="true",node_id="cloud-instance-01",service_name="cloud-instance-01",region="lab-region-01",zone="lab-zone-01"}'
+        values: '67108864+0x10'
+      - series: 'infrawatch_simulation_disk_pressure_bytes{job="simulation-exporter",environment="cloud",entity_type="cloud_instance",simulation="true",node_id="cloud-instance-02",service_name="cloud-instance-02",region="lab-region-01",zone="lab-zone-02"}'
+        values: '0+0x10'
+      - series: 'infrawatch_simulation_disk_pressure_bytes{job="simulation-exporter",environment="dc",entity_type="dc_node",simulation="true",node_id="dc-node-01",service_name="dc-node-01",dc="lab-dc-01",rack="lab-rack-01"}'
+        values: '0+0x10'
+      - series: 'infrawatch_simulation_disk_pressure_bytes{job="simulation-exporter",environment="dc",entity_type="dc_node",simulation="true",node_id="dc-node-02",service_name="dc-node-02",dc="lab-dc-01",rack="lab-rack-02"}'
+        values: '67108864+0x10'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: CloudSimulationContainerHighCpu
+        exp_alerts:
+          - exp_labels:
+              alertname: CloudSimulationContainerHighCpu
+              alert_class: resource
+              alert_group: cpu
+              site: lab-site-01
+              cluster: infrawatch-lab
+              environment: cloud
+              entity_type: cloud_instance
+              node_id: cloud-instance-01
+              provider: vmware-lab
+              region: lab-region-01
+              service_name: cloud-instance-01
+              severity: warning
+              simulation: "true"
+              zone: lab-zone-01
+            exp_annotations:
+              summary: "Container mô phỏng Cloud cloud-instance-01 sử dụng CPU cao"
+              description: "Container sử dụng CPU vượt 0,4 core (80% giới hạn 0,5 core) liên tục trong 30 giây tại lab-region-01/lab-zone-01."
+      - eval_time: 2m
+        alertname: DCSimulationContainerHighCpu
+        exp_alerts:
+          - exp_labels:
+              alertname: DCSimulationContainerHighCpu
+              alert_class: resource
+              alert_group: cpu
+              site: lab-site-01
+              cluster: infrawatch-lab
+              environment: dc
+              entity_type: dc_node
+              node_id: dc-node-02
+              provider: vmware-lab
+              dc: lab-dc-01
+              rack: lab-rack-02
+              service_name: dc-node-02
+              severity: warning
+              simulation: "true"
+            exp_annotations:
+              summary: "Container mô phỏng DC dc-node-02 sử dụng CPU cao"
+              description: "Container sử dụng CPU vượt 0,4 core (80% giới hạn 0,5 core) liên tục trong 30 giây tại lab-dc-01/lab-rack-02."
+      - eval_time: 1m
+        alertname: CloudSimulationContainerHighMemory
+        exp_alerts:
+          - exp_labels:
+              alertname: CloudSimulationContainerHighMemory
+              alert_class: resource
+              alert_group: memory
+              environment: cloud
+              job: cadvisor
+              entity_type: cloud_instance
+              name: infrawatch-cloud-instance-01
+              node_id: cloud-instance-01
+              provider: vmware-lab
+              region: lab-region-01
+              service_name: cloud-instance-01
+              severity: warning
+              simulation: "true"
+              zone: lab-zone-01
+            exp_annotations:
+              summary: "Container mô phỏng Cloud cloud-instance-01 sử dụng RAM cao"
+              description: "RAM container vượt 192 MiB (75% giới hạn 256 MiB) tại lab-region-01/lab-zone-01."
+      - eval_time: 1m
+        alertname: DCSimulationContainerHighMemory
+        exp_alerts:
+          - exp_labels:
+              alertname: DCSimulationContainerHighMemory
+              alert_class: resource
+              alert_group: memory
+              environment: dc
+              job: cadvisor
+              entity_type: dc_node
+              name: infrawatch-dc-node-02
+              node_id: dc-node-02
+              provider: vmware-lab
+              dc: lab-dc-01
+              rack: lab-rack-02
+              service_name: dc-node-02
+              severity: warning
+              simulation: "true"
+            exp_annotations:
+              summary: "Container mô phỏng DC dc-node-02 sử dụng RAM cao"
+              description: "RAM container vượt 192 MiB (75% giới hạn 256 MiB) tại lab-dc-01/lab-rack-02."
+      - eval_time: 1m
+        alertname: CloudSimulationDiskPressure
+        exp_alerts:
+          - exp_labels:
+              alertname: CloudSimulationDiskPressure
+              alert_class: resource
+              alert_group: disk
+              environment: cloud
+              entity_type: cloud_instance
+              job: simulation-exporter
+              node_id: cloud-instance-01
+              region: lab-region-01
+              service_name: cloud-instance-01
+              severity: warning
+              simulation: "true"
+              zone: lab-zone-01
+            exp_annotations:
+              summary: "Container mô phỏng Cloud cloud-instance-01 ghi file kiểm thử vượt ngưỡng"
+              description: "File kiểm thử có giới hạn tại lab-region-01/lab-zone-01 vượt 32 MiB. Đây là bài diễn tập ghi đĩa trong container, không phản ánh tình trạng đầy ổ đĩa của máy chủ."
+      - eval_time: 1m
+        alertname: DCSimulationDiskPressure
+        exp_alerts:
+          - exp_labels:
+              alertname: DCSimulationDiskPressure
+              alert_class: resource
+              alert_group: disk
+              environment: dc
+              entity_type: dc_node
+              job: simulation-exporter
+              node_id: dc-node-02
+              dc: lab-dc-01
+              rack: lab-rack-02
+              service_name: dc-node-02
+              severity: warning
+              simulation: "true"
+            exp_annotations:
+              summary: "Container mô phỏng DC dc-node-02 ghi file kiểm thử vượt ngưỡng"
+              description: "File kiểm thử có giới hạn tại lab-dc-01/lab-rack-02 vượt 32 MiB. Đây là bài diễn tập ghi đĩa trong container, không phản ánh tình trạng đầy ổ đĩa của máy chủ."

@@ -7,6 +7,8 @@ Thư mục này quản lý toàn bộ các kịch bản và mã nguồn kiểm t
 ### Prometheus alert rules
 - Fixture `infrastructure/prometheus/tests/alert_rules.test.yml` kiểm tra labels/firing cho toàn bộ 13 rule, probe suppression theo `service_name` và recovery của `ContainerDown`.
 - Chạy từ repository root với `promtool test rules infrastructure/prometheus/tests/alert_rules.test.yml`.
+- Fixture `infrastructure/prometheus/tests/simulation_alerts.test.yml` xác nhận scrape, container và Blackbox alerts của các target `simulation="true"` không bị phát ra.
+- Chạy kiểm tra riêng với `promtool test rules infrastructure/prometheus/tests/simulation_alerts.test.yml`.
 - Test Alertmanager inhibition riêng qua quy trình xác minh trong `docs/TESTING_CHECKLIST.md`; `promtool` không kiểm thử inhibition.
 
 ### 1. `integration/` (Kiểm thử tích hợp)

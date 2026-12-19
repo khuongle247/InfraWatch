@@ -41,18 +41,18 @@ Bảng dưới đây truy vết đầy đủ **41/41 Test Cases** trong `docs/TE
 
 | Nhóm Kiểm thử | Mã Test Case | Tệp Kiểm thử / Script / Checklist Thực thi | Dữ liệu Mẫu (`tests/fixtures/`) & Ghi chú Triển khai |
 | :--- | :--- | :--- | :--- |
-| **Hạ tầng & Bảo mật (6 TC)** | `TC-INFRA-01` | `docs/SMOKE_TEST_CHECKLIST.md` (`docker inspect`), `tests/integration/test_smoke_monitoring.py` | `tests/fixtures/environments.py` (`CORE_CONTAINERS`, `ALL_COMPOSE_CONTAINERS`) |
+| **Hạ tầng & Bảo mật (6 TC)** | `TC-INFRA-01` | `docs/SMOKE_TEST_CHECKLIST.md` (`docker inspect`), `tests/integration/test_smoke_monitoring.py` | `tests/fixtures/environments.py` (`CORE_CONTAINERS` gồm `infrawatch-postgres-1`, `ALL_COMPOSE_CONTAINERS`) |
 | | `TC-INFRA-02` | `tests/integration/test_smoke_monitoring.py` (`test_prometheus_active_targets_up_and_15s_interval`) | `tests/fixtures/environments.py` (`build_local_environment`) |
-| | `TC-INFRA-03` | `tests/integration/test_smoke_monitoring.py` (`test_cadvisor_container_name_labels_present`) | `tests/fixtures/environments.py` (`CORE_CONTAINERS`) |
+| | `TC-INFRA-03` | `tests/integration/test_smoke_monitoring.py` (`test_cadvisor_container_name_labels_present`) | `tests/fixtures/environments.py` (`CORE_CONTAINERS`, `POSTGRES_CONTAINER`) |
 | | `TC-INFRA-04` | `docs/SMOKE_TEST_CHECKLIST.md` (Tầng 4.1 Grafana provisioning) | Kiểm chứng thủ công + screenshot `evidence/` |
 | | `TC-SEC-01` | `docs/SMOKE_TEST_CHECKLIST.md` (`git ls-files`, `.gitignore`, `.git/info/exclude`) | Rà soát `0` secrets / `.env` / `.agents/` |
 | | `TC-SEC-02` | `docs/SMOKE_TEST_CHECKLIST.md` (Tầng 4.1 `GF_USERS_ALLOW_SIGN_UP=false`) | Kiểm chứng truy cập ẩn danh `:3001/signup` |
 | **Backend REST API (7 TC)** | `TC-API-01` | `tests/integration/test_smoke_monitoring.py` (`test_backend_health_endpoint`) | `GET /health` |
-| | `TC-API-02` | `tests/integration/test_api_nodes_containers.py` *(Pending PR #18)* | `tests/fixtures/environments.py` (`build_all_environments`) |
+| | `TC-API-02` | `tests/integration/test_api_nodes_containers.py` (`test_api_02_monitoring_overview_structure`) | `tests/fixtures/environments.py` (`build_all_environments`) |
 | | `TC-API-03` | `tests/integration/test_api_nodes_containers.py` (`test_api_05_nodes_filter_options_and_validation`, `test_api_06_nodes_grouped_dc_rack_and_provider_region`, `test_api_08_09_node_subresources_containers_and_services`) | `tests/fixtures/environments.py` (`API-004`, `API-005`, `API-006`, `API-008`, `API-009`, `API-043`) |
-| | `TC-API-04` | `tests/integration/test_api_nodes_containers.py` (`test_api_04_containers_list_and_filters`, `test_api_container_detail_latest_metrics_and_not_found`) | `tests/fixtures/environments.py` (`CORE_CONTAINERS`, `latest_metrics`) |
+| | `TC-API-04` | `tests/integration/test_api_nodes_containers.py` (`test_api_04_containers_list_and_filters`, `test_api_container_detail_latest_metrics_and_not_found`), `tests/integration/test_api_services.py` (`test_api_12_services_list_filters_and_validation`, `test_api_13_service_detail_and_not_found`, `test_api_14_15_service_create_conflict_patch_and_validation`) | `tests/fixtures/environments.py` (`CORE_CONTAINERS`, `ContainerItem.name`, `latest_metrics`, CRUD `API-012..015`) |
 | | `TC-API-05` | `tests/integration/test_api_alerts_incidents.py` (`test_webhook_negative_validation`, `401` token guard) | `tests/fixtures/alerts_incidents.py` (`build_alertmanager_webhook_payload`) |
-| | `TC-API-06` | `tests/integration/test_api_environments.py` (`test_api_06_environments_negative_validation_and_not_found`), `tests/integration/test_api_nodes_containers.py` (`404`/`422`), `tests/integration/test_api_alerts_incidents.py` (`test_incidents_negative_validation`, `test_webhook_negative_validation`) | Negative test `400`/`404`/`422` |
+| | `TC-API-06` | `tests/integration/test_api_environments.py`, `tests/integration/test_api_nodes_containers.py`, `tests/integration/test_api_services.py` (`404`/`409`/`422`), `tests/integration/test_api_alerts_incidents.py` (`test_incidents_negative_validation`, `test_webhook_negative_validation`) | Negative test `400`/`404`/`409`/`422` |
 | | `TC-API-07` | `docs/SMOKE_TEST_CHECKLIST.md` + `tests/integration/` (Resilience Degraded/Strict Mode) | Dừng tạm `infrawatch-prometheus`, kiểm tra `503 PROMETHEUS_UNAVAILABLE` |
 | **Đối chiếu 3 Nguồn (3 TC)** | `TC-DATA-01` | `tests/integration/` *(W12 `IF-048`)* + `docs/SMOKE_TEST_CHECKLIST.md` | `tests/fixtures/environments.py` (PromQL $\leftrightarrow$ API $\leftrightarrow$ UI `<= 0.1%`) |
 | | `TC-DATA-02` | `tests/integration/` *(W12 `IF-048`)* + `docs/SMOKE_TEST_CHECKLIST.md` | `tests/fixtures/environments.py` (`CORE_CONTAINERS`) |
@@ -65,19 +65,19 @@ Bảng dưới đây truy vết đầy đủ **41/41 Test Cases** trong `docs/TE
 | **Hiệu năng & Ổn định (3 TC)** | `TC-PERF-01` | `tests/performance/` *(W13–W14)* | 50 concurrent requests (`p95 < 300ms` `[Proposed]`) |
 | | `TC-PERF-02` | `tests/performance/` *(W13–W14)* + `docker stats` | Footprint `<= 1.5 GB RAM`, `<= 10% CPU` `[Proposed]` |
 | | `TC-PERF-03` | `tests/performance/` *(W13–W14, phiên `2h–4h`)* | `avg_over_time(up[2h]) >= 99.5%` `[Proposed]` |
-| **Đa môi trường Cloud/DC (6 TC)** | `TC-ENV-01` | `tests/integration/test_api_environments.py`, `tests/integration/test_multi_env_simulation.py` | `tests/fixtures/environments.py` (`build_all_environments`, `SIMULATION_SERVICES`) |
-| | `TC-ENV-02` | `tests/system/` *(W07 `IF-018`)*, `tests/integration/test_multi_env_simulation.py` | `tests/fixtures/environments.py` + `tests/fixtures/alerts_incidents.py` (`NodeDown`) |
-| | `TC-CLOUD-01` | `tests/integration/test_api_environments.py`, `tests/integration/test_multi_env_simulation.py` | `tests/fixtures/environments.py` (`cloud-instance-01..02`, port `8001`) |
-| | `TC-CLOUD-02` | `tests/system/` *(W07 `IF-018`)* | `tests/fixtures/environments.py` (`cloud-instance-01`, `cloud-instance-02`) |
-| | `TC-DC-01` | `tests/integration/test_api_environments.py`, `tests/integration/test_multi_env_simulation.py`, `tests/integration/test_api_nodes_containers.py` (`test_api_06_nodes_grouped_dc_rack_and_provider_region`) | `tests/fixtures/environments.py` (`dc-node-01..02`, port `8001`) |
-| | `TC-DC-02` | `tests/system/` *(W07 `IF-018`)* | `tests/fixtures/environments.py` (`dc-node-01`, `dc-node-02`) |
-| **Vòng đời Incident (6 TC)** | `TC-INC-01` | `tests/integration/test_api_alerts_incidents.py` *(Pending PR #22)* | `tests/fixtures/alerts_incidents.py` (`build_incident_create_payload`) |
-| | `TC-INC-02` | `tests/integration/test_api_alerts_incidents.py` *(Pending PR #22)* | `tests/fixtures/alerts_incidents.py` (`build_incident_lifecycle_transitions`) |
-| | `TC-INC-03` | `tests/integration/test_api_alerts_incidents.py` *(Pending PR #22)* | `tests/fixtures/alerts_incidents.py` (`br011_resolved_webhook`) |
+| **Đa môi trường Cloud/DC (6 TC)** | `TC-ENV-01` | `tests/integration/test_api_environments.py`, `tests/integration/test_multi_env_simulation.py`, `tests/integration/test_smoke_monitoring.py` (`test_simulation_exporter_targets_when_enabled`) | `tests/fixtures/environments.py` (`build_all_environments`, `SIMULATION_SERVICES` nhãn PR `#42`) |
+| | `TC-ENV-02` | `tests/system/` *(W07 `IF-018`)*, `tests/integration/test_multi_env_simulation.py` | `tests/fixtures/environments.py` + `tests/fixtures/alerts_incidents.py` (`NodeDown`, `simulation_alerts.yml`) |
+| | `TC-CLOUD-01` | `tests/integration/test_api_environments.py`, `tests/integration/test_multi_env_simulation.py` | `tests/fixtures/environments.py` (`cloud-instance-01..02`, `region`/`zone`, port `8001`) |
+| | `TC-CLOUD-02` | `tests/system/` *(W07 `IF-018`)* + `scripts/chaos/service-down.sh` | `tests/fixtures/environments.py` (`cloud-instance-01`, `cloud-instance-02`, `INH-05`) |
+| | `TC-DC-01` | `tests/integration/test_api_environments.py`, `tests/integration/test_multi_env_simulation.py`, `tests/integration/test_api_nodes_containers.py` (`test_api_06_nodes_grouped_dc_rack_and_provider_region`) | `tests/fixtures/environments.py` (`dc-node-01..02`, `lab-dc-01`, `lab-rack-01/02`, port `8001`) |
+| | `TC-DC-02` | `tests/system/` *(W07 `IF-018`)* + `scripts/chaos/service-down.sh` | `tests/fixtures/environments.py` (`dc-node-01`, `dc-node-02`, `INH-06`) |
+| **Vòng đời Incident (6 TC)** | `TC-INC-01` | `tests/integration/test_api_alerts_incidents.py` (`test_alertmanager_webhook_creates_and_deduplicates_incident`) | `tests/fixtures/alerts_incidents.py` (`build_incident_create_payload`) |
+| | `TC-INC-02` | `tests/integration/test_api_alerts_incidents.py` (`test_incident_lifecycle_and_history_timeline`) | `tests/fixtures/alerts_incidents.py` (`build_incident_lifecycle_transitions`) |
+| | `TC-INC-03` | `tests/integration/test_api_alerts_incidents.py` (`test_alert_resolved_webhook_does_not_auto_close_incident`) | `tests/fixtures/alerts_incidents.py` (`br011_resolved_webhook`) |
 | | `TC-INC-04` | `tests/integration/test_api_alerts_incidents.py` (`test_incidents_negative_validation`) | `tests/fixtures/alerts_incidents.py` (`build_alertmanager_webhook_payload`, `duplicate_alert_link`) |
 | | `TC-INC-05` | `tests/integration/test_api_alerts_incidents.py` (`test_incidents_negative_validation`) + kiểm toán DB 7 entity | `tests/fixtures/alerts_incidents.py` (`build_incident_lifecycle_transitions`) |
 | | `TC-INC-06` | `tests/integration/test_api_alerts_incidents.py` (`test_incidents_negative_validation`) | `tests/fixtures/alerts_incidents.py` (`br011_resolved_webhook`) |
-| **Cảnh báo & Health (5 TC)** | `TC-ALT-01` | `tests/integration/test_smoke_monitoring.py` (`test_prometheus_15_alert_rules_loaded`) + `docs/SMOKE_TEST_CHECKLIST.md` | `tests/fixtures/alerts_incidents.py` (`INHIBITION_RULES_4`, `build_inhibition_pair_payloads`) |
+| **Cảnh báo & Health (5 TC)** | `TC-ALT-01` | `tests/integration/test_smoke_monitoring.py` (`test_prometheus_15_alert_rules_loaded`, `test_prometheus_36_alert_rules_loaded`) + `docs/SMOKE_TEST_CHECKLIST.md` | `tests/fixtures/alerts_incidents.py` (`INHIBITION_RULES_4` + `INH-05..06` trong `ALERT_AND_INHIBITION_SPEC.md`) |
 | | `TC-ALT-02` | `tests/system/` *(W10 `IF-036`)* | Kiểm thử lỗi Telegram outbound (`BR-008`) |
 | | `TC-HLT-01` | `tests/system/` *(W12 `IF-048`)* + `docs/SMOKE_TEST_CHECKLIST.md` | `tests/fixtures/alerts_incidents.py` (`HostMetricsStale`, `DR-009`) |
 | | `TC-HLT-02` | `tests/system/` *(W12 `IF-048`)* + `docs/SMOKE_TEST_CHECKLIST.md` | Dừng container PostgreSQL kiểm tra `503 DATABASE_UNAVAILABLE` |

@@ -84,18 +84,18 @@ groups:
           severity: warning
           alert_class: monitoring_health
         annotations:
-          summary: "Metrics {{ $labels.metric_group }} stale trên {{ $labels.node_id }} [{{ $labels.environment }}]"
-          description: "Các metrics {{ $labels.metric_group }} của {{ $labels.job }} ({{ $labels.instance }}) không được cập nhật trong 30 giây."
+          summary: "Số liệu {{ $labels.metric_group }} không được cập nhật trên {{ $labels.node_id }} [{{ $labels.environment }}]"
+          description: "Các số liệu {{ $labels.metric_group }} của job {{ $labels.job }} ({{ $labels.instance }}) không được cập nhật trong 30 giây."
 
       - alert: ScrapeTargetDown
-        expr: up{job!~"node-exporter-.*"} == 0
+        expr: up{job!~"node-exporter-.*", simulation!="true"} == 0
         for: 30s
         labels:
           severity: critical
           alert_class: monitoring_health
         annotations:
-          summary: "Scrape target {{ $labels.job }} DOWN [{{ $labels.environment }}]"
-          description: "Prometheus không scrape được {{ $labels.instance }} của job {{ $labels.job }} trong 30 giây."
+          summary: "Prometheus không thu thập được dữ liệu từ {{ $labels.job }} [{{ $labels.environment }}]"
+          description: "Prometheus không thể thu thập dữ liệu từ {{ $labels.instance }} thuộc job {{ $labels.job }} trong 30 giây."
 
       # ------------------------------------------------------------------------
       # 1. Node Down — Critical (FR-NODE-003, FR-CLOUD-007, FR-DC-007)
@@ -107,7 +107,7 @@ groups:
           severity: critical
           alert_class: availability
         annotations:
-          summary: "Node {{ $labels.node_id }} DOWN [{{ $labels.environment }}]"
+          summary: "Node {{ $labels.node_id }} không phản hồi [{{ $labels.environment }}]"
           description: "Target {{ $labels.instance }} trong môi trường {{ $labels.environment }} không phản hồi trong 30 giây."
 
       # ------------------------------------------------------------------------
@@ -137,7 +137,7 @@ groups:
           instance: "{{ $labels.instance }}"
           alert_group: "cpu"
         annotations:
-          summary: "CPU Critical trên {{ $labels.instance }} [{{ $labels.environment }}]"
+          summary: "CPU ở mức nghiêm trọng trên {{ $labels.instance }} [{{ $labels.environment }}]"
           description: "Máy chủ {{ $labels.instance }} (instance: {{ $labels.instance }}) CPU sử dụng vượt quá 90% trong 30 giây."
 
       # ------------------------------------------------------------------------
@@ -167,7 +167,7 @@ groups:
           instance: "{{ $labels.instance }}"
           alert_group: "memory"
         annotations:
-          summary: "RAM Critical trên {{ $labels.instance }} [{{ $labels.environment }}]"
+          summary: "RAM ở mức nghiêm trọng trên {{ $labels.instance }} [{{ $labels.environment }}]"
           description: "Máy chủ {{ $labels.instance }} RAM sử dụng vượt quá 95% trong 30 giây."
 
       # ------------------------------------------------------------------------
@@ -215,4 +215,4 @@ groups:
           alert_group: "network"
         annotations:
           summary: "Lưu lượng mạng nhận cao trên {{ $labels.instance }} [{{ $labels.environment }}]"
-          description: "Interface mạng trên {{ $labels.instance }} nhận dữ liệu vượt quá 100 MB/s trong 120 giây."
+          description: "Giao diện mạng trên {{ $labels.instance }} nhận dữ liệu vượt quá 100 MB/s trong 120 giây."
