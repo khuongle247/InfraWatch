@@ -190,17 +190,16 @@ services:
     build:
       context: .
       dockerfile: infrastructure/docker/Dockerfile.dashboard
+      args:
+        VITE_API_BASE_URL: /api/v1
     container_name: infrawatch-frontend
     restart: unless-stopped
-    environment:
-      - VITE_API_URL=http://localhost:${BACKEND_PORT:-8000}
     ports:
       - "${FRONTEND_PORT:-3000}:80"
     networks:
       - monitoring-network
     depends_on:
       - backend
-
   # ----------------------------------------------------------------------------
   # 9. PostgreSQL - Application Database
   # ----------------------------------------------------------------------------
