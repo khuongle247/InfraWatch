@@ -4,14 +4,15 @@ from collections.abc import AsyncIterator, Sequence
 from contextlib import asynccontextmanager
 from uuid import UUID
 
-from httpx import AsyncClient, HTTPError, InvalidURL
 from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError, InterfaceError, OperationalError, TimeoutError as SQLAlchemyTimeoutError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session
 
-from app.core.exceptions import AppValidationError, ResourceNotFoundError, ServiceUnavailableError
-from app.integrations.alertmanager.client import OpenAlert, fetch_open_alerts
+from app.core.exceptions import (
+    AppValidationError, ResourceNotFoundError, ServiceUnavailableError, UpstreamError, UpstreamTimeoutError,
+)
+from app.integrations.alertmanager.client import AlertmanagerClient, OpenAlert
 from app.integrations.prometheus.client import PrometheusClient
 from app.models.alert import AlertHistory
 from app.models.enums import ServiceProtocolEnum
@@ -40,9 +41,8 @@ from app.services.service_validation import (
 
 async def _get_open_alerts() -> list[OpenAlert] | None:
     try:
-        async with AsyncClient(timeout=5.0) as client:
-            return await fetch_open_alerts(client)
-    except (HTTPError, InvalidURL, TimeoutError, ValueError):
+        return await AlertmanagerClient().get_alerts()
+    except (ServiceUnavailableError, UpstreamError, UpstreamTimeoutError):
         return None
 
 

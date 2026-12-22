@@ -7,9 +7,9 @@ import httpx
 import pytest
 
 from app.core.config import settings
+from app.integrations.alertmanager import client as alertmanager_client
 from app.models.alert import AlertHistory
 from app.models.infrastructure import Container, Environment, Node, Service
-from app.services import service_service
 from app.services.node_telemetry import PrometheusClient, Sample, node_job_matcher
 
 ROOT = f"{settings.API_V1_STR}/services"
@@ -71,7 +71,7 @@ def monitoring(monkeypatch, inventory):
         {"labels": {"service_id": str(inventory["up"].id), "environment": "cloud"}},
     ]))
     transport = httpx.MockTransport(alertmanager)
-    monkeypatch.setattr(service_service, "AsyncClient", partial(httpx.AsyncClient, transport=transport))
+    monkeypatch.setattr(alertmanager_client, "AsyncClient", partial(httpx.AsyncClient, transport=transport))
     return prometheus, alertmanager
 
 

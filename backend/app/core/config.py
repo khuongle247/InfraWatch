@@ -26,7 +26,10 @@ class Settings(BaseSettings):
     PROMETHEUS_URL: str = "http://prometheus:9090"
     PROMETHEUS_TIMEOUT_SECONDS: PositiveFloat = 5.0
     PROMETHEUS_NODE_JOB_REGEX: str = "node-exporter-(local|cloud|dc)"
+
+    # Alertmanager Integration Settings
     ALERTMANAGER_URL: str = "http://alertmanager:9093"
+    ALERTMANAGER_TIMEOUT: PositiveFloat = 5.0
 
     # CORS Origins (Allow requests from frontend dashboard)
     BACKEND_CORS_ORIGINS: List[str] = [
