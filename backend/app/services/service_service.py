@@ -5,14 +5,13 @@ from contextlib import asynccontextmanager
 from uuid import UUID
 
 from httpx import AsyncClient, HTTPError, InvalidURL
-from pydantic import BaseModel, TypeAdapter
 from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError, InterfaceError, OperationalError, TimeoutError as SQLAlchemyTimeoutError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session
 
-from app.core.config import settings
 from app.core.exceptions import AppValidationError, ResourceNotFoundError, ServiceUnavailableError
+from app.integrations.alertmanager.client import OpenAlert, fetch_open_alerts
 from app.integrations.prometheus.client import PrometheusClient
 from app.models.alert import AlertHistory
 from app.models.enums import ServiceProtocolEnum
@@ -39,24 +38,15 @@ from app.services.service_validation import (
 )
 
 
-class _OpenAlert(BaseModel):
-    labels: dict[str, str]
-
-
-_OPEN_ALERTS = TypeAdapter(list[_OpenAlert])
-
-
-async def _get_open_alerts() -> list[_OpenAlert] | None:
+async def _get_open_alerts() -> list[OpenAlert] | None:
     try:
         async with AsyncClient(timeout=5.0) as client:
-            response = await client.get(f"{settings.ALERTMANAGER_URL.rstrip('/')}/api/v2/alerts")
-            response.raise_for_status()
-        return _OPEN_ALERTS.validate_json(response.content)
+            return await fetch_open_alerts(client)
     except (HTTPError, InvalidURL, TimeoutError, ValueError):
         return None
 
 
-def _count_service_alerts(services: Sequence[Service], alerts: list[_OpenAlert]) -> Counter[str]:
+def _count_service_alerts(services: Sequence[Service], alerts: list[OpenAlert]) -> Counter[str]:
     scopes_by_id = {str(service.id): service_environment_labels(service) for service in services}
     ids_by_name: dict[tuple[str, str], set[str]] = defaultdict(set)
     for service in services:

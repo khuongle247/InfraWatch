@@ -1,7 +1,7 @@
 import re
 from datetime import datetime, timedelta
 from math import ceil
-from typing import Annotated, Literal, Self
+from typing import Annotated, ClassVar, Literal, Self
 from uuid import UUID
 
 from pydantic import BeforeValidator, BaseModel, ConfigDict, Field, FiniteFloat, field_validator, model_validator
@@ -18,6 +18,10 @@ NODE_METRIC_UNITS = {
     "disk_read_bytes_per_sec": "bytes_per_second",
     "disk_write_bytes_per_sec": "bytes_per_second",
     "temperature_celsius": "celsius",
+}
+CONTAINER_METRIC_UNITS = {
+    "container_cpu_usage_percent": "percent",
+    "container_memory_usage_bytes": "bytes",
 }
 MIN_STEP_SECONDS = 15
 # Prometheus durations are signed 64-bit nanoseconds.
@@ -61,22 +65,33 @@ class RangeMetricsResponse(BaseModel):
     series: list[MetricSeries]
 
 
-class InstantMetricsQuery(BaseModel):
+class _MetricsQuery(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    metrics: str = ",".join(NODE_METRIC_UNITS)
+    units: ClassVar[dict[str, str]]
+    metrics: str
 
     @field_validator("metrics")
     @classmethod
     def validate_metrics(cls, value: str) -> str:
         keys = dict.fromkeys(part.strip() for part in value.split(","))
-        if any(key not in NODE_METRIC_UNITS for key in keys):
-            raise ValueError("Danh sách chứa metric trống hoặc không thuộc phạm vi node.")
+        if any(key not in cls.units for key in keys):
+            raise ValueError("Danh sách chứa metric trống hoặc không thuộc phạm vi tài nguyên.")
         return ",".join(keys)
 
     @property
     def metric_keys(self) -> list[str]:
         return self.metrics.split(",")
+
+
+class InstantMetricsQuery(_MetricsQuery):
+    units = NODE_METRIC_UNITS
+    metrics: str = ",".join(NODE_METRIC_UNITS)
+
+
+class ContainerInstantMetricsQuery(_MetricsQuery):
+    units = CONTAINER_METRIC_UNITS
+    metrics: str = ",".join(CONTAINER_METRIC_UNITS)
 
 
 def _parse_step(value: int | str | None) -> int | None:
@@ -91,8 +106,8 @@ def _parse_step(value: int | str | None) -> int | None:
 StepSeconds = Annotated[int, Field(ge=MIN_STEP_SECONDS, le=MAX_STEP_SECONDS)]
 
 
-class RangeMetricsQuery(InstantMetricsQuery):
-    metrics: str = Field(...)
+class RangeMetricsQuery(_MetricsQuery):
+    units = NODE_METRIC_UNITS
     from_time: datetime = Field(alias="from")
     to_time: datetime = Field(alias="to")
     step: Annotated[
@@ -128,3 +143,7 @@ class RangeMetricsQuery(InstantMetricsQuery):
         if self.points > MAX_POINTS:
             raise PydanticCustomError("range_too_large", "Mỗi chuỗi được phép có tối đa 1.440 điểm.")
         return self
+
+
+class ContainerRangeMetricsQuery(RangeMetricsQuery):
+    units = CONTAINER_METRIC_UNITS

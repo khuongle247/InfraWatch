@@ -210,3 +210,68 @@ GET /api/v1/monitoring/nodes/{id}/range?metrics=cpu_usage_percent,memory_usage_p
 - Khoảng vượt 30 ngày hoặc hơn 1.440 điểm mỗi chuỗi trả `422 RANGE_TOO_LARGE`.
   Các lỗi định dạng, metric ngoài danh sách và step dưới 15 giây trả `422 VALIDATION_ERROR`.
 
+## 7. API-019 · Metrics tức thời của container
+
+Dùng UUID `data.id` từ API-011. Bỏ `metrics` để lấy cả CPU và RAM cùng thời điểm.
+
+```http
+GET /api/v1/monitoring/containers/{id}
+GET /api/v1/monitoring/containers/{id}?metrics=container_cpu_usage_percent
+GET /api/v1/monitoring/containers/{id}?metrics=container_memory_usage_bytes
+```
+
+Backend lọc dữ liệu cAdvisor theo mã node và runtime ID của container. CPU là phần trăm
+của một vCPU tính trong 5 phút, có thể vượt 100%. RAM là working set tính bằng byte.
+Mỗi khóa trong `data.metrics` có `value`, `unit` và `timestamp` UTC. Nếu không có mẫu
+trong 120 giây gần nhất, `value` và `timestamp` là `null`. Giá trị đo bằng 0 được giữ nguyên.
+
+Container không tồn tại hoặc thuộc node đã xóa trả `404 NOT_FOUND`. Metric rỗng hoặc
+sai phạm vi trả `422 VALIDATION_ERROR`. Lỗi Prometheus trả `503 PROMETHEUS_UNAVAILABLE`
+hoặc `504 UPSTREAM_TIMEOUT` khi hết thời gian chờ.
+
+## 8. API-020 · Chuỗi thời gian của container
+
+Dùng UUID container từ API-011. Ví dụ lấy CPU và RAM mỗi phút trong một giờ UTC.
+
+```http
+GET /api/v1/monitoring/containers/{id}/range?metrics=container_cpu_usage_percent,container_memory_usage_bytes&from=2026-12-19T02:00:00Z&to=2026-12-19T03:00:00Z&step=60
+```
+
+- Bắt buộc có `metrics`, `from`, `to`. Chọn một hoặc cả hai metric của API-019.
+  Thời gian theo ISO 8601 UTC có hậu tố `Z` và phải thỏa `from < to`.
+- `step` nhận số giây nguyên hoặc thời lượng như `15s`, `1m`, `1h`. Khi bỏ qua tham số này,
+  API chọn `max(15, ceil(số_giây / 300))` và trả bước thực tế trong `data.step_seconds`.
+- Với ví dụ trên, `data.series` gồm hai chuỗi, mỗi chuỗi có 60 điểm từ 02:00 đến 02:59 UTC.
+  Khoảng `[from, to)` loại trừ 03:00. Mẫu thiếu có `value: null` tại đúng mốc thời gian.
+- Khoảng vượt 30 ngày hoặc vượt 1.440 điểm mỗi chuỗi trả `422 RANGE_TOO_LARGE`.
+  Sai định dạng, sai metric hoặc bước dưới 15 giây trả `422 VALIDATION_ERROR`.
+  Các lỗi 404, 503 và 504 được xử lý như API-019.
+
+## 9. API-017 · Tổng quan Dashboard
+
+```http
+GET /api/v1/monitoring/overview
+GET /api/v1/monitoring/overview?environment_id={uuid}
+```
+
+Khi có `environment_id`, Dashboard chỉ tính tài nguyên, cảnh báo và sự cố thuộc môi trường
+đã chọn. Node và service đã xóa mềm cùng container thuộc node đã xóa được loại khỏi thống kê.
+Các trường `data_sources` phản ánh tình trạng kết nối của Backend tới từng nguồn.
+
+- `nodes`, `containers`, `services` dùng cùng quy tắc trạng thái với các API danh sách.
+  Container có trạng thái ngoài `RUNNING` và `EXITED` được gộp vào `unknown`.
+- `alerts.firing` và các mức độ chỉ đếm cảnh báo đang hoạt động. `inhibited` đếm riêng
+  cảnh báo bị ức chế. Cảnh báo chỉ bị tắt thông báo bằng silence không tính vào hai nhóm.
+- `incidents.open` là tổng số sự cố ở ba trạng thái DETECTED, ACKNOWLEDGED và INVESTIGATING.
+- `avg_resource_usage` tính trung bình riêng từng chỉ số CPU, RAM và Disk của phân vùng gốc.
+  Mỗi node có trọng số bằng nhau. Bỏ qua mẫu thiếu, giữ số 0 và trả `null` nếu không có mẫu.
+
+Khi nguồn lỗi, API trả HTTP 200 cho yêu cầu hợp lệ đã qua xác thực. Kiểm tra
+`data_sources.<nguồn>.status`, `latency_ms`, `error` và `meta.warnings`.
+
+| Nguồn lỗi | Dữ liệu trả về |
+| --- | --- |
+| Alertmanager | `alerts` là `null`. |
+| Prometheus | Giữ tổng số trong PostgreSQL, trạng thái thiếu dữ liệu là `unknown`. Giữ các chỉ số truy vấn thành công. Nếu cả ba truy vấn tài nguyên lỗi, `avg_resource_usage` là `null`. |
+| PostgreSQL | `nodes`, `containers`, `services` và `incidents` là `null`. Tổng quan toàn hệ thống vẫn có thể trả cảnh báo và mức sử dụng tài nguyên. Khi lọc môi trường, hai nhóm này cũng là `null` vì thiếu dữ liệu đối chiếu UUID. |
+

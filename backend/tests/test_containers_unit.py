@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timedelta
 from unittest.mock import AsyncMock, Mock
 from uuid import uuid4
 
@@ -7,9 +7,11 @@ from pydantic import ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import AppValidationError, ResourceNotFoundError
+from app.integrations.prometheus.client import TimeSeries
 from app.models.infrastructure import Container, Node
 from app.schemas.container import ContainerItem, ContainerListQuery
 from app.schemas.enums import ContainerStatus, NodeStatus
+from app.schemas.metrics import ContainerInstantMetricsQuery, ContainerRangeMetricsQuery
 from app.services.container_service import ContainerService
 from app.services.node_telemetry import NodeTelemetry, PrometheusClient, Sample
 from app.utils.query_parser import parse_enum_list, parse_uuid_list, validate_include_param, validate_sort_param
@@ -124,6 +126,46 @@ async def test_latest_metrics_match_node_and_runtime_and_omit_stale_samples(serv
     assert metrics["cloud-worker"].cpu_usage_percent == 145.5
     assert metrics["cloud-worker"].memory_usage_bytes is None
     assert metrics["local-worker"].model_dump(mode="json")["collected_at"].endswith("Z")
+
+
+async def test_instant_metrics_keep_cpu_when_ram_missing(service, containers):
+    def query(expression, at):
+        if "container_cpu_usage_seconds_total" in expression:
+            labels = {"node_id": "local", "runtime_id": RUNTIME_ID}
+            return [Sample(labels, at.timestamp(), 12.5)]
+        return []
+
+    service.prometheus.query.side_effect = query
+    result = await service.instant_metrics(containers[0].id, ContainerInstantMetricsQuery())
+    assert result.metrics["container_cpu_usage_percent"].value == 12.5
+    assert result.metrics["container_memory_usage_bytes"].value is None
+    assert result.metrics["container_memory_usage_bytes"].timestamp is None
+
+
+async def test_range_merges_matching_series_only(service, containers):
+    query = ContainerRangeMetricsQuery.model_validate({
+        "metrics": "container_memory_usage_bytes", "step": "15s",
+        "from": "2026-12-19T02:00:00Z", "to": "2026-12-19T02:00:30.000100Z",
+    })
+    start = query.from_time.timestamp()
+
+    def series(labels, points):
+        return TimeSeries(labels, [Sample(labels, start + offset, value) for offset, value in points])
+
+    service.prometheus.query_range.return_value = [
+        series({"node_id": "local", "runtime_id": RUNTIME_ID}, [(0, 0)]),
+        series({"node_id": "local", "id": f"/docker/{RUNTIME_ID}"}, [(30, 512), (30.0001, 999)]),
+        series({"node_id": "cloud", "runtime_id": RUNTIME_ID}, [(15, 999)]),
+        series({"node_id": "local", "container_id": "other"}, [(0, 999)]),
+    ]
+    result = await service.range_metrics(containers[0].id, query)
+    assert len(result.series) == 1
+    assert [p.value for p in result.series[0].points] == [0, None, 512]
+    service.prometheus.query.assert_not_awaited()
+    service.prometheus.query_range.assert_awaited_once()
+    expression, first, last, step = service.prometheus.query_range.await_args.args
+    assert "container_memory_working_set_bytes" in expression
+    assert (first, last, step) == (query.from_time, query.from_time + timedelta(seconds=30), 15)
 
 
 async def test_container_list_keeps_inventory_on_prometheus_timeout(service, containers):

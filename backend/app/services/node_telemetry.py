@@ -7,7 +7,7 @@ import time
 import httpx
 
 from app.core.config import settings
-from app.integrations.prometheus.client import PrometheusClient, PrometheusError, Sample
+from app.integrations.prometheus.client import PrometheusClient, PrometheusError, Sample, TimeSeries
 from app.schemas.common import WarningItem
 from app.schemas.enums import ContainerStatus, NodeStatus, ServiceStatus
 
@@ -35,11 +35,37 @@ def node_metric_queries(node_id: str | None = None) -> tuple[str, str]:
     return cpu, memory
 
 
-def node_key(sample: Sample) -> str | None:
+def node_key(sample: Sample | TimeSeries) -> str | None:
     return sample.labels.get("node_id") or sample.labels.get("instance")
 
 
-def container_key(sample: Sample) -> tuple[str, str] | None:
+def _container_cpu_query(selectors: list[str]) -> str:
+    rates = []
+    for labels in selectors:
+        cpu = f"container_cpu_usage_seconds_total{{{labels}}}"
+        rates.append(f"(rate({cpu}[5m]) and (time() - timestamp({cpu}) <= {FRESHNESS_SECONDS}))")
+    return '100 * sum by (node_id, instance, runtime_id, container_id, id) (' + ' or '.join(rates) + ')'
+
+
+def container_expressions(node_id: str, runtime_id: str) -> dict[str, str]:
+    # cAdvisor can expose the runtime as a label or embed it in a Docker cgroup path.
+    base = f'job="cadvisor",node_id={json.dumps(node_id, ensure_ascii=False)}'
+    runtime = json.dumps(runtime_id, ensure_ascii=False)
+    selectors = [f"{base},runtime_id={runtime}", f"{base},container_id={runtime}"]
+    if re.fullmatch(r"[a-f0-9]{64}", runtime_id):
+        cgroup = rf"(.*/)?(docker-)?{runtime_id}(\.scope)?"
+        selectors.append(f"{base},id=~{json.dumps(cgroup)}")
+    memory = []
+    for labels in selectors:
+        ram = f"container_memory_working_set_bytes{{{labels}}}"
+        memory.append(f"({ram} and (time() - timestamp({ram}) <= {FRESHNESS_SECONDS}))")
+    return {
+        "container_cpu_usage_percent": _container_cpu_query(selectors),
+        "container_memory_usage_bytes": " or ".join(memory),
+    }
+
+
+def container_key(sample: Sample | TimeSeries) -> tuple[str, str] | None:
     node = node_key(sample)
     runtime = sample.labels.get("runtime_id") or sample.labels.get("container_id")
     if not runtime:
@@ -69,6 +95,7 @@ class NodeTelemetry:
         self.client = client
         self.at = time.time()
         self.warnings: list[WarningItem] = []
+        self.first_error: Exception | None = None
 
     def fresh(self, timestamp: float) -> bool:
         return 0 <= self.at - timestamp <= FRESHNESS_SECONDS
@@ -92,8 +119,9 @@ class NodeTelemetry:
                 ):
                     indexed[identity] = sample
             return indexed
-        except (PrometheusError, httpx.HTTPError, TimeoutError):
+        except (PrometheusError, httpx.HTTPError, TimeoutError) as exc:
             if not self.warnings:
+                self.first_error = exc
                 self.warnings.append(WarningItem(
                     code="PROMETHEUS_UNAVAILABLE",
                     message="Không truy vấn được dữ liệu giám sát từ Prometheus.",
@@ -111,11 +139,7 @@ class NodeTelemetry:
         )
 
     async def container_metrics(self, keys: set[tuple[str, str]]):
-        cpu_series = 'container_cpu_usage_seconds_total{job="cadvisor"}'
-        cpu = (
-            '100 * sum by (node_id, instance, runtime_id, container_id, id) ('
-            f'rate({cpu_series}[5m]) and (time() - timestamp({cpu_series}) <= {FRESHNESS_SECONDS}))'
-        )
+        cpu = _container_cpu_query(['job="cadvisor"'])
         memory = 'container_memory_working_set_bytes{job="cadvisor"}'
         return await asyncio.gather(
             self.fetch(cpu, container_key, raw=False, keys=keys),
