@@ -19,10 +19,29 @@ class ServiceHealth:
     container_statuses: dict[UUID, ContainerStatus]
 
 
-def service_environment_labels(service: Service) -> tuple[str, ...]:
-    name = service.environment.name.casefold()
-    labels = (str(service.environment_id), name)
+def environment_labels(environment_id: UUID, name: str) -> tuple[str, ...]:
+    name = name.casefold()
+    labels = (str(environment_id), name)
     return (*labels, ENVIRONMENT_LABELS[name]) if name in ENVIRONMENT_LABELS else labels
+
+
+def service_environment_labels(service: Service) -> tuple[str, ...]:
+    return environment_labels(service.environment_id, service.environment.name)
+
+
+def evaluate_service_status(
+    service: Service, resources, probes, latencies, *, allow_unscoped: bool = True,
+) -> ServiceStatus:
+    configured = bool(service.endpoint_url and service.is_monitored)
+    probe = latency = None
+    if configured:
+        scopes = service_environment_labels(service)
+        if allow_unscoped:
+            scopes = (*scopes, "")
+        keys = [str(service.id), *((scope, service.endpoint_url) for scope in scopes)]
+        probe = next((probes[key] for key in keys if probes and key in probes), None)
+        latency = next((latencies[key] for key in keys if latencies and key in latencies), None)
+    return NodeTelemetry.service_status(resources, configured, probe, latency)
 
 
 def service_inventory_options():
@@ -73,12 +92,5 @@ async def get_service_health(services: Sequence[Service], telemetry: NodeTelemet
             node_statuses[node.id] for node in linked_nodes[service.id]
         ]
         resources.extend(container_statuses[container.id] for container in linked_containers[service.id])
-        probe_configured = bool(service.endpoint_url and service.is_monitored)
-        probe = latency = None
-        if probe_configured:
-            scopes = (*service_environment_labels(service), "")
-            keys = [str(service.id), *((scope, service.endpoint_url) for scope in scopes)]
-            probe = next((probes[key] for key in keys if probes and key in probes), None)
-            latency = next((latencies[key] for key in keys if latencies and key in latencies), None)
-        rows.append((service, telemetry.service_status(resources, probe_configured, probe, latency)))
+        rows.append((service, evaluate_service_status(service, resources, probes, latencies)))
     return ServiceHealth(rows, node_statuses, container_statuses)

@@ -225,7 +225,7 @@ Endpoint `GET /api/monitoring/overview` tổng hợp dữ liệu từ cả 3 ngu
     "nodes": { "total": 24, "up": 22, "down": 1, "unknown": 1 },
     "containers": { "total": 86, "running": 82, "exited": 3, "unknown": 1 },
     "services": { "total": 12, "up": 11, "down": 1, "degraded": 0, "unknown": 0 },
-    "alerts": { "firing": 3, "critical": 1, "warning": 2, "info": 0, "inhibited": 1 },
+    "alerts": null,
     "incidents": { "open": 2, "detected": 1, "acknowledged": 1, "investigating": 0 },
     "avg_resource_usage": {
       "cpu_usage_percent": 41.8,
@@ -241,11 +241,15 @@ Endpoint `GET /api/monitoring/overview` tổng hợp dữ liệu từ cả 3 ngu
   "meta": {
     "request_id": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
     "warnings": [
-      { "code": "ALERTMANAGER_UNAVAILABLE", "message": "Không thể lấy số liệu alert từ Alertmanager; trường alerts được đặt null." }
+      { "code": "ALERTMANAGER_UNAVAILABLE", "message": "Không lấy được cảnh báo từ Alertmanager." }
     ]
   }
 }
 ```
+
+Khi Alertmanager hoạt động, `alerts` có dạng `{"firing": 3, "critical": 1, "warning": 2, "info": 0, "inhibited": 1}`.
+Cảnh báo bị ức chế được đếm riêng trong `inhibited`. Các bộ đếm theo mức độ chỉ tính cảnh báo đang firing.
+Nếu cả ba nguồn hoạt động, `meta.warnings` là `[]` và `error` của từng nguồn là `null`.
 
 ---
 

@@ -1,4 +1,5 @@
 from collections.abc import Sequence
+from datetime import UTC, datetime
 from uuid import UUID
 
 from sqlalchemy import Select, or_, select
@@ -11,9 +12,13 @@ from app.models.infrastructure import Container, Node
 from app.schemas.common import WarningItem
 from app.schemas.container import ContainerDetail, ContainerItem, ContainerLatestMetrics
 from app.schemas.enums import ContainerStatus, NodeStatus
+from app.schemas.metrics import (
+    ContainerInstantMetricsQuery, ContainerRangeMetricsQuery, InstantMetricsResponse, RangeMetricsResponse,
+)
 from app.schemas.node import NodeSummary
+from app.services.metrics import fetch_metrics, fetch_range_metrics, instant_value
 from app.services.node_service import InventoryPage, named_item, paginate, select_inventory_rows
-from app.services.node_telemetry import NodeTelemetry
+from app.services.node_telemetry import NodeTelemetry, container_expressions, container_key
 
 
 def _container_inventory_query() -> Select[tuple[Container]]:
@@ -99,15 +104,44 @@ class ContainerService:
                     )
         return InventoryPage(items, pagination, telemetry.warnings)
 
-    async def get_container_by_id(self, *, container_id: UUID) -> tuple[ContainerDetail, list[WarningItem]]:
+    async def require_container(self, container_id: UUID) -> Container:
         statement = _container_inventory_query().where(Container.id == container_id)
         containers = await select_inventory_rows(self.db, statement)
         if not containers:
             raise ResourceNotFoundError(message=f"Không tìm thấy container {container_id}.")
+        return containers[0]
 
+    async def instant_metrics(
+        self, container_id: UUID, params: ContainerInstantMetricsQuery,
+    ) -> InstantMetricsResponse:
+        container = await self.require_container(container_id)
+        identity = (container.node.node_id, container.runtime_id)
+        results = await fetch_metrics(
+            container_expressions(*identity), params.metric_keys, self.prometheus.query, datetime.now(UTC),
+        )
+        metrics = {}
+        for key, samples in results:
+            matches = (sample for sample in samples if container_key(sample) == identity)
+            latest = max(matches, key=lambda sample: sample.timestamp, default=None)
+            metrics[key] = instant_value(params.units[key], latest)
+        return InstantMetricsResponse(target_id=container.id, target_type="container", metrics=metrics)
+
+    async def range_metrics(
+        self, container_id: UUID, params: ContainerRangeMetricsQuery,
+    ) -> RangeMetricsResponse:
+        container = await self.require_container(container_id)
+        identity = (container.node.node_id, container.runtime_id)
+        return await fetch_range_metrics(
+            self.prometheus, params, container_expressions(*identity),
+            target_id=container.id, target_type="container",
+            matches=lambda row: container_key(row) == identity,
+        )
+
+    async def get_container_by_id(self, *, container_id: UUID) -> tuple[ContainerDetail, list[WarningItem]]:
+        container = await self.require_container(container_id)
         telemetry = NodeTelemetry(self.prometheus)
-        rows, node_statuses = await _container_rows(containers, telemetry)
-        container, status = rows[0]
+        rows, node_statuses = await _container_rows([container], telemetry)
+        _, status = rows[0]
         node = named_item(NodeSummary, container.node, node_statuses[container.node.node_id])
         detail = ContainerDetail.model_validate({**vars(container), "status": status, "node": node})
         return detail, telemetry.warnings
