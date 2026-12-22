@@ -1,0 +1,127 @@
+x-simulation-common: &simulation-common
+  image: infrawatch-simulation:0.1.0
+  build:
+    context: ./infrastructure/simulation
+    dockerfile: Dockerfile
+  restart: unless-stopped # Confirmed by M06
+  cpus: 0.5 # M02 proposal
+  mem_limit: 256m # M02 proposal
+  networks:
+    - monitoring-network
+  expose:
+    - "8001"
+  healthcheck:
+    test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health', timeout=5).close()"]
+    interval: 30s # M02 proposal
+    timeout: 10s # M02 proposal
+    retries: 3 # M02 proposal
+    start_period: 30s # M02 proposal
+
+x-common-labels: &common-labels
+  site: lab-site-01
+  cluster: infrawatch-lab
+  simulation: "true"
+  provider: vmware-lab
+
+services:
+  cloud-instance-01:
+    <<: *simulation-common
+    container_name: infrawatch-cloud-instance-01
+    environment:
+      NODE_ID: cloud-instance-01
+      ENVIRONMENT: cloud
+      SIMULATION_PROFILE: cloud_instance
+      SIMULATION_DISK_PRESSURE_FILE: /var/tmp/infrawatch-chaos-disk-pressure.bin
+      SIMULATION_SCENARIO: ${CLOUD_INSTANCE_01_SCENARIO:-healthy}
+      SIMULATION_ZONE: lab-zone-01
+      SIMULATION_UNAVAILABLE_ZONE: ${CLOUD_UNAVAILABLE_ZONE:-}
+      SIMULATION_ROLE: replay
+      SIMULATION_DATA_FILE: /datasets/cloud/cloud.csv
+      SIMULATION_REPLAY_SPEED: ${SIMULATION_REPLAY_SPEED:-1}
+    volumes:
+      - ./datasets/cloud:/datasets/cloud:ro
+    labels:
+      <<: *common-labels
+      environment: cloud
+      entity_type: cloud_instance
+      node_id: cloud-instance-01
+      service_name: cloud-instance-01
+      region: lab-region-01 # M02 proposal
+      zone: lab-zone-01 # M02 proposal
+
+  cloud-instance-02:
+    <<: *simulation-common
+    container_name: infrawatch-cloud-instance-02
+    environment:
+      NODE_ID: cloud-instance-02
+      ENVIRONMENT: cloud
+      SIMULATION_PROFILE: cloud_instance
+      SIMULATION_DISK_PRESSURE_FILE: /var/tmp/infrawatch-chaos-disk-pressure.bin
+      SIMULATION_SCENARIO: ${CLOUD_INSTANCE_02_SCENARIO:-healthy}
+      SIMULATION_ZONE: lab-zone-02
+      SIMULATION_UNAVAILABLE_ZONE: ${CLOUD_UNAVAILABLE_ZONE:-}
+      SIMULATION_ROLE: baseline
+      SIMULATION_DATA_FILE: /datasets/cloud/cloud.csv
+    volumes:
+      - ./datasets/cloud:/datasets/cloud:ro
+    labels:
+      <<: *common-labels
+      environment: cloud
+      entity_type: cloud_instance
+      node_id: cloud-instance-02
+      service_name: cloud-instance-02
+      region: lab-region-01 # M02 proposal
+      zone: lab-zone-02 # M02 proposal
+
+  dc-node-01:
+    <<: *simulation-common
+    container_name: infrawatch-dc-node-01
+    environment:
+      NODE_ID: dc-node-01
+      ENVIRONMENT: dc
+      SIMULATION_PROFILE: dc_node
+      SIMULATION_DISK_PRESSURE_FILE: /var/tmp/infrawatch-chaos-disk-pressure.bin
+      SIMULATION_SCENARIO: ${DC_NODE_01_SCENARIO:-healthy}
+      SIMULATION_RACK: lab-rack-01
+      SIMULATION_UNAVAILABLE_RACK: ${DC_UNAVAILABLE_RACK:-}
+      SIMULATION_ROLE: replay
+      SIMULATION_DATA_FILE: /datasets/dc/dc.csv
+      SIMULATION_REPLAY_SPEED: ${SIMULATION_REPLAY_SPEED:-1}
+    volumes:
+      - ./datasets/dc:/datasets/dc:ro
+    labels:
+      <<: *common-labels
+      environment: dc
+      entity_type: dc_node
+      node_id: dc-node-01
+      service_name: dc-node-01
+      dc: lab-dc-01 # M02 proposal
+      rack: lab-rack-01 # M02 proposal
+
+  dc-node-02:
+    <<: *simulation-common
+    container_name: infrawatch-dc-node-02
+    environment:
+      NODE_ID: dc-node-02
+      ENVIRONMENT: dc
+      SIMULATION_PROFILE: dc_node
+      SIMULATION_DISK_PRESSURE_FILE: /var/tmp/infrawatch-chaos-disk-pressure.bin
+      SIMULATION_SCENARIO: ${DC_NODE_02_SCENARIO:-healthy}
+      SIMULATION_RACK: lab-rack-02
+      SIMULATION_UNAVAILABLE_RACK: ${DC_UNAVAILABLE_RACK:-}
+      SIMULATION_ROLE: baseline
+      SIMULATION_DATA_FILE: /datasets/dc/dc.csv
+    volumes:
+      - ./datasets/dc:/datasets/dc:ro
+    labels:
+      <<: *common-labels
+      environment: dc
+      entity_type: dc_node
+      node_id: dc-node-02
+      service_name: dc-node-02
+      dc: lab-dc-01 # M02 proposal
+      rack: lab-rack-02 # M02 proposal
+
+networks:
+  monitoring-network:
+    driver: bridge

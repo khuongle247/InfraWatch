@@ -4,16 +4,11 @@ Tài liệu này xác định mục tiêu, phạm vi, thông số môi trường
 
 ---
 
-## 1. Mục tiêu Kiểm thử
-- Đảm bảo hệ thống thu thập metrics chính xác từ host, containers và probe services với labels `environment`, `site`, `cluster`, `node_id`, `service_name` phù hợp.
-- Đảm bảo cơ chế đánh giá quy tắc cảnh báo (Rule Evaluation) và thông báo qua Telegram hoạt động đúng ngưỡng và đúng độ trễ quy định.
-- Đảm bảo Web Dashboard và Backend API hoạt động ổn định, không rò rỉ bộ nhớ hoặc nghẽn cổ chai khi truy vấn dữ liệu chuỗi thời gian.
-- Kiểm chứng khả năng chịu lỗi, khả năng phục hồi (`Resolved`) và tính bền vững của hệ thống thông qua các kịch bản diễn tập sự cố (Chaos Testing).
 ## 1. Mục tiêu, Phạm vi & Cổng Tiếp nhận Kiểm thử
 
 ### 1.1. Mục tiêu Kiểm thử
 - Đảm bảo hệ thống thu thập metrics liên tục, chính xác theo chu kỳ `15s`, phân tách dữ liệu độc lập giữa **3 môi trường** (`ENV-LOCAL`, `ENV-CLOUD`, `ENV-DC`) và phân biệt rõ giá trị `0` hợp lệ với trạng thái thiếu/cũ (`missing / stale / UNKNOWN` theo `DR-009`).
-- Đảm bảo cơ chế đánh giá **13 Alert Rules**, **3 quy tắc ức chế (`INH-01..03`)** và định tuyến Telegram hoạt động đúng ngưỡng, chống spam (`Alert Flapping`) và đáp ứng độ trễ theo phân tầng `Config-Aware`.
+- **Đảm bảo cơ chế đánh giá 15 Alert Rules** (13 rule cốt lõi + `ScrapeTargetDown`, `HostMetricsStale`), **4 quy tắc ức chế (`INH-01..04`)** và định tuyến Telegram hoạt động đúng ngưỡng, chống spam (`Alert Flapping`) và đáp ứng độ trễ theo phân tầng `Config-Aware`.
 - Đảm bảo vòng đời **Incident** (`DETECTED -> ACKNOWLEDGED -> INVESTIGATING -> RESOLVED -> CLOSED`) và quy tắc **`BR-011`** (Alert `RESOLVED` không tự động đóng Incident sang `CLOSED`), cũng như đối chiếu 3 nguồn dữ liệu (`PromQL <-> FastAPI/PostgreSQL <-> React/Grafana`).
 - Kiểm chứng hiệu năng (`API p95`, `Resource Footprint`), khả năng chịu lỗi (Chaos Testing), an toàn bảo mật và tính tái lập hạ tầng.
 
@@ -47,37 +42,19 @@ Tài liệu này xác định mục tiêu, phạm vi, thông số môi trường
 
 ---
 
-### Cấp độ 1: Kiểm thử Đơn vị & Tích hợp (Unit & Integration Testing — `tests/integration/`)
-- **Backend API (`docs/api/API_CONTRACT.md`):** Kiểm thử các endpoint `/health`, `/api/v1/metrics/overview`, `/api/v1/hosts`, `/api/v1/containers`, `/api/v1/alerts/active` (kiểm tra status code `200`, schema JSON, xử lý lỗi `400/404`, và xử lý ngoại lệ `500 PROMETHEUS_UNAVAILABLE` khi Prometheus không phản hồi).
-- **Đối chiếu 3 nguồn dữ liệu (Data Truth Triangulation):** So sánh giá trị metrics tại cùng thời điểm giữa **PromQL gốc $\leftrightarrow$ FastAPI Response $\leftrightarrow$ React Dashboard / Grafana** (sai số làm tròn cho phép $\Delta \le 0.1\%$, độ lệch chu kỳ polling $\Delta t \le 15\text{s}$).
-- **Scrape Pipeline:** Kiểm tra các target local `prometheus`, `node-exporter-local`, `cadvisor`, `alertmanager`, `blackbox-exporter`, `blackbox-http` và `blackbox-tcp` ở trạng thái `UP`; xác nhận Cloud/DC placeholder chưa được tính là target active.
-- **Label Contract:** Kiểm tra `site=lab-site-01`, `cluster=infrawatch-lab` và đúng `environment`/`node_id` qua Targets API; probe và container alert liên quan phải có cùng `service_name`.
-
-### Cấp độ 2: Kiểm thử Toàn hệ thống (End-to-End System Testing — `tests/system/`)
-- **E2E-01 (Auto Discovery & Sync):** Khởi chạy một container ứng dụng mới $\rightarrow$ cAdvisor phát hiện $\rightarrow$ Prometheus hiển thị metrics $\rightarrow$ Web Dashboard cập nhật container trong danh sách.
-- **E2E-02 (Alert Lifecycle & Recovery):** Phát sinh sự cố ($T_0$) $\rightarrow$ Prometheus chuyển alert từ `Pending` sang `Firing` ($T_1$) $\rightarrow$ Alertmanager gửi tin Telegram ($T_2$) $\rightarrow$ dừng sự cố ($T_{\text{stop}}$) $\rightarrow$ hệ thống tự động phục hồi và gửi thông báo `RESOLVED` ($T_3$). Với container down, xác nhận `ContainerDown` ghép theo `environment`, `cluster`, `service_name` và INH-03 không chặn nhầm service khác.
-
-### Cấp độ 3: Kiểm thử Chịu lỗi & Tình huống Biên (Chaos & Boundary Testing — `scripts/chaos/` & `tests/chaos/`)
-- **Chaos-01 (High CPU — Positive):** Chạy `scripts/chaos/high-cpu.sh` vượt ngưỡng cảnh báo duy trì qua thời gian `for` $\rightarrow$ kiểm tra `HostHighCpuUsageWarning`/`HostHighCpuUsageCritical` chuyển `Firing` và tự động `Resolved` sau khi dừng script.
-- **Chaos-02 (Disk Pressure — Positive):** Chạy `scripts/chaos/disk-usage.sh` trên phân vùng/volume thử nghiệm được cấp phép vượt ngưỡng `85%` $\rightarrow$ kiểm tra alert `HostDiskSpaceFilling` kích hoạt và tự động xóa file tạm (`cleanup`) để xác nhận `Resolved`.
-- **Chaos-03 (Service Down — Positive):** Chạy `scripts/chaos/service-down.sh infrawatch-backend 90` $\rightarrow$ kiểm tra `ContainerDown` kích hoạt, probe alerts cùng service được ức chế theo INH-03, và container được khởi động lại.
-- **Chaos-04 (Short CPU Spike — Negative / Boundary):** Tạo tải CPU tăng vọt trong thời gian ngắn (`5–10 giây`, thấp hơn thời gian `for` của Alert Rule) $\rightarrow$ xác nhận hệ thống **không** phát sinh cảnh báo giả (`True Negative` để tính `False Positive Rate`).
-- **Chaos-05 (Alert Flapping — Boundary):** Bật/tắt liên tục dịch vụ trong khoảng thời gian ngắn $\rightarrow$ kiểm tra cơ chế gom nhóm (`group_wait` / `group_interval`) của Alertmanager để tránh gửi tin nhắn trùng lặp hàng loạt.
-
-> **Lưu ý đồng bộ cấu hình kỹ thuật:** Thời gian dừng container phải vượt ngưỡng heartbeat `25s` + `for: 30s` và độ trễ scrape/evaluation. Ghi MTTD thực đo cho từng alert; không dùng `activeAt` làm thời điểm chuyển sang `firing`.
 ## 3. Các Cấp độ & Danh mục 41 Kịch bản Kiểm thử (`docs/TEST_CASES.md`)
 
 Toàn bộ yêu cầu trong `SRS v1.0` được truy vết 1-1 qua `docs/TRACEABILITY_MATRIX.md` và chi tiết hóa thành **41 Test Cases** chia làm 4 cấp độ thực thi:
 
 ### Cấp độ 1: Kiểm thử Hạ tầng, Bảo mật & Tích hợp (`tests/integration/` — 16 Test Cases)
 - **Hạ tầng & Bảo mật (`TC-INFRA-01..04`, `TC-SEC-01..02` — 6 TC):** Kiểm chứng triển khai Docker Compose (`unless-stopped`, retention `15d`), pipeline scrape `15s` của Node Exporter/cAdvisor/Blackbox, Grafana provisioning, khóa truy cập ẩn danh (`GF_USERS_ALLOW_SIGN_UP=false`) và rà soát lộ lọt secrets trên Git.
-- **Backend REST API Contract (`TC-API-01..07` — 7 TC):** Kiểm thử các endpoint theo `API_CONTRACT` (16 endpoints SRS Mục 6.2), mã lỗi `400/404/422` và kịch bản cô lập lỗi `500 PROMETHEUS_UNAVAILABLE` khi mất kết nối Prometheus.
+- **Backend REST API Contract (`TC-API-01..07` — 7 TC):** Kiểm thử các endpoint chuẩn theo `docs/api/api_contract_v1.md` (`/health`, `/api/v1/environments`, `/api/v1/monitoring/overview`, `/api/v1/nodes`, `/api/v1/containers`, `/api/v1/services`, `/api/v1/alerts`, `/api/v1/incidents` — 16 nhóm endpoint SRS Mục 6.2), mã lỗi `400/404/422` và kịch bản cô lập lỗi `503 PROMETHEUS_UNAVAILABLE` khi mất kết nối Prometheus.
 - **Đối chiếu 3 nguồn dữ liệu — Data Truth Triangulation (`TC-DATA-01..03` — 3 TC):** So sánh chéo giá trị, đơn vị, nhãn môi trường và timestamp giữa **Prometheus (PromQL gốc) $\leftrightarrow$ FastAPI / PostgreSQL $\leftrightarrow$ React Dashboard / Grafana** (sai số giá trị `<= 0.1%`, độ lệch polling `<= 15s`).
 
 ### Cấp độ 2: Kiểm thử Đa môi trường, Incident & Sức khỏe SRS v1.0 (`tests/system/` — 17 Test Cases)
 - **Đa môi trường & Mô phỏng Cloud/DC (`TC-ENV-01..02`, `TC-CLOUD-01..02`, `TC-DC-01..02` — 6 TC):** Kiểm chứng phân tách 2 Cloud instances (`environment="cloud"`, badge `Simulation`), 2 DC nodes (`Site -> Room/Cluster -> Rack -> Node`), lọc độc lập không trộn lẫn dữ liệu (`BR-015`) và khoanh vùng lỗi đơn lẻ trên từng node.
 - **Vòng đời Incident & PostgreSQL (`TC-INC-01..06` — 6 TC):** Kiểm chứng luồng `Alertmanager webhook -> FastAPI -> PostgreSQL`, chống trùng bản ghi khi nhận alert lặp (deduplication), audit timeline 5 trạng thái (`DETECTED -> ACKNOWLEDGED -> INVESTIGATING -> RESOLVED -> CLOSED`), tách rời time-series (`CON-004`) và quy tắc **`BR-011`** (Alert `RESOLVED` không tự đóng Incident).
-- **Cảnh báo nâng cao & Trạng thái thiếu dữ liệu (`TC-ALT-01..02`, `TC-HLT-01..03` — 5 TC):** Kiểm chứng 3 quy tắc ức chế (`INH-01..03`), cơ chế ghi nhận lỗi khi gửi Telegram thất bại (`BR-008`), phân biệt giá trị `0` với `missing/stale/UNKNOWN` (`DR-009`), mất kết nối PostgreSQL và hiển thị `Loading / Error / Empty` trên UI.
+- **Cảnh báo nâng cao & Trạng thái thiếu dữ liệu (`TC-ALT-01..02`, `TC-HLT-01..03` — 5 TC):** Kiểm chứng 4 quy tắc ức chế (`INH-01..04`), cơ chế ghi nhận lỗi khi gửi Telegram thất bại (`BR-008`), phân biệt giá trị `0` với `missing/stale/UNKNOWN` (`DR-009`), mất kết nối PostgreSQL và hiển thị `Loading / Error / Empty` trên UI.
 
 ### Cấp độ 3: Kiểm thử Diễn tập Sự cố & Tình huống Biên (`scripts/chaos/` & `tests/chaos/` — 5 Test Cases)
 - **`TC-CHAOS-01` (High CPU — Positive):** Chạy `scripts/chaos/high-cpu.sh` duy trì tải **`220s–240s`** để đẩy cửa sổ `rate` vượt ngưỡng và xác nhận `Firing` $\rightarrow$ `Resolved`.
@@ -112,13 +89,6 @@ Toàn bộ yêu cầu trong `SRS v1.0` được truy vết 1-1 qua `docs/TRACEAB
 
 ---
 
-## 3. Quy chuẩn Đo lường & Đóng gói Minh chứng (`evidence/`)
-- **Độ tin cậy thống kê:** Mỗi kịch bản đo độ trễ ($T_0 \rightarrow T_3, T_{\text{stop}}$) được thực thi lặp lại **5–10 lần**; ghi timestamp lúc lần đầu quan sát trạng thái `firing` qua API. `activeAt` chỉ biểu thị lúc alert bắt đầu pending.
-- **Quy chuẩn bộ 4 minh chứng cho mỗi kịch bản E2E/Chaos:**
-  1. Log terminal kèm timestamp UTC tại thời điểm kích hoạt và dừng sự cố (`evidence/chaos-results/`).
-  2. Ảnh chụp trạng thái `Firing` / đồ thị metric trên Prometheus (`evidence/screenshots/`).
-  3. Ảnh chụp tin nhắn Telegram hiển thị rõ thời gian nhận cảnh báo và `RESOLVED` (`evidence/screenshots/`).
-  4. Ảnh chụp dữ liệu hiển thị tương ứng trên React Dashboard / Grafana (`evidence/screenshots/`).
 ## 5. Lộ trình Kiểm thử W05 – W18 & 12 Cổng Kiểm soát (`G1–G12`)
 
 | Tuần | Mã Task & Cổng | Trọng tâm Hoạt động QA (M06) | Đầu ra / Bằng chứng Bắt buộc |

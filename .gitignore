@@ -73,6 +73,8 @@ Thumbs.db
 
 # Docker volumes and persistent data mounts (Local Lab Data)
 data/
+!frontend/src/data/
+!frontend/src/data/monitoringDemo.js
 prometheus_data/
 grafana_data/
 alertmanager_data/
@@ -103,3 +105,7 @@ docs/PLAN_PUBLIC_DATA_REPLAY.md
 docs/METRIC_LABEL_MIGRATION_CHECKLIST.md
 docs/PLAN_PROMETHEUS_TARGET_HEALTH.md
 docs/PLAN_MONITORING_ALERTING_REMAINING_WORK.md
+docs/PLAN_REPLAY_EXPORTER_BASELINE.md
+docs/plan-artifacts
+docs/PLAN_CLOUD_DC_SIMULATION_PROFILES.md
+docs/PLAN.md

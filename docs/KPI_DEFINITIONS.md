@@ -12,7 +12,7 @@ Tài liệu này chuẩn hóa các định nghĩa và công thức đo lường 
   ```promql
   100 - (avg by (instance) (rate(node_cpu_seconds_total{mode="idle"}[5m])) * 100)
   ```
-- **Ngưỡng cảnh báo:** Warning khi `> 80%` liên tục trong 5 phút; Critical khi `> 90%` trong 2 phút.
+- **Ngưỡng cảnh báo:** Warning khi `> 80%` (cửa sổ trượt `[3m]` kết hợp `for: 60s`); Critical khi `> 90%` (cửa sổ trượt `[2m]` kết hợp `for: 30s`).
 
 ### 1.2. Tỷ lệ sử dụng Bộ nhớ RAM (Memory Utilization %)
 - **Định nghĩa:** Tỷ lệ phần trăm bộ nhớ RAM vật lý thực tế đang bị chiếm dụng.

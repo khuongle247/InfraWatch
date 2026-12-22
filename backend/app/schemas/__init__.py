@@ -15,9 +15,22 @@ from .node import (
     NodeTagBase, NodeTagCreate, NodeTagUpdate, NodeTagResponse,
 )
 from .container import ContainerBase, ContainerCreate, ContainerUpdate, ContainerResponse
+from .metrics import (
+    InstantMetricValue, InstantMetricsQuery, InstantMetricsResponse, MetricSeries,
+    RangeMetricsQuery, RangeMetricsResponse, TimeSeriesPoint,
+)
 from .service import (
-    ServiceBase, ServiceCreate, ServiceUpdate, ServiceResponse,
-    ServiceNodeLink, ServiceContainerLink,
+    ServiceBase,
+    ServiceContainerLink,
+    ServiceCreate,
+    ServiceCreateRequest,
+    ServiceDetail,
+    ServiceDetailResponse,
+    ServiceItem,
+    ServiceNodeLink,
+    ServiceResponse,
+    ServiceUpdate,
+    ServiceUpdateRequest,
 )
 from .alert import AlertHistoryBase, AlertHistoryCreate, AlertHistoryUpdate, AlertHistoryResponse
 from .incident import (

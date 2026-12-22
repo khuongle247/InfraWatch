@@ -1,0 +1,392 @@
+groups:
+  - name: simulation_entity_alerts
+    rules:
+      - alert: CloudInstanceUnavailable
+        expr: |
+          infrawatch_simulation_entity_available{
+            environment="cloud",
+            entity_type="cloud_instance",
+            simulation="true",
+            scenario="instance-unavailable"
+          } == 0
+        for: 30s
+        labels:
+          severity: critical
+          alert_class: availability
+          simulation: "true"
+          scenario: instance-unavailable
+        annotations:
+          summary: "Cloud Instance {{ $labels.node_id }} không khả dụng [{{ $labels.region }}/{{ $labels.zone }}]"
+          description: "Cloud Instance logic {{ $labels.node_id }} tại vùng {{ $labels.region }}, zone {{ $labels.zone }} của {{ $labels.provider }} đang được mô phỏng là không khả dụng. Tình trạng scrape của exporter được theo dõi riêng."
+
+      - alert: DCNodeUnavailable
+        expr: |
+          infrawatch_simulation_entity_available{
+            environment="dc",
+            entity_type="dc_node",
+            simulation="true",
+            scenario="node-unavailable"
+          } == 0
+        for: 30s
+        labels:
+          severity: critical
+          alert_class: availability
+          simulation: "true"
+          scenario: node-unavailable
+        annotations:
+          summary: "DC Node {{ $labels.node_id }} không khả dụng [{{ $labels.dc }}/{{ $labels.rack }}]"
+          description: "DC Node logic {{ $labels.node_id }} tại Data Center {{ $labels.dc }}, rack {{ $labels.rack }} đang được mô phỏng là không khả dụng. Tình trạng scrape của exporter được theo dõi riêng."
+
+      - alert: CloudZoneUnavailable
+        expr: |
+          infrawatch_simulation_entity_available{
+            environment="cloud",
+            entity_type="cloud_instance",
+            simulation="true",
+            scenario="zone-unavailable",
+            fault_domain="zone"
+          } == 0
+        for: 30s
+        labels:
+          severity: critical
+          alert_class: availability
+          simulation: "true"
+          scenario: zone-unavailable
+        annotations:
+          summary: "Cloud zone {{ $labels.zone }} không khả dụng [{{ $labels.region }}]"
+          description: "Cloud zone {{ $labels.zone }} thuộc region {{ $labels.region }} đang được mô phỏng là không khả dụng. Tình trạng scrape của exporter được theo dõi riêng."
+
+      - alert: DCRackUnavailable
+        expr: |
+          infrawatch_simulation_entity_available{
+            environment="dc",
+            entity_type="dc_node",
+            simulation="true",
+            scenario="rack-unavailable",
+            fault_domain="rack"
+          } == 0
+        for: 30s
+        labels:
+          severity: critical
+          alert_class: availability
+          simulation: "true"
+          scenario: rack-unavailable
+        annotations:
+          summary: "DC rack {{ $labels.rack }} không khả dụng [{{ $labels.dc }}]"
+          description: "Rack {{ $labels.rack }} thuộc Data Center {{ $labels.dc }} đang được mô phỏng là không khả dụng. Tình trạng scrape của exporter được theo dõi riêng."
+
+      - alert: CloudSimulationServiceDown
+        expr: |
+          probe_success{
+            job="blackbox-http",
+            environment="cloud",
+            entity_type="cloud_instance",
+            simulation="true"
+          } == 0
+        for: 30s
+        labels:
+          severity: critical
+          alert_class: availability
+          simulation: "true"
+        annotations:
+          summary: "Dịch vụ Cloud Instance {{ $labels.node_id }} không phản hồi [{{ $labels.region }}/{{ $labels.zone }}]"
+          description: "Blackbox probe tới {{ $labels.instance }} thất bại liên tục trong 30 giây. Đây là endpoint dịch vụ mô phỏng bị gián đoạn, không phải sự cố của nhà cung cấp Cloud thực tế."
+
+      - alert: DCSimulationServiceDown
+        expr: |
+          probe_success{
+            job="blackbox-http",
+            environment="dc",
+            entity_type="dc_node",
+            simulation="true"
+          } == 0
+        for: 30s
+        labels:
+          severity: critical
+          alert_class: availability
+          simulation: "true"
+        annotations:
+          summary: "Dịch vụ DC Node {{ $labels.node_id }} không phản hồi [{{ $labels.dc }}/{{ $labels.rack }}]"
+          description: "Blackbox probe tới {{ $labels.instance }} thất bại liên tục trong 30 giây. Đây là endpoint dịch vụ mô phỏng bị gián đoạn, không phải sự cố rack hoặc cơ sở vật lý."
+
+      - alert: CloudSimulationContainerHighCpu
+        expr: |
+          sum by (environment, entity_type, site, cluster, node_id, service_name, provider, region, zone) (
+            rate(container_cpu_usage_seconds_total{
+              name=~"/?infrawatch-cloud-instance-0[12]",
+              simulation="true"
+            }[2m])
+          ) > 0.4
+        for: 30s
+        labels:
+          severity: warning
+          alert_class: resource
+          alert_group: cpu
+          simulation: "true"
+        annotations:
+          summary: "Container mô phỏng Cloud {{ $labels.node_id }} sử dụng CPU cao"
+          description: "Container sử dụng CPU vượt 0,4 core (80% giới hạn 0,5 core) liên tục trong 30 giây tại {{ $labels.region }}/{{ $labels.zone }}."
+
+      - alert: DCSimulationContainerHighCpu
+        expr: |
+          sum by (environment, entity_type, site, cluster, node_id, service_name, provider, dc, rack) (
+            rate(container_cpu_usage_seconds_total{
+              name=~"/?infrawatch-dc-node-0[12]",
+              simulation="true"
+            }[2m])
+          ) > 0.4
+        for: 30s
+        labels:
+          severity: warning
+          alert_class: resource
+          alert_group: cpu
+          simulation: "true"
+        annotations:
+          summary: "Container mô phỏng DC {{ $labels.node_id }} sử dụng CPU cao"
+          description: "Container sử dụng CPU vượt 0,4 core (80% giới hạn 0,5 core) liên tục trong 30 giây tại {{ $labels.dc }}/{{ $labels.rack }}."
+
+      - alert: CloudSimulationContainerHighMemory
+        expr: |
+          container_memory_working_set_bytes{
+            name=~"/?infrawatch-cloud-instance-0[12]",
+            simulation="true"
+          } > 201326592
+        for: 30s
+        labels:
+          severity: warning
+          alert_class: resource
+          alert_group: memory
+          simulation: "true"
+        annotations:
+          summary: "Container mô phỏng Cloud {{ $labels.node_id }} sử dụng RAM cao"
+          description: "RAM container vượt 192 MiB (75% giới hạn 256 MiB) tại {{ $labels.region }}/{{ $labels.zone }}."
+
+      - alert: DCSimulationContainerHighMemory
+        expr: |
+          container_memory_working_set_bytes{
+            name=~"/?infrawatch-dc-node-0[12]",
+            simulation="true"
+          } > 201326592
+        for: 30s
+        labels:
+          severity: warning
+          alert_class: resource
+          alert_group: memory
+          simulation: "true"
+        annotations:
+          summary: "Container mô phỏng DC {{ $labels.node_id }} sử dụng RAM cao"
+          description: "RAM container vượt 192 MiB (75% giới hạn 256 MiB) tại {{ $labels.dc }}/{{ $labels.rack }}."
+
+      - alert: CloudSimulationDiskPressure
+        expr: |
+          infrawatch_simulation_disk_pressure_bytes{
+            environment="cloud",
+            simulation="true"
+          } > 33554432
+        for: 30s
+        labels:
+          severity: warning
+          alert_class: resource
+          alert_group: disk
+          simulation: "true"
+        annotations:
+          summary: "Container mô phỏng Cloud {{ $labels.node_id }} ghi file kiểm thử vượt ngưỡng"
+          description: "File kiểm thử có giới hạn tại {{ $labels.region }}/{{ $labels.zone }} vượt 32 MiB. Đây là bài diễn tập ghi đĩa trong container, không phản ánh tình trạng đầy ổ đĩa của máy chủ."
+
+      - alert: DCSimulationDiskPressure
+        expr: |
+          infrawatch_simulation_disk_pressure_bytes{
+            environment="dc",
+            simulation="true"
+          } > 33554432
+        for: 30s
+        labels:
+          severity: warning
+          alert_class: resource
+          alert_group: disk
+          simulation: "true"
+        annotations:
+          summary: "Container mô phỏng DC {{ $labels.node_id }} ghi file kiểm thử vượt ngưỡng"
+          description: "File kiểm thử có giới hạn tại {{ $labels.dc }}/{{ $labels.rack }} vượt 32 MiB. Đây là bài diễn tập ghi đĩa trong container, không phản ánh tình trạng đầy ổ đĩa của máy chủ."
+
+  - name: simulation_workload_alerts
+    rules:
+      - alert: SimulationWorkloadCpuHigh
+        expr: |
+          (
+            infrawatch_simulation_workload_cpu_usage{
+              simulation="true",
+              environment="cloud"
+            } > 3967.06189156
+          )
+          or
+          (
+            infrawatch_simulation_workload_cpu_usage{
+              simulation="true",
+              environment="dc"
+            } > 4585.47689152
+          )
+        for: 30s
+        labels:
+          severity: warning
+          alert_class: workload
+          simulation: "true"
+        annotations:
+          summary: "Workload CPU mô phỏng của {{ $labels.environment }} trên {{ $labels.node_id }} đang cao"
+          description: "Mức sử dụng CPU tổng hợp từ Google Cluster vượt giá trị cao nhất trong 287 mẫu tham chiếu bình thường (đơn vị nguồn). Đây là tín hiệu workload replay, không phải mức sử dụng CPU của container."
+
+      - alert: SimulationWorkloadMemoryHigh
+        expr: |
+          (
+            infrawatch_simulation_workload_memory_usage{
+              simulation="true",
+              environment="cloud"
+            } > 2812.87496662
+          )
+          or
+          (
+            infrawatch_simulation_workload_memory_usage{
+              simulation="true",
+              environment="dc"
+            } > 3462.8265295
+          )
+        for: 30s
+        labels:
+          severity: warning
+          alert_class: workload
+          simulation: "true"
+        annotations:
+          summary: "Workload bộ nhớ mô phỏng của {{ $labels.environment }} trên {{ $labels.node_id }} đang cao"
+          description: "Mức sử dụng bộ nhớ tổng hợp từ Google Cluster vượt giá trị cao nhất trong 287 mẫu tham chiếu bình thường (đơn vị nguồn), không phải byte hoặc RAM của từng container."
+
+      - alert: SimulationWorkloadLogErrorsHigh
+        expr: |
+          (
+            infrawatch_simulation_loghub_error_count{
+              simulation="true",
+              environment="cloud"
+            } > 0
+          )
+          or
+          (
+            infrawatch_simulation_loghub_error_count{
+              simulation="true",
+              environment="dc"
+            } > 39
+          )
+        for: 30s
+        labels:
+          severity: warning
+          alert_class: workload
+          simulation: "true"
+        annotations:
+          summary: "Workload mô phỏng {{ $labels.environment }} trên {{ $labels.node_id }} có số lỗi log tăng cao"
+          description: "Số lỗi log trong một khoảng replay vượt mức cao nhất của dữ liệu tham chiếu bình thường."
+
+      - alert: CloudWorkloadDiskWriteHigh
+        expr: |
+          infrawatch_simulation_nab_disk_write_bytes_peak{
+            simulation="true",
+            environment="cloud"
+          } > 547457000
+        for: 30s
+        labels:
+          severity: warning
+          alert_class: workload
+          simulation: "true"
+        annotations:
+          summary: "Workload ghi đĩa mô phỏng Cloud trên {{ $labels.node_id }} tăng cao"
+          description: "Giá trị ghi đĩa đỉnh từ NAB vượt mức cao nhất của dữ liệu Cloud tham chiếu. Đây không phải cảnh báo dung lượng đĩa hoặc ổ đĩa đầy."
+
+      - alert: CloudWorkloadNetworkInHigh
+        expr: |
+          infrawatch_simulation_nab_network_in_bytes_peak{
+            simulation="true",
+            environment="cloud"
+          } > 245126000
+        for: 30s
+        labels:
+          severity: warning
+          alert_class: workload
+          simulation: "true"
+        annotations:
+          summary: "Workload lưu lượng mạng vào mô phỏng Cloud trên {{ $labels.node_id }} tăng cao"
+          description: "Lưu lượng mạng vào đỉnh từ NAB vượt mức cao nhất của dữ liệu Cloud tham chiếu; giá trị này không đại diện cho thông lượng mạng hiện tại của máy chủ."
+
+      - alert: CloudWorkloadHttpErrorsHigh
+        expr: |
+          (
+            (
+              infrawatch_simulation_loghub_http_4xx_count{
+                simulation="true",
+                environment="cloud"
+              } > 1
+            )
+            or
+            (
+              infrawatch_simulation_loghub_http_5xx_count{
+                simulation="true",
+                environment="cloud"
+              } > 0
+            )
+          )
+          and
+          (
+            infrawatch_simulation_loghub_http_request_count{
+              simulation="true",
+              environment="cloud"
+            } > 0
+          )
+        for: 30s
+        labels:
+          severity: warning
+          alert_class: workload
+          simulation: "true"
+        annotations:
+          summary: "Workload mô phỏng Cloud trên {{ $labels.node_id }} có nhiều lỗi HTTP"
+          description: "Số lỗi 4xx từ OpenStack LogHub vượt mức bình thường hoặc xuất hiện lỗi 5xx, đồng thời khoảng replay có ít nhất một request."
+
+      - alert: CloudWorkloadHttpLatencyHigh
+        expr: |
+          infrawatch_simulation_loghub_http_latency_seconds{
+            simulation="true",
+            environment="cloud"
+          } > 0.5021981
+        for: 30s
+        labels:
+          severity: warning
+          alert_class: workload
+          simulation: "true"
+        annotations:
+          summary: "Độ trễ HTTP mô phỏng Cloud trên {{ $labels.node_id }} cao"
+          description: "Độ trễ phản hồi lịch sử từ OpenStack LogHub vượt giá trị cao nhất không rỗng trong dữ liệu Cloud tham chiếu."
+
+      - alert: DCWorkloadFatalEventsHigh
+        expr: |
+          infrawatch_simulation_loghub_fatal_count{
+            simulation="true",
+            environment="dc"
+          } > 15
+        for: 30s
+        labels:
+          severity: warning
+          alert_class: workload
+          simulation: "true"
+        annotations:
+          summary: "Số sự kiện fatal mô phỏng DC trên {{ $labels.node_id }} tăng cao"
+          description: "Số sự kiện fatal BGL trong một khoảng vượt mức cao nhất của các khoảng không có nhãn bất thường."
+
+      - alert: DCWorkloadAnomaliesHigh
+        expr: |
+          infrawatch_simulation_loghub_anomaly_count{
+            simulation="true",
+            environment="dc"
+          } > 0
+        for: 30s
+        labels:
+          severity: warning
+          alert_class: workload
+          simulation: "true"
+        annotations:
+          summary: "Phát hiện nhãn bất thường LogHub DC trên {{ $labels.node_id }}"
+          description: "Khoảng replay có ít nhất một sự kiện BGL mang nhãn bất thường trong bộ dữ liệu công khai."

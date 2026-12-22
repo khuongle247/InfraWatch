@@ -18,6 +18,10 @@ ALLOWED_CONTAINERS=(
     "infrawatch-backend"
     "infrawatch-grafana"
     "infrawatch-node-exporter"
+    "infrawatch-cloud-instance-01"
+    "infrawatch-cloud-instance-02"
+    "infrawatch-dc-node-01"
+    "infrawatch-dc-node-02"
 )
 
 usage() {
@@ -30,6 +34,10 @@ Whitelisted containers only:
   - infrawatch-backend
   - infrawatch-grafana
   - infrawatch-node-exporter
+  - infrawatch-cloud-instance-01
+  - infrawatch-cloud-instance-02
+  - infrawatch-dc-node-01
+  - infrawatch-dc-node-02
 EOF
 }
 

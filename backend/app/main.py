@@ -1,17 +1,11 @@
 import uuid
 from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import settings
+from app.core.exceptions import register_exception_handlers
 from app.core.logging import logger
 from app.api.v1.router import api_router
-from app.db.base import Base
-from app.db.session import engine
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
-
-
-
-Base.metadata.create_all(bind=engine)
 
 def create_application() -> FastAPI:
     """
@@ -36,13 +30,12 @@ def create_application() -> FastAPI:
 
     # Mount API v1 router
     application.include_router(api_router, prefix=settings.API_V1_STR)
+    application.middleware("http")(request_id_middleware)
+    register_exception_handlers(application)
 
     return application
 
 
-app = create_application()
-
-@app.middleware("http")
 async def request_id_middleware(request: Request, call_next):
     # Kế thừa X-Request-ID từ client nếu là UUID hợp lệ, ngược lại tự sinh UUID mới (Mục 2.1)
     incoming_id = request.headers.get("X-Request-ID")
@@ -59,6 +52,10 @@ async def request_id_middleware(request: Request, call_next):
     # Gắn X-Request-ID vào Response Header (Mục 2.1)
     response.headers["X-Request-ID"] = req_id
     return response
+
+
+app = create_application()
+
 
 @app.on_event("startup")
 async def startup_event():
@@ -114,23 +111,3 @@ async def custom_http_exception_handler(request: Request, exc: HTTPException):
             "request_id": req_id,
         }
     return JSONResponse(status_code=exc.status_code, content={"error": error_body})
-
-
-@app.exception_handler(RequestValidationError)
-async def validation_exception_handler(request: Request, exc: RequestValidationError):
-    req_id = getattr(request.state, "request_id", "unknown")
-    details = [
-        {"field": ".".join(str(loc) for loc in err["loc"]), "issue": err["msg"]}
-        for err in exc.errors()
-    ]
-    return JSONResponse(
-        status_code=422,
-        content={
-            "error": {
-                "code": "VALIDATION_ERROR",
-                "message": "Tham số đầu vào không hợp lệ.",
-                "details": details,
-                "request_id": req_id,
-            }
-        },
-    )
