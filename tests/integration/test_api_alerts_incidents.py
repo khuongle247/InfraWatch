@@ -260,7 +260,7 @@ def _provision_test_incident(
 
 @pytest.mark.api
 def test_list_alerts_endpoint(backend_client: httpx.Client):
-    """TC-API-05: Kiểm tra GET /api/v1/alerts, filter và các trường hợp chuẩn AlertItem."""
+    """API-021 / TC-API-05: Kiểm tra GET /api/v1/alerts, pagination, filter và chuẩn AlertItem."""
     res = backend_client.get(ALERTS_PATH, params={"page_size": 50})
     _skip_if_route_unimplemented(res, f"GET {ALERTS_PATH}")
     assert res.status_code == 200, (
@@ -268,29 +268,168 @@ def test_list_alerts_endpoint(backend_client: httpx.Client):
     )
 
     body = res.json()
-    items = body.get("data", body if isinstance(body, list) else None)
-    assert isinstance(items, list), f"Response phải chứa danh sách alert: {body}"
+    meta = body.get("meta")
+    assert isinstance(meta, dict), f"Thiếu meta trong response: {body}"
+    assert isinstance(meta.get("request_id"), str) and meta["request_id"].strip()
+    pagination = meta.get("pagination")
+    assert isinstance(pagination, dict), f"Thiếu meta.pagination: {meta}"
+    for field in ("page", "page_size", "total_items", "total_pages"):
+        assert isinstance(pagination.get(field), int), f"pagination.{field} phải là int: {pagination}"
+
+    items = body.get("data")
+    assert isinstance(items, list), f"Response phải chứa danh sách alert trong 'data': {body}"
 
     for item in items:
-        for field in ("fingerprint", "alertname", "severity", "starts_at"):
-            assert field in item, f"Thiếu trường '{field}' trong alert item: {item}"
-        alert_status = item.get("state") or item.get("status")
-        assert alert_status in {"FIRING", "INHIBITED", "SUPPRESSED", "RESOLVED"}, (
-            f"Trạng thái alert không hợp lệ: {alert_status}"
+        for field in (
+            "fingerprint",
+            "alertname",
+            "severity",
+            "state",
+            "inhibited_by",
+            "instance",
+            "summary",
+            "labels",
+            "annotations",
+            "starts_at",
+            "updated_at",
+        ):
+            assert field in item, f"Thiếu trường '{field}' trong AlertItem: {item}"
+        assert len(item["fingerprint"]) == 16
+        assert item["state"] in {"FIRING", "INHIBITED", "SUPPRESSED"}, (
+            f"Trạng thái alert không hợp lệ: {item['state']}"
         )
+        assert isinstance(item["inhibited_by"], list)
+        assert isinstance(item["labels"], dict)
+        assert isinstance(item["annotations"], dict)
 
-    # Kiểm tra query filter theo severity & state không gây lỗi 5xx/422
+    # Kiểm tra query filter theo severity, state & include_inhibited (chấp nhận danh sách rỗng khi lab khỏe)
     filtered = backend_client.get(
-        ALERTS_PATH, params={"severity": "CRITICAL", "state": "FIRING", "page_size": 20}
+        ALERTS_PATH,
+        params={
+            "severity": "CRITICAL",
+            "state": "FIRING",
+            "include_inhibited": "true",
+            "page_size": 20,
+        },
     )
-    if filtered.status_code == 422:
-        # Một số bản cài đặt dùng param status thay cho state
-        filtered = backend_client.get(
-            ALERTS_PATH, params={"severity": "CRITICAL", "status": "FIRING", "page_size": 20}
-        )
     assert filtered.status_code == 200, (
         f"GET {ALERTS_PATH} với filter thất bại ({filtered.status_code}): {filtered.text}"
     )
+
+
+@pytest.mark.api
+def test_api_22_alert_groups_contract(backend_client: httpx.Client):
+    """API-022 / TC-API-05 / TC-ALT-01: Kiểm tra GET /api/v1/alerts/groups trả đúng nhóm Alertmanager."""
+    res = backend_client.get(f"{ALERTS_PATH}/groups")
+    _skip_if_route_unimplemented(res, f"GET {ALERTS_PATH}/groups")
+    assert res.status_code == 200, (
+        f"GET {ALERTS_PATH}/groups thất bại ({res.status_code}): {res.text}"
+    )
+
+    body = res.json()
+    meta = body.get("meta")
+    assert isinstance(meta, dict) and isinstance(meta.get("request_id"), str) and meta["request_id"].strip()
+    groups = body.get("data")
+    assert isinstance(groups, list), f"data từ /alerts/groups phải là list: {body}"
+
+    for group in groups:
+        for field in ("labels", "receiver", "alerts", "alert_count", "fingerprints"):
+            assert field in group, f"AlertGroupItem thiếu trường '{field}': {group}"
+        assert isinstance(group["labels"], dict)
+        assert isinstance(group["receiver"], str)
+        assert isinstance(group["alerts"], list)
+        assert group["alert_count"] == len(group["alerts"])
+        assert group["fingerprints"] == [a["fingerprint"] for a in group["alerts"]]
+
+    filtered = backend_client.get(
+        f"{ALERTS_PATH}/groups",
+        params={"severity": "CRITICAL", "state": "FIRING"},
+    )
+    assert filtered.status_code == 200, filtered.text
+
+
+@pytest.mark.api
+def test_api_23_alert_summary_contract(backend_client: httpx.Client):
+    """API-023 / TC-API-05 / TC-DATA-03: Kiểm tra GET /api/v1/alerts/summary theo severity & environment."""
+    res = backend_client.get(f"{ALERTS_PATH}/summary")
+    _skip_if_route_unimplemented(res, f"GET {ALERTS_PATH}/summary")
+    assert res.status_code == 200, (
+        f"GET {ALERTS_PATH}/summary thất bại ({res.status_code}): {res.text}"
+    )
+
+    body = res.json()
+    meta = body.get("meta")
+    assert isinstance(meta, dict) and isinstance(meta.get("request_id"), str) and meta["request_id"].strip()
+    data = body.get("data")
+    assert isinstance(data, dict), f"data từ /alerts/summary phải là dict: {body}"
+    for field in ("total", "by_severity", "by_environment"):
+        assert field in data, f"AlertSummaryResponse thiếu trường '{field}': {data}"
+    assert isinstance(data["total"], int) and data["total"] >= 0
+    assert isinstance(data["by_severity"], dict)
+    for sev_count in data["by_severity"].values():
+        assert isinstance(sev_count, int) and sev_count >= 0
+    assert isinstance(data["by_environment"], list)
+    for env_block in data["by_environment"]:
+        assert isinstance(env_block.get("total"), int) and env_block["total"] >= 0
+        assert isinstance(env_block.get("by_severity"), dict)
+
+    # Bật include_inhibited=true -> tổng không được nhỏ hơn mặc định (chỉ tính FIRING)
+    inh_res = backend_client.get(
+        f"{ALERTS_PATH}/summary", params={"include_inhibited": "true"}
+    )
+    assert inh_res.status_code == 200, inh_res.text
+    inh_total = inh_res.json().get("data", {}).get("total", 0)
+    assert inh_total >= data["total"]
+
+
+@pytest.mark.api
+def test_api_24_alert_detail_and_alerts_negative_validation(
+    backend_client: httpx.Client,
+):
+    """API-024 / TC-API-06: Kiểm tra chi tiết alert theo 16-hex fingerprint & validation lỗi 404/422."""
+    list_res = backend_client.get(ALERTS_PATH, params={"page_size": 10})
+    _skip_if_route_unimplemented(list_res, f"GET {ALERTS_PATH}")
+    assert list_res.status_code == 200, list_res.text
+    active_items = list_res.json().get("data") or []
+
+    # Nếu đang có alert active trên lab -> kiểm chứng GET /api/v1/alerts/{fingerprint} trả 200 đúng schema
+    if active_items:
+        fp = active_items[0]["fingerprint"]
+        detail_res = backend_client.get(f"{ALERTS_PATH}/{fp.upper()}")
+        assert detail_res.status_code == 200, detail_res.text
+        detail = detail_res.json().get("data", {})
+        assert detail.get("fingerprint", "").lower() == fp.lower()
+        for field in ("silenced_by", "receivers"):
+            assert isinstance(detail.get(field), list), f"Thiếu list '{field}': {detail}"
+
+    # Fingerprint 16-hex không tồn tại -> 404 NOT_FOUND
+    missing_res = backend_client.get(f"{ALERTS_PATH}/000000000000dead")
+    _assert_no_traceback(missing_res)
+    assert missing_res.status_code == 404, (
+        f"Kỳ vọng 404 cho fingerprint không tồn tại, nhận {missing_res.status_code}: {missing_res.text}"
+    )
+    assert missing_res.json().get("error", {}).get("code") == "NOT_FOUND"
+
+    # Fingerprint sai định dạng & query params sai -> 422 VALIDATION_ERROR
+    invalid_cases = [
+        (f"{ALERTS_PATH}/not-a-hex-id", {}),
+        (f"{ALERTS_PATH}/short", {}),
+        (ALERTS_PATH, {"severity": "INVALID"}),
+        (ALERTS_PATH, {"state": "RESOLVED"}),
+        (ALERTS_PATH, {"sort": "invalid_field"}),
+        (ALERTS_PATH, {"page_size": 500}),
+        (ALERTS_PATH, {"unknown_param": "1"}),
+        (f"{ALERTS_PATH}/groups", {"state": "BOGUS"}),
+        (f"{ALERTS_PATH}/summary", {"environment_id": "not-a-uuid"}),
+        (f"{ALERTS_PATH}/summary", {"extra": "1"}),
+    ]
+    for url, params in invalid_cases:
+        res = backend_client.get(url, params=params)
+        _assert_no_traceback(res)
+        assert res.status_code == 422, (
+            f"Kỳ vọng 422 cho {url} params={params}, nhận {res.status_code}: {res.text}"
+        )
+        assert res.json().get("error", {}).get("code") == "VALIDATION_ERROR"
 
 
 @pytest.mark.api
