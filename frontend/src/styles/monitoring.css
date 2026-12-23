@@ -870,3 +870,50 @@
     transition: none;
   }
 }
+.iw-api-inventory,
+.iw-api-detail {
+  margin-bottom: 20px;
+}
+
+.iw-api-inventory .iw-panel-head,
+.iw-api-detail .iw-panel-head {
+  padding: 22px 24px;
+}
+
+.iw-api-detail .iw-monitor-meta {
+  padding: 0 24px 24px;
+}
+
+.iw-api-pagination {
+  display: inline-flex;
+  gap: 8px;
+}
+
+.iw-api-pagination button {
+  border: 1px solid var(--iw-border, rgba(160, 180, 210, 0.18));
+  border-radius: 7px;
+  background: transparent;
+  color: inherit;
+  padding: 6px 10px;
+}
+
+.iw-api-pagination button:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+@media (max-width: 720px) {
+  .iw-api-inventory .iw-panel-head,
+  .iw-api-detail .iw-panel-head {
+    padding: 18px 16px;
+  }
+
+  .iw-api-inventory .iw-monitor-tools {
+    width: 100%;
+    flex-wrap: wrap;
+  }
+
+  .iw-api-detail .iw-monitor-meta {
+    padding: 0 16px 18px;
+  }
+}

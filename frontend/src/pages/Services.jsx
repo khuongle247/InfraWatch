@@ -8,6 +8,8 @@ import SummaryStat from '../components/common/SummaryStat.jsx';
 import { ALERTS, SERVICES } from '../data/monitoringDemo.js';
 import { useEnvironmentFilter } from '../contexts/EnvironmentFilterContext.jsx';
 import { filterByEnvironment } from '../utils/environments.js';
+import { API_BASE_URL } from '../services/apiClient.js';
+import ApiInventoryView from '../components/monitoring/ApiInventoryView.jsx';
 
 const SERVICE_FILTERS = ['All', 'UP', 'DEGRADED', 'DOWN', 'UNKNOWN'];
 
@@ -48,7 +50,7 @@ function ServiceDetail({ service }) {
   );
 }
 
-export default function Services() {
+function DemoServices() {
   const { environment } = useEnvironmentFilter();
   const [query, setQuery] = useState('');
   const [stateFilter, setStateFilter] = useState('All');
@@ -129,4 +131,12 @@ export default function Services() {
       </div>
     </DashboardLayout>
   );
+}
+
+export default function Services() {
+  const { environment } = useEnvironmentFilter();
+  if (String(API_BASE_URL).trim()) {
+    return <ApiInventoryView resource="services" environment={environment} />;
+  }
+  return <DemoServices />;
 }

@@ -6,6 +6,8 @@ import StatusBadge from '../components/common/StatusBadge.jsx';
 import { ALERTS, HOSTS } from '../data/monitoringDemo.js';
 import { useEnvironmentFilter } from '../contexts/EnvironmentFilterContext.jsx';
 import { filterByEnvironment } from '../utils/environments.js';
+import { API_BASE_URL } from '../services/apiClient.js';
+import ApiInventoryView from '../components/monitoring/ApiInventoryView.jsx';
 import '../styles/hosts.css';
 
 const TIME_RANGES = ['1H', '6H', '24H'];
@@ -115,7 +117,7 @@ function HostInventory({ hosts, totalHosts, selectedHostId, onSelect, search, on
   );
 }
 
-export default function Hosts() {
+function DemoHosts() {
   const { environment } = useEnvironmentFilter();
   const [selectedHostId, setSelectedHostId] = useState('lab-app-02');
   const [range, setRange] = useState('6H');
@@ -237,4 +239,12 @@ export default function Hosts() {
       </div>
     </DashboardLayout>
   );
+}
+
+export default function Hosts() {
+  const { environment } = useEnvironmentFilter();
+  if (String(API_BASE_URL).trim()) {
+    return <ApiInventoryView resource="nodes" environment={environment} />;
+  }
+  return <DemoHosts />;
 }

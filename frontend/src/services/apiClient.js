@@ -57,6 +57,7 @@ function normalizeHttpError(response, body) {
 
 export function createApiClient({
   baseUrl = API_BASE_URL,
+  timeoutMs = 10000,
   fetchImpl = (...args) => globalThis.fetch(...args),
 } = {}) {
   return {
@@ -68,20 +69,47 @@ export function createApiClient({
       const headers = new Headers(options.headers);
       if (!headers.has('Accept')) headers.set('Accept', 'application/json');
 
+      const { timeoutMs: requestTimeoutMs = timeoutMs, signal, ...requestOptions } = options;
+      const controller = new AbortController();
+      let timedOut = false;
+      let timeout;
+      const abortFromCaller = () => controller.abort(signal.reason);
+      if (signal?.aborted) {
+        controller.abort(signal.reason);
+      } else {
+        signal?.addEventListener('abort', abortFromCaller, { once: true });
+      }
+      if (Number.isFinite(requestTimeoutMs) && requestTimeoutMs > 0) {
+        timeout = setTimeout(() => {
+          timedOut = true;
+          controller.abort();
+        }, requestTimeoutMs);
+      }
+
       let response;
       let body;
       try {
         response = await fetchImpl(joinBaseAndPath(baseUrl, path), {
-          ...options,
+          ...requestOptions,
           headers,
+          signal: controller.signal,
         });
         body = await readResponseBody(response);
       } catch (cause) {
-        if (cause?.name === 'AbortError') throw cause;
+        if (timedOut) {
+          throw new ApiError('The API request timed out. Try again.', {
+            code: 'TIMEOUT_ERROR',
+            cause,
+          });
+        }
+        if (signal?.aborted || cause?.name === 'AbortError') throw cause;
         throw new ApiError('Unable to reach the API. Check the network connection and try again.', {
           code: 'NETWORK_ERROR',
           cause,
         });
+      } finally {
+        clearTimeout(timeout);
+        signal?.removeEventListener('abort', abortFromCaller);
       }
 
       if (!response.ok) throw normalizeHttpError(response, body);
