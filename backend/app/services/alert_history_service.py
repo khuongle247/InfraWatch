@@ -1,5 +1,4 @@
 from typing import Literal
-from uuid import UUID
 
 from pydantic import AwareDatetime, BaseModel, Field, model_validator
 from sqlalchemy import func, select
@@ -9,11 +8,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.alert import AlertHistory
 from app.models.enums import AlertStateEnum, SeverityEnum
 from app.models.incident import Incident, IncidentAlert
-from app.models.infrastructure import Environment, Node, Service
+from app.schemas.alert import Fingerprint
+from app.services.alert_inventory import resolve_inventories
 
 
 class AlertmanagerAlert(BaseModel):
-    fingerprint: str = Field(pattern=r"^[0-9A-Fa-f]{16}$")
+    fingerprint: Fingerprint
     status: Literal["firing", "resolved"]
     labels: dict[str, str]
     annotations: dict[str, str] = Field(default_factory=dict)
@@ -35,30 +35,6 @@ class AlertmanagerAlert(BaseModel):
 
 class AlertmanagerWebhookPayload(BaseModel):
     alerts: list[AlertmanagerAlert]
-
-
-async def resolve_inventory(db, labels):
-    node = await db.scalar(select(Node).where(
-        Node.node_id == (labels.get("node_id") or labels["instance"]), Node.deleted_at.is_(None)
-    ))
-    service = environment = None
-    try:
-        service_id = UUID(labels.get("service_id", ""))
-    except ValueError:
-        service_id = None
-    if service_id:
-        service = await db.scalar(select(Service).where(
-            Service.id == service_id, Service.deleted_at.is_(None)
-        ))
-    env_name = labels.get("environment") or labels.get("env")
-    if env_name:
-        environment = await db.scalar(select(Environment.id).where(Environment.name == env_name))
-    environment_ids = {x for x in (
-        environment, node.environment_id if node else None, service.environment_id if service else None
-    ) if x is not None}
-    if len(environment_ids) > 1:
-        return None, None, None
-    return next(iter(environment_ids), None), node.id if node else None, service.id if service else None
 
 
 async def update_impact_stopped(db, fingerprints):
@@ -90,17 +66,18 @@ async def update_impact_stopped(db, fingerprints):
 
 async def record_alerts(db: AsyncSession, alerts: list[AlertmanagerAlert]) -> None:
     fingerprints = set()
-    for alert in sorted(alerts, key=lambda item: (item.fingerprint, item.starts_at)):
-        environment_id, node_id, service_id = await resolve_inventory(db, alert.labels)
+    ordered = sorted(alerts, key=lambda item: (item.fingerprint, item.starts_at))
+    inventories = await resolve_inventories(db, [alert.labels for alert in ordered])
+    for alert, inventory in zip(ordered, inventories, strict=True):
         status = AlertStateEnum[alert.status.upper()]
         values = insert(AlertHistory).values(
             fingerprint=alert.fingerprint,
             alertname=alert.labels["alertname"],
             severity=SeverityEnum[alert.labels.get("severity", "info").upper()],
             status=status,
-            environment_id=environment_id,
-            node_id=node_id,
-            service_id=service_id,
+            environment_id=inventory.environment_id,
+            node_id=inventory.node_id,
+            service_id=inventory.service_id,
             instance=alert.labels["instance"],
             summary=alert.annotations.get("summary") or alert.labels["alertname"],
             description=alert.annotations.get("description"),

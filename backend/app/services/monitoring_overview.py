@@ -7,7 +7,6 @@ from time import perf_counter
 from typing import TypeVar
 from uuid import UUID
 
-import httpx
 from asyncpg import PostgresError
 from pydantic import ValidationError
 from sqlalchemy import func, select
@@ -15,18 +14,20 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.integrations.alertmanager.client import OpenAlert, fetch_open_alerts
+from app.core.exceptions import ServiceUnavailableError, UpstreamError, UpstreamTimeoutError
+from app.integrations.alertmanager.client import AlertmanagerClient, OpenAlert
 from app.integrations.prometheus.client import PrometheusClient, PrometheusError, PrometheusTimeoutError, Sample
 from app.models.enums import IncidentStatusEnum
 from app.models.incident import Incident
 from app.models.infrastructure import Environment, Node, Service
 from app.schemas.common import WarningItem
-from app.schemas.enums import ContainerStatus, NodeStatus, ServiceStatus
+from app.schemas.enums import AlertState, ContainerStatus, NodeStatus, ServiceStatus
 from app.schemas.environment import NodeCounts
 from app.schemas.overview import (
     AlertCounts, AverageResourceUsage, ContainerCounts, DataSources, IncidentCounts,
     MonitoringOverviewResponse, ServiceCounts, SourceHealth,
 )
+from app.services.alert_mapping import normalize_state
 from app.services.node_telemetry import NodeTelemetry, environment_label, node_job_matcher, node_metric_queries
 from app.services.service_telemetry import environment_labels, evaluate_service_status, service_inventory_options
 
@@ -94,11 +95,6 @@ async def _read_prometheus(telemetry: NodeTelemetry) -> OverviewSamples:
     return OverviewSamples(nodes, tuple(containers), tuple(probes), tuple(resources))
 
 
-async def _read_alerts() -> list[OpenAlert]:
-    async with httpx.AsyncClient(timeout=5.0) as client:
-        return await fetch_open_alerts(client)
-
-
 def get_node_summary(statuses: dict[UUID, NodeStatus]) -> NodeCounts:
     counts = Counter(statuses.values())
     return NodeCounts(
@@ -149,10 +145,10 @@ def get_alert_summary(alerts: list[OpenAlert], scope: Inventory | None) -> Alert
                     continue
             elif (labels.get("node_id") or labels.get("instance")) not in node_ids:
                 continue
-        state = alert.status.state.casefold()
-        if alert.status.inhibited_by or state == "inhibited":
+        state = normalize_state(alert.status)
+        if state == AlertState.INHIBITED:
             inhibited += 1
-        elif state in ("active", "firing") and not alert.status.silenced_by:
+        elif state == AlertState.FIRING:
             firing += 1
             severities[labels.get("severity", "info").casefold()] += 1
     return AlertCounts(
@@ -181,10 +177,10 @@ T = TypeVar("T")
 
 def _failure(code: str, exc: Exception) -> str:
     # Upstream exceptions can contain credentials, SQL or private URLs.
-    if isinstance(exc, (httpx.TimeoutException, PrometheusTimeoutError, TimeoutError)):
+    if isinstance(exc, (PrometheusTimeoutError, TimeoutError, UpstreamTimeoutError)):
         reason = "Hết thời gian chờ phản hồi."
-    elif isinstance(exc, httpx.HTTPStatusError):
-        reason = f"HTTP {exc.response.status_code}."
+    elif isinstance(exc, UpstreamError):
+        reason = exc.message
     elif isinstance(exc, ValidationError):
         reason = "Phản hồi không hợp lệ."
     elif isinstance(exc, PrometheusError):
@@ -199,8 +195,8 @@ async def _measure(code: str, operation: Awaitable[T]) -> tuple[T | None, Source
     error = None
     try:
         result = await operation
-    except (SQLAlchemyError, PostgresError, OSError, httpx.HTTPError, httpx.InvalidURL,
-            ValidationError, PrometheusError) as exc:
+    except (SQLAlchemyError, PostgresError, OSError, ValidationError, PrometheusError,
+            ServiceUnavailableError, UpstreamError, UpstreamTimeoutError) as exc:
         result = None
         error = _failure(code, exc)
     return result, SourceHealth(
@@ -215,7 +211,7 @@ async def get_monitoring_overview(
     (inventory, pg), (samples, prom), (alerts, am) = await asyncio.gather(
         _measure("DATABASE_UNAVAILABLE", asyncio.wait_for(_load_inventory(db, environment_id), timeout=5)),
         _measure("PROMETHEUS_UNAVAILABLE", _read_prometheus(telemetry)),
-        _measure("ALERTMANAGER_UNAVAILABLE", _read_alerts()),
+        _measure("ALERTMANAGER_UNAVAILABLE", AlertmanagerClient().get_alerts()),
     )
     # NodeTelemetry preserves successful batches even when another query fails.
     if telemetry.first_error:

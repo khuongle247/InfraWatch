@@ -105,7 +105,72 @@ try {
 }
 ```
 
-## 4. Webhook Alertmanager
+## 4. Alertmanager
+
+### Truy vấn cảnh báo
+
+Khi chạy backend trực tiếp và kết nối tới máy ảo, thay `<IP_VM>` bằng IP của
+máy chạy Alertmanager trong `backend/.env`. Thời gian chờ tính bằng giây.
+
+```env
+ALERTMANAGER_URL=http://<IP_VM>:9093
+ALERTMANAGER_TIMEOUT=5
+```
+
+Nếu đã chuyển tiếp cổng 9093 về máy local, dùng `http://localhost:9093`.
+Docker Compose đọc `.env` ở thư mục gốc và mặc định dùng `http://alertmanager:9093`.
+
+```python
+from app.integrations.alertmanager.client import AlertmanagerClient
+
+
+async def read_alerts():
+    client = AlertmanagerClient()
+    alerts = await client.get_alerts()
+    groups = await client.get_alert_groups()
+    return alerts, groups
+```
+
+Client báo lỗi `502 UPSTREAM_ERROR` khi Alertmanager trả mã HTTP ngoài 2xx
+hoặc dữ liệu không hợp lệ, `503 ALERTMANAGER_UNAVAILABLE` khi mất kết nối
+và `504 UPSTREAM_TIMEOUT` khi hết thời gian chờ. API tổng quan và dịch vụ
+vẫn trả dữ liệu từ các nguồn khác kèm cảnh báo khi Alertmanager gặp lỗi.
+
+### Chuyển dữ liệu sang schema API-021 đến API-024
+
+Các hàm trong `app.services.alert_mapping` nhận dữ liệu từ client và một
+`AsyncSession`. Có thể gọi từ service như sau.
+
+```python
+from app.integrations.alertmanager.client import AlertmanagerClient
+from app.services.alert_mapping import map_alerts, summarize_alerts
+
+
+async def read_summary(db):
+    alerts = await AlertmanagerClient().get_alerts()
+    items = await map_alerts(db, alerts)
+    return summarize_alerts(items)
+```
+
+| Hàm | Kiểu phản hồi theo API Contract |
+| --- | --- |
+| `map_alerts` | `PaginatedResponse[AlertItem]` sau khi lọc, sắp xếp và phân trang |
+| `map_alert_groups` | `SingleResponse[list[AlertGroupItem]]` giữ nhãn nhóm, tên receiver và các alert thành viên |
+| `summarize_alerts` | `SingleResponse[AlertSummaryResponse]` gồm `total`, `by_severity` và `by_environment` |
+| `map_alert_detail` | `SingleResponse[AlertDetail]` gồm cả `silenced_by`, `receivers`, `generator_url` và `ends_at` |
+
+Các hàm trả phần dữ liệu để lớp API đóng gói cùng `meta`. Danh sách mặc định
+bao gồm alert bị ức chế. Thống kê chỉ đếm `FIRING` và đếm thêm `INHIBITED`
+khi bật `include_inhibited`. Nếu cả `inhibitedBy` và `silencedBy` đều có phần tử,
+`INHIBITED` được ưu tiên. Alert `unprocessed` chưa có trạng thái để hiển thị.
+
+Nhãn `node_id` được đối chiếu với `Node.node_id`. Trường `node_id` trong
+phản hồi chứa UUID `Node.id`, còn nhãn gốc nằm trong `labels`. Dịch vụ được
+tra theo UUID, tên trong cùng môi trường hoặc liên kết duy nhất của node
+khi thiếu cả hai nhãn dịch vụ. Chỉ lấy liên kết mới nhất tới incident còn
+mở cùng môi trường và fingerprint. UUID chưa xác định được giữ là `null`.
+
+### Webhook Alertmanager
 
 Đặt `ALERTMANAGER_WEBHOOK_TOKEN` cho backend. Webhook nhận token shared secret
 qua `X-Webhook-Token` hoặc `Authorization: Bearer <token>`. Khi định tuyến

@@ -174,11 +174,13 @@ async def test_overview_http_clients_keep_other_metrics_on_bad_disk_response(cli
     assert data["alerts"]["firing"] == 0
 
 
-@pytest.mark.parametrize("failure", ["timeout", "http", "invalid"])
+@pytest.mark.parametrize("failure", ["timeout", "connection", "http", "invalid"])
 async def test_alertmanager_outage(client, sources, failure):
     _, alerts = sources
     if failure == "timeout":
         alerts.mock(side_effect=httpx.ReadTimeout("secret"))
+    elif failure == "connection":
+        alerts.mock(side_effect=httpx.ConnectError("secret"))
     elif failure == "http":
         alerts.respond(503)
     else:
