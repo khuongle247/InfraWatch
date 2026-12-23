@@ -8,6 +8,8 @@ import StatusBadge from '../components/common/StatusBadge.jsx';
 import { ALERTS, ALERT_EVENTS } from '../data/monitoringDemo.js';
 import { useEnvironmentFilter } from '../contexts/EnvironmentFilterContext.jsx';
 import { filterByEnvironment } from '../utils/environments.js';
+import { API_BASE_URL } from '../services/apiClient.js';
+import ApiInventoryView from '../components/monitoring/ApiInventoryView.jsx';
 
 const SEVERITIES = ['All', 'CRITICAL', 'WARNING', 'INFO'];
 const ALERT_STATES = ['All', 'FIRING', 'INHIBITED', 'SUPPRESSED', 'RESOLVED'];
@@ -47,7 +49,7 @@ function AlertDetail({ alert }) {
   );
 }
 
-export default function Alerts() {
+function DemoAlerts() {
   const { environment } = useEnvironmentFilter();
   const [severityFilter, setSeverityFilter] = useState('All');
   const [stateFilter, setStateFilter] = useState('All');
@@ -127,4 +129,12 @@ export default function Alerts() {
       </div>
     </DashboardLayout>
   );
+}
+
+export default function Alerts() {
+  const { environment } = useEnvironmentFilter();
+  if (String(API_BASE_URL).trim()) {
+    return <ApiInventoryView resource="alerts" environment={environment} />;
+  }
+  return <DemoAlerts />;
 }

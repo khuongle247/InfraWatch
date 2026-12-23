@@ -75,6 +75,38 @@ describe('API client', () => {
     });
   });
 
+  it('aborts requests that exceed the configured timeout', async () => {
+    const client = createApiClient({
+      timeoutMs: 5,
+      fetchImpl: async (_url, { signal }) => new Promise((_resolve, reject) => {
+        signal.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')), {
+          once: true,
+        });
+      }),
+    });
+
+    await expect(client.request('/slow-resource')).rejects.toMatchObject({
+      code: 'TIMEOUT_ERROR',
+      status: null,
+    });
+  });
+
+  it('preserves caller cancellation instead of reporting it as a timeout or network error', async () => {
+    const controller = new AbortController();
+    const client = createApiClient({
+      timeoutMs: 1000,
+      fetchImpl: async (_url, { signal }) => new Promise((_resolve, reject) => {
+        signal.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')), {
+          once: true,
+        });
+      }),
+    });
+    const request = client.request('/cancelled-resource', { signal: controller.signal });
+    controller.abort();
+
+    await expect(request).rejects.toMatchObject({ name: 'AbortError' });
+  });
+
   it('returns null for an empty successful response', async () => {
     const client = createApiClient({
       fetchImpl: async () => new Response(null, { status: 204 }),

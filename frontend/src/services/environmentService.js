@@ -22,7 +22,7 @@ function responseData(response, expectedType, endpoint) {
   return response.data;
 }
 
-async function fetchCollection(client, path, signal, warningSink = []) {
+export async function fetchEnvironmentCollection(client, path, signal, warningSink = []) {
   const rows = [];
   let page = 1;
   let totalPages = 1;
@@ -263,7 +263,7 @@ export async function loadEnvironmentTopology({
   }
 
   const environmentListWarnings = [];
-  const environmentSummaries = await fetchCollection(
+  const environmentSummaries = await fetchEnvironmentCollection(
     client,
     '/environments?sort=name',
     signal,
@@ -273,7 +273,7 @@ export async function loadEnvironmentTopology({
     const inventoryWarnings = [];
     const [detailResponse, nodeRecords] = await Promise.all([
       client.request(`/environments/${encodeURIComponent(summary.id)}`, { signal }),
-      fetchCollection(
+      fetchEnvironmentCollection(
         client,
         `/nodes?environment_id=${encodeURIComponent(summary.id)}&sort=node_id`,
         signal,
@@ -300,7 +300,7 @@ export async function loadEnvironmentTopology({
         const serviceWarnings = [];
         const [detailResult, serviceRecords] = await Promise.all([
           client.request(`/nodes/${encodeURIComponent(node.id)}`, { signal }),
-          fetchCollection(
+          fetchEnvironmentCollection(
             client,
             `/nodes/${encodeURIComponent(node.id)}/services?sort=name`,
             signal,

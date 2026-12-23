@@ -1,8 +1,8 @@
 {
-  "planHash": "63ad89fb58ef63de35b0606cefdb37b1bcec5bd17b61274cd15c33f3c12448e4",
+  "planHash": "f553fb22b1aea9a29cfc64df655284d8a79f3e5efc265f134bbc8be4cab1aa7d",
   "phase": "standalone",
-  "recordedAtUtc": "2026-12-04T09:43:47.4347567Z",
-  "retryCount": 1,
+  "recordedAtUtc": "2026-12-23T09:48:02.8913316Z",
+  "retryCount": 0,
   "resetBaseline": false,
   "complete": true,
   "result": {
@@ -19,8 +19,8 @@
         "skipped": false,
         "skippedReason": null,
         "exitCode": 0,
-        "outputSample": "\r\n\u003E infrawatch-frontend@0.1.0 build\r\n\u003E vite build\r\n\r\n\u001B[36mvite v5.4.21 \u001B[32mbuilding for production...\u001B[36m\u001B[39m\r\ntransforming...\r\n\u001B[32m\u2713\u001B[39m 55 modules transformed.\r\nrendering chunks...\r\ncomputing gzip size...\r\n\u001B[2mdist/\u001B[22m\u001B[32mindex.html                 \u001B[39m\u001B[1m\u001B[2m  0.63 kB\u001B[22m\u001B[1m\u001B[22m\u001B[2m \u2502 gzip:  0.41 kB\u001B[22m\r\n\u001B[2mdist/\u001B[22m\u001B[35massets/index-C0vnw8x-.css  \u001B[39m\u001B[1m\u001B[2m 55.04 kB\u001B[22m\u001B[1m\u001B[22m\u001B[2m \u2502 gzip: 12.61 kB\u001B[22m\r\n\u001B[2mdist/\u001B[22m\u001B[36massets/index-CI5N0DuX.js   \u001B[39m\u001B[1m\u001B[2m205.40 kB\u001B[22m\u001B[1m\u001B[22m\u001B[2m \u2502 gzip: 61.78 kB\u001B[22m\r\n\u001B[32m\u2713 built in 728ms\u001B[39m\r\n",
-        "durationMs": 1913
+        "outputSample": "npm warn Unknown env config \u0022scripts-prepend-node-path\u0022. This will stop working in the next major version of npm. See \u0060npm help npmrc\u0060 for supported config options.\r\n\r\n\u003E infrawatch-frontend@0.1.0 build\r\n\u003E vite build\r\n\r\n\u001B[36mvite v5.4.21 \u001B[32mbuilding for production...\u001B[36m\u001B[39m\r\ntransforming...\r\n\u001B[32m\u2713\u001B[39m 69 modules transformed.\r\nrendering chunks...\r\ncomputing gzip size...\r\n\u001B[2mdist/\u001B[22m\u001B[32mindex.html                 \u001B[39m\u001B[1m\u001B[2m  0.63 kB\u001B[22m\u001B[1m\u001B[22m\u001B[2m \u2502 gzip:  0.41 kB\u001B[22m\r\n\u001B[2mdist/\u001B[22m\u001B[35massets/index-DF0EngVv.css  \u001B[39m\u001B[1m\u001B[2m 64.64 kB\u001B[22m\u001B[1m\u001B[22m\u001B[2m \u2502 gzip: 14.37 kB\u001B[22m\r\n\u001B[2mdist/\u001B[22m\u001B[36massets/index-ClQkaR2D.js   \u001B[39m\u001B[1m\u001B[2m248.77 kB\u001B[22m\u001B[1m\u001B[22m\u001B[2m \u2502 gzip: 74.58 kB\u001B[22m\r\n\u001B[32m\u2713 built in 955ms\u001B[39m\r\n",
+        "durationMs": 1976
       },
       {
         "name": "tests-pass",
@@ -31,13 +31,13 @@
         "skipped": false,
         "skippedReason": null,
         "exitCode": 0,
-        "outputSample": "\r\n\u003E infrawatch-frontend@0.1.0 test\r\n\u003E vitest run\r\n\r\n\r\n\u001B[1m\u001B[46m RUN \u001B[49m\u001B[22m \u001B[36mv3.2.7 \u001B[39m\u001B[90mD:/InfraWatch/frontend\u001B[39m\r\n\r\n \u001B[32m\u2713\u001B[39m src/utils/getDashboardPage.test.js \u001B[2m(\u001B[22m\u001B[2m7 tests\u001B[22m\u001B[2m)\u001B[22m\u001B[32m 2\u001B[2mms\u001B[22m\u001B[39m\r\n \u001B[32m\u2713\u001B[39m src/pages/Overview.test.jsx \u001B[2m(\u001B[22m\u001B[2m3 tests\u001B[22m\u001B[2m)\u001B[22m\u001B[32m 39\u001B[2mms\u001B[22m\u001B[39m\r\n \u001B[32m\u2713\u001B[39m src/pages/monitoringPages.test.jsx \u001B[2m(\u001B[22m\u001B[2m6 tests\u001B[22m\u001B[2m)\u001B[22m\u001B[32m 48\u001B[2mms\u001B[22m\u001B[39m\r\n\r\n\u001B[2m Test Files \u001B[22m \u001B[1m\u001B[32m3 passed\u001B[39m\u001B[22m\u001B[90m (3)\u001B[39m\r\n\u001B[2m      Tests \u001B[22m \u001B[1m\u001B[32m16 passed\u001B[39m\u001B[22m\u001B[90m (16)\u001B[39m\r\n\u001B[2m   Start at \u001B[22m 16:43:45\r\n\u001B[2m   Duration \u001B[22m 882ms\u001B[2m (transform 282ms, setup 0ms, collect 625ms, tests 90ms, environment 0ms, prepare 379ms)\u001B[22m\r\n\r\n",
-        "durationMs": 2262,
+        "outputSample": "npm warn Unknown env config \u0022scripts-prepend-node-path\u0022. This will stop working in the next major version of npm. See \u0060npm help npmrc\u0060 for supported config options.\r\n\r\n\u003E infrawatch-frontend@0.1.0 test\r\n\u003E vitest run\r\n\r\n\r\n\u001B[1m\u001B[46m RUN \u001B[49m\u001B[22m \u001B[36mv3.2.7 \u001B[39m\u001B[90mD:/InfraWatch/frontend\u001B[39m\r\n\r\n \u001B[32m\u2713\u001B[39m src/services/apiClient.test.js \u001B[2m(\u001B[22m\u001B[2m7 tests\u001B[22m\u001B[2m)\u001B[22m\u001B[32m 30\u001B[2mms\u001B[22m\u001B[39m\r\n \u001B[32m\u2713\u001B[39m src/services/environmentService.test.js \u001B[2m(\u001B[22m\u001B[2m5 tests\u001B[22m\u001B[2m)\u001B[22m\u001B[32m 14\u001B[2mms\u001B[22m\u001B[39m\r\n \u001B[32m\u2713\u001B[39m src/routes/index.test.js \u001B[2m(\u001B[22m\u001B[2m2 tests\u001B[22m\u001B[2m)\u001B[22m\u001B[32m 5\u001B[2mms\u001B[22m\u001B[39m\r\n \u001B[32m\u2713\u001B[39m src/services/monitoringInventoryService.test.js \u001B[2m(\u001B[22m\u001B[2m6 tests\u001B[22m\u001B[2m)\u001B[22m\u001B[32m 10\u001B[2mms\u001B[22m\u001B[39m\r\n \u001B[32m\u2713\u001B[39m src/services/monitoringOverviewService.test.js \u001B[2m(\u001B[22m\u001B[2m7 tests\u001B[22m\u001B[2m)\u001B[22m\u001B[32m 11\u001B[2mms\u001B[22m\u001B[39m\r\n \u001B[32m\u2713\u001B[39m src/utils/getDashboardPage.test.js \u001B[2m(\u001B[22m\u001B[2m8 tests\u001B[22m\u001B[2m)\u001B[22m\u001B[32m 3\u001B[2mms\u001B[22m\u001B[39m\r\n \u001B[32m\u2713\u001B[39m src/utils/environmentFilters.test.js \u001B[2m(\u001B[22m\u001B[2m4 tests\u001B[22m\u001B[2m)\u001B[22m\u001B[32m 5\u001B[2mms\u001B[22m\u001B[39m\r\n \u001B[32m\u2713\u001B[39m src/hooks/useMonitoringInventory.test.js \u001B[2m(\u001B[22m\u001B[2m2 tests\u001B[22m\u001B[2m)\u001B[22m\u001B[32m 7\u001B[2mms\u001B[22m\u001B[39m\r\n \u001B[32m\u2713\u001B[39m src/hooks/useMonitoringOverview.test.js \u001B[2m(\u001B[22m\u001B[2m2 tests\u001B[22m\u001B[2m)\u001B[22m\u001B[32m 5\u001B[2mms\u001B[22m\u001B[39m\r\n \u001B[32m\u2713\u001B[39m src/layouts/Header.test.jsx \u001B[2m(\u001B[22m\u001B[2m5 tests\u001B[22m\u001B[2m)\u001B[22m\u001B[32m 16\u001B[2mms\u001B[22m\u001B[39m\r\n \u001B[32m\u2713\u001B[39m src/components/monitoring/ApiInventoryView.test.jsx \u001B[2m(\u001B[22m\u001B[2m2 tests\u001B[22m\u001B[2m)\u001B[22m\u001B[32m 21\u001B[2mms\u001B[22m\u001B[39m\r\n \u001B[32m\u2713\u001B[39m src/pages/environments.test.jsx \u001B[2m(\u001B[22m\u001B[2m3 tests\u001B[22m\u001B[2m)\u001B[22m\u001B[32m 29\u001B[2mms\u001B[22m\u001B[39m\r\n \u001B[32m\u2713\u001B[39m src/pages/Overview.test.jsx \u001B[2m(\u001B[22m\u001B[2m8 tests\u001B[22m\u001B[2m)\u001B[22m\u001B[32m 109\u001B[2mms\u001B[22m\u001B[39m\r\n \u001B[32m\u2713\u001B[39m src/pages/monitoringPages.test.jsx \u001B[2m(\u001B[22m\u001B[2m6 tests\u001B[22m\u001B[2m)\u001B[22m\u001B[32m 48\u001B[2mms\u001B[22m\u001B[39m\r\n\r\n\u001B[2m Test Files \u001B[22m \u001B[1m\u001B[32m14 passed\u001B[39m\u001B[22m\u001B[90m (14)\u001B[39m\r\n\u001B[2m      Tests \u001B[22m \u001B[1m\u001B[32m67 passed\u001B[39m\u001B[22m\u001B[90m (67)\u001B[39m\r\n\u001B[2m   Start at \u001B[22m 16:47:59\r\n\u001B[2m   Duration \u001B[22m 1.53s\u001B[2m (transform 1.61s, setup 0ms, collect 5.06s, tests 313ms, environment 4ms, prepare 2.86s)\u001B[22m\r\n\r\n",
+        "durationMs": 2839,
         "testResults": {
           "testFramework": "vitest",
           "runnerDetectedFrom": "package_json",
-          "testsTotal": 16,
-          "testsPassed": 16,
+          "testsTotal": 67,
+          "testsPassed": 67,
           "testsFailed": 0,
           "testsSkipped": 0,
           "parseFailed": false
@@ -52,14 +52,14 @@
         "skipped": false,
         "skippedReason": null,
         "exitCode": null,
-        "outputSample": "HTTP 200\n\u003C!doctype html\u003E\n\u003Chtml lang=\u0022vi\u0022\u003E\n\u003Chead\u003E\n  \u003Cscript type=\u0022module\u0022\u003Eimport { injectIntoGlobalHook } from \u0022/@react-refresh\u0022;\ninjectIntoGlobalHook(window);\nwindow.$RefreshReg$ = () =\u003E {};\nwindow.$RefreshSig$ = () =\u003E (type) =\u003E type;\u003C/script\u003E\n\n  \u003Cscript type=\u0022module\u0022 src=\u0022/@vite/client\u0022\u003E\u003C/script\u003E\n\n  \u003Cmeta charset=\u0022UTF-8\u0022 /\u003E\n  \u003Clink rel=\u0022icon\u0022 type=\u0022image/svg\u002Bxml\u0022 href=\u0022/infrawatch-mark.svg\u0022 /\u003E\n  \u003Cmeta name=\u0022viewport\u0022 content=\u0022width=device-width, initial-scale=1.0\u0022 /\u003E\n  \u003Cmeta name=\u0022theme-color\u0022 content=\u0022#090f1b\u0022 /\u003E\n  \u003Cmeta name=\u0022description\u0022 content=\u0022InfraWatch \u2014 H\u1EC7 th\u1ED1ng gi\u00E1m s\u00E1t h\u1EA1 t\u1EA7ng, giao di\u1EC7n Overview prototype.\u0022 /\u003E\n  \u003Ctitle\u003EInfraWatch | Infrastructure Overview\u003C/title\u003E\n\u003C/head\u003E\n\u003Cbody\u003E\n  \u003Cdiv id=\u0022root\u0022\u003E\u003C/div\u003E\n  \u003Cscript type=\u0022module\u0022 src=\u0022/src/main.jsx\u0022\u003E\u003C/script\u003E\n\u003C/body\u003E\n\u003C/html\u003E\n\n--- server output ---\n\r\n\u003E infrawatch-frontend@0.1.0 dev\r\n\u003E vite --host 127.0.0.1 --port 5173\r\n\r\n\r\n  \u001B[32m\u001B[1mVITE\u001B[22m v5.4.21\u001B[39m  \u001B[2mready in \u001B[0m\u001B[1m424\u001B[22m\u001B[2m\u001B[0m ms\u001B[22m\r\n\r\n  \u001B[32m\u279C\u001B[39m  \u001B[1mLocal\u001B[22m:   \u001B[36mhttp://127.0.0.1:\u001B[1m5173\u001B[22m/\u001B[39m\r\n",
-        "durationMs": 1086
+        "outputSample": "HTTP 200\n\u003C!doctype html\u003E\n\u003Chtml lang=\u0022vi\u0022\u003E\n\u003Chead\u003E\n  \u003Cscript type=\u0022module\u0022\u003Eimport { injectIntoGlobalHook } from \u0022/@react-refresh\u0022;\ninjectIntoGlobalHook(window);\nwindow.$RefreshReg$ = () =\u003E {};\nwindow.$RefreshSig$ = () =\u003E (type) =\u003E type;\u003C/script\u003E\n\n  \u003Cscript type=\u0022module\u0022 src=\u0022/@vite/client\u0022\u003E\u003C/script\u003E\n\n  \u003Cmeta charset=\u0022UTF-8\u0022 /\u003E\n  \u003Clink rel=\u0022icon\u0022 type=\u0022image/svg\u002Bxml\u0022 href=\u0022/infrawatch-mark.svg\u0022 /\u003E\n  \u003Cmeta name=\u0022viewport\u0022 content=\u0022width=device-width, initial-scale=1.0\u0022 /\u003E\n  \u003Cmeta name=\u0022theme-color\u0022 content=\u0022#090f1b\u0022 /\u003E\n  \u003Cmeta name=\u0022description\u0022 content=\u0022InfraWatch \u2014 H\u1EC7 th\u1ED1ng gi\u00E1m s\u00E1t h\u1EA1 t\u1EA7ng, giao di\u1EC7n Overview prototype.\u0022 /\u003E\n  \u003Ctitle\u003EInfraWatch | Infrastructure Overview\u003C/title\u003E\n\u003C/head\u003E\n\u003Cbody\u003E\n  \u003Cdiv id=\u0022root\u0022\u003E\u003C/div\u003E\n  \u003Cscript type=\u0022module\u0022 src=\u0022/src/main.jsx\u0022\u003E\u003C/script\u003E\n\u003C/body\u003E\n\u003C/html\u003E\n\n--- server output ---\nnpm warn Unknown env config \u0022scripts-prepend-node-path\u0022. This will stop working in the next major version of npm. See \u0060npm help npmrc\u0060 for supported config options.\r\n\r\n\u003E infrawatch-frontend@0.1.0 dev\r\n\u003E vite --host 127.0.0.1 --port 5173\r\n\r\n\r\n  \u001B[32m\u001B[1mVITE\u001B[22m v5.4.21\u001B[39m  \u001B[2mready in \u001B[0m\u001B[1m518\u001B[22m\u001B[2m\u001B[0m ms\u001B[22m\r\n\r\n  \u001B[32m\u279C\u001B[39m  \u001B[1mLocal\u001B[22m:   \u001B[36mhttp://127.0.0.1:\u001B[1m5173\u001B[22m/\u001B[39m\r\n",
+        "durationMs": 1623
       }
     ],
     "executions": [
       {
         "source": "frontend-production-build",
-        "resolvedExecutable": "C:\\Program Files\\nodejs\\npm.CMD",
+        "resolvedExecutable": "C:\\Program Files\\nodejs\\npm.cmd",
         "args": [
           "run",
           "build"
@@ -67,22 +67,46 @@
         "cwd": "D:\\InfraWatch\\frontend",
         "env": {},
         "prependPath": [],
-        "platform": "win32"
+        "platform": "win32",
+        "nodeExecutable": "C:\\Program Files\\nodejs\\node.EXE",
+        "nodeVersion": "v26.13.1",
+        "packageManager": "npm",
+        "packageManagerExecutable": "C:\\Program Files\\nodejs\\npm.cmd",
+        "packageManagerVersion": "11.20.0",
+        "cleanup": {
+          "RootProcessId": 28476,
+          "Completed": true,
+          "ProcessesObserved": 12,
+          "ProcessesTerminated": 1,
+          "Failure": null
+        }
       },
       {
         "source": "tests-pass",
-        "resolvedExecutable": "C:\\Program Files\\nodejs\\npm.CMD",
+        "resolvedExecutable": "C:\\Program Files\\nodejs\\npm.cmd",
         "args": [
           "test"
         ],
         "cwd": "D:\\InfraWatch\\frontend",
         "env": {},
         "prependPath": [],
-        "platform": "win32"
+        "platform": "win32",
+        "nodeExecutable": "C:\\Program Files\\nodejs\\node.EXE",
+        "nodeVersion": "v26.13.1",
+        "packageManager": "npm",
+        "packageManagerExecutable": "C:\\Program Files\\nodejs\\npm.cmd",
+        "packageManagerVersion": "11.20.0",
+        "cleanup": {
+          "RootProcessId": 9512,
+          "Completed": true,
+          "ProcessesObserved": 41,
+          "ProcessesTerminated": 1,
+          "Failure": null
+        }
       },
       {
         "source": "dev-server-serves-home",
-        "resolvedExecutable": "C:\\Program Files\\nodejs\\npm.CMD",
+        "resolvedExecutable": "C:\\Program Files\\nodejs\\npm.cmd",
         "args": [
           "run",
           "dev",
@@ -95,7 +119,19 @@
         "cwd": "D:\\InfraWatch\\frontend",
         "env": {},
         "prependPath": [],
-        "platform": "win32"
+        "platform": "win32",
+        "nodeExecutable": "C:\\Program Files\\nodejs\\node.EXE",
+        "nodeVersion": "v26.13.1",
+        "packageManager": "npm",
+        "packageManagerExecutable": "C:\\Program Files\\nodejs\\npm.cmd",
+        "packageManagerVersion": "11.20.0",
+        "cleanup": {
+          "RootProcessId": 24400,
+          "Completed": true,
+          "ProcessesObserved": 12,
+          "ProcessesTerminated": 6,
+          "Failure": null
+        }
       }
     ]
   }

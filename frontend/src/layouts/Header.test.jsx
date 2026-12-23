@@ -29,4 +29,11 @@ describe('dashboard header data-source status', () => {
   ])('labels %s source without implying a different source', (dataSource, label) => {
     expect(renderHeader(dataSource)).toContain(label);
   });
+
+  it('does not present mock notifications on API-backed pages', () => {
+    const markup = renderHeader('api');
+
+    expect(markup).not.toContain('DEMO · MOCK DATA');
+    expect(markup).not.toContain('Xem cảnh báo mô phỏng');
+  });
 });
