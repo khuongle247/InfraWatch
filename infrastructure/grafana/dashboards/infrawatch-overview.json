@@ -180,7 +180,7 @@
       },
       "targets": [
         {
-          "expr": "sum by (service_name, node_id) (label_replace(rate(container_cpu_usage_seconds_total{name=~\"/?$service_name\",environment=~\"$environment\",site=~\"$site\",cluster=~\"$cluster\",node_id=~\"$node_id\"}[5m]), \"service_name\", \"$1\", \"name\", \"/?(infrawatch-.*)\"))",
+          "expr": "sum by (service_name, node_id) (rate(container_cpu_usage_seconds_total{service_name=~\"$service_name\",environment=~\"$environment\",site=~\"$site\",cluster=~\"$cluster\",node_id=~\"$node_id\"}[5m]))",
           "legendFormat": "{{service_name}} ({{node_id}})",
           "refId": "A"
         }
@@ -589,7 +589,7 @@
       },
       "targets": [
         {
-          "expr": "container_memory_working_set_bytes{name=~\"/?infrawatch-(cloud-instance|dc-node)-0[12]\",simulation=\"true\",environment=~\"$environment\",node_id=~\"$node_id\",service_name=~\"$service_name\",region=~\"$region\",zone=~\"$zone\",dc=~\"$dc\",rack=~\"$rack\"}",
+          "expr": "container_memory_working_set_bytes{simulation=\"true\",environment=~\"$environment\",node_id=~\"$node_id\",service_name=~\"$service_name\",region=~\"$region\",zone=~\"$zone\",dc=~\"$dc\",rack=~\"$rack\"}",
           "legendFormat": "{{environment}} / {{node_id}} ({{region}}/{{zone}} · {{dc}}/{{rack}})",
           "refId": "A"
         }
@@ -630,12 +630,12 @@
       },
       "targets": [
         {
-          "expr": "sum by (environment,node_id,service_name,region,zone,dc,rack) (rate(container_network_receive_bytes_total{name=~\"/?infrawatch-(cloud-instance|dc-node)-0[12]\",simulation=\"true\",environment=~\"$environment\",node_id=~\"$node_id\",service_name=~\"$service_name\",region=~\"$region\",zone=~\"$zone\",dc=~\"$dc\",rack=~\"$rack\"}[5m]))",
+          "expr": "sum by (environment,node_id,service_name,region,zone,dc,rack) (rate(container_network_receive_bytes_total{simulation=\"true\",environment=~\"$environment\",node_id=~\"$node_id\",service_name=~\"$service_name\",region=~\"$region\",zone=~\"$zone\",dc=~\"$dc\",rack=~\"$rack\"}[5m]))",
           "legendFormat": "RX {{environment}} / {{node_id}}",
           "refId": "A"
         },
         {
-          "expr": "sum by (environment,node_id,service_name,region,zone,dc,rack) (rate(container_network_transmit_bytes_total{name=~\"/?infrawatch-(cloud-instance|dc-node)-0[12]\",simulation=\"true\",environment=~\"$environment\",node_id=~\"$node_id\",service_name=~\"$service_name\",region=~\"$region\",zone=~\"$zone\",dc=~\"$dc\",rack=~\"$rack\"}[5m]))",
+          "expr": "sum by (environment,node_id,service_name,region,zone,dc,rack) (rate(container_network_transmit_bytes_total{simulation=\"true\",environment=~\"$environment\",node_id=~\"$node_id\",service_name=~\"$service_name\",region=~\"$region\",zone=~\"$zone\",dc=~\"$dc\",rack=~\"$rack\"}[5m]))",
           "legendFormat": "TX {{environment}} / {{node_id}}",
           "refId": "B"
         }
@@ -717,7 +717,7 @@
       },
       "targets": [
         {
-          "expr": "time() - container_start_time_seconds{name=~\"/?infrawatch-(cloud-instance|dc-node)-0[12]\",simulation=\"true\",environment=~\"$environment\",node_id=~\"$node_id\",service_name=~\"$service_name\",region=~\"$region\",zone=~\"$zone\",dc=~\"$dc\",rack=~\"$rack\"}",
+          "expr": "time() - container_start_time_seconds{simulation=\"true\",environment=~\"$environment\",node_id=~\"$node_id\",service_name=~\"$service_name\",region=~\"$region\",zone=~\"$zone\",dc=~\"$dc\",rack=~\"$rack\"}",
           "legendFormat": "{{environment}} / {{node_id}}",
           "refId": "A"
         }
@@ -1261,6 +1261,88 @@
       ],
       "title": "Firing Cloud/DC workload alerts",
       "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "PBFA97CFB590B2093"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 144
+      },
+      "id": 28,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        }
+      },
+      "targets": [
+        {
+          "expr": "container_memory_working_set_bytes{service_name=~\"infrawatch-.*\",environment=\"local\",site=~\"$site\",cluster=~\"$cluster\",node_id=~\"$node_id\"}",
+          "legendFormat": "{{name}} ({{node_id}})",
+          "refId": "A"
+        }
+      ],
+      "title": "Local container memory (cAdvisor)",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "PBFA97CFB590B2093"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 144
+      },
+      "id": 29,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto"
+      },
+      "targets": [
+        {
+          "expr": "count(ALERTS{alertstate=\"firing\",environment=~\"$environment\",site=~\"$site\",cluster=~\"$cluster\",node_id=~\"$node_id\"}) or vector(0)",
+          "legendFormat": "Firing alerts",
+          "refId": "A"
+        }
+      ],
+      "title": "Active firing alerts (all classes)",
+      "type": "stat"
     }
   ],
   "refresh": "30s",
