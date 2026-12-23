@@ -164,7 +164,9 @@ def test_simulation_targets_isolated_and_labeled_on_prometheus(prom_client: http
     )
     for node_id, spec in SIMULATION_SERVICES.items():
         cad_labels = cad_by_node[node_id]
-        assert cad_labels.get("source") == spec["source_by_job"]["cadvisor"], cad_labels
+        # PR #59 bỏ relabel tĩnh source='docker-cadvisor' ở job cadvisor; chỉ kiểm tra nếu nhãn còn xuất hiện
+        if "source" in cad_labels:
+            assert cad_labels["source"] == spec["source_by_job"]["cadvisor"], cad_labels
         assert cad_labels.get("entity_type") == spec["entity_type"], cad_labels
         domain_keys = ("region", "zone") if spec["environment"] == "cloud" else ("dc", "rack")
         for key in domain_keys:
