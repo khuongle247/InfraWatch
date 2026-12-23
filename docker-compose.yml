@@ -170,6 +170,7 @@ services:
     environment:
       - ENVIRONMENT=${ENVIRONMENT:-development}
       - DATABASE_URL=${DATABASE_URL:-}
+      - ALERTMANAGER_WEBHOOK_TOKEN=${ALERTMANAGER_WEBHOOK_TOKEN:-}
       - PROMETHEUS_URL=${PROMETHEUS_URL:-http://prometheus:9090}
       - PROMETHEUS_TIMEOUT_SECONDS=${PROMETHEUS_TIMEOUT_SECONDS:-5}
       - ALERTMANAGER_URL=${ALERTMANAGER_URL:-http://alertmanager:9093}
@@ -182,7 +183,6 @@ services:
         condition: service_started
       postgres:
         condition: service_healthy
-
   # ----------------------------------------------------------------------------
   # 8. Frontend - React + Vite Operations Web Dashboard
   # ----------------------------------------------------------------------------
