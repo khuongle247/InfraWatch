@@ -105,13 +105,18 @@ services:
       environment:
         TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
         TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
-      entrypoint: ["/bin/sh", "-c"]
-      command:
-        - |
-          sed -e "s|\$${TELEGRAM_BOT_TOKEN}|$${TELEGRAM_BOT_TOKEN}|g" \
-              -e "s|\$${TELEGRAM_CHAT_ID}|$${TELEGRAM_CHAT_ID}|g" \
-              /etc/alertmanager/alertmanager.yml.example > /tmp/alertmanager.yml && \
-          exec /bin/alertmanager --config.file=/tmp/alertmanager.yml --storage.path=/alertmanager
+        ALERTMANAGER_WEBHOOK_TOKEN: ${ALERTMANAGER_WEBHOOK_TOKEN:-}
+      entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        set -e
+        sed \
+          -e "s|\$${ALERTMANAGER_WEBHOOK_TOKEN}|$${ALERTMANAGER_WEBHOOK_TOKEN}|g" \
+          -e "s|\$${TELEGRAM_BOT_TOKEN}|$${TELEGRAM_BOT_TOKEN}|g" \
+          -e "s|\$${TELEGRAM_CHAT_ID}|$${TELEGRAM_CHAT_ID}|g" \
+          /etc/alertmanager/alertmanager.yml.example > /tmp/alertmanager.yml
+        exec /bin/alertmanager --config.file=/tmp/alertmanager.yml --storage.path=/alertmanager
       ports:
         - "${ALERTMANAGER_PORT:-9093}:9093"
       volumes:
