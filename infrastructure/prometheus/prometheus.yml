@@ -88,42 +88,42 @@ scrape_configs:
           cluster: 'infrawatch-lab'
           node_id: 'monitoring-vm-01'
     metric_relabel_configs:
-      - source_labels: [name]
-        regex: '/?infrawatch-(cloud-instance-01|cloud-instance-02|dc-node-01|dc-node-02)'
+      - source_labels: [container_label_environment]
+        regex: '(.+)'
+        target_label: environment
+        replacement: '$1'
+      - source_labels: [container_label_site]
+        regex: '(.+)'
+        target_label: site
+        replacement: '$1'
+      - source_labels: [container_label_cluster]
+        regex: '(.+)'
+        target_label: cluster
+        replacement: '$1'
+      - source_labels: [container_label_node_id]
+        regex: '(.+)'
         target_label: node_id
         replacement: '$1'
-      - source_labels: [name]
-        regex: '/?infrawatch-(cloud-instance-01|cloud-instance-02|dc-node-01|dc-node-02)'
+      - source_labels: [container_label_simulation]
+        regex: '(.+)'
+        target_label: simulation
+        replacement: '$1'
+      - source_labels: [container_label_entity_type]
+        regex: '(.+)'
+        target_label: entity_type
+        replacement: '$1'
+      - source_labels: [container_label_provider]
+        regex: '(.+)'
+        target_label: provider
+        replacement: '$1'
+      - source_labels: [container_label_com_docker_compose_service]
+        regex: '(.+)'
+        target_label: service_name
+        replacement: 'infrawatch-$1'
+      - source_labels: [container_label_service_name]
+        regex: '(.+)'
         target_label: service_name
         replacement: '$1'
-      - source_labels: [name]
-        regex: '/?infrawatch-(cloud-instance-01|cloud-instance-02|dc-node-01|dc-node-02)'
-        target_label: simulation
-        replacement: 'true'
-      - source_labels: [name]
-        regex: '/?infrawatch-cloud-instance-0[12]'
-        target_label: environment
-        replacement: 'cloud'
-      - source_labels: [name]
-        regex: '/?infrawatch-cloud-instance-0[12]'
-        target_label: entity_type
-        replacement: 'cloud_instance'
-      - source_labels: [name]
-        regex: '/?infrawatch-dc-node-0[12]'
-        target_label: environment
-        replacement: 'dc'
-      - source_labels: [name]
-        regex: '/?infrawatch-dc-node-0[12]'
-        target_label: entity_type
-        replacement: 'dc_node'
-      - source_labels: [name]
-        regex: '/?infrawatch-(cloud-instance-0[12]|dc-node-0[12])'
-        target_label: source
-        replacement: 'docker-cadvisor'
-      - source_labels: [name]
-        regex: '/?infrawatch-(cloud-instance-01|cloud-instance-02|dc-node-01|dc-node-02)'
-        target_label: provider
-        replacement: 'vmware-lab'
       - source_labels: [container_label_region]
         regex: '(.+)'
         target_label: region
