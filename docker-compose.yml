@@ -99,7 +99,7 @@ services:
   # 4. Alertmanager - Alert Routing & Notification Engine
   # ----------------------------------------------------------------------------
   alertmanager:
-      image: prom/alertmanager:v0.27.0
+      image: prom/alertmanager:v0.28.1
       container_name: infrawatch-alertmanager
       restart: unless-stopped
       environment:
@@ -111,8 +111,9 @@ services:
       - -c
       - |
         set -e
+          umask 077
+          printf '%s' "$${ALERTMANAGER_WEBHOOK_TOKEN}" > /tmp/infrawatch_webhook_token
         sed \
-          -e "s|\$${ALERTMANAGER_WEBHOOK_TOKEN}|$${ALERTMANAGER_WEBHOOK_TOKEN}|g" \
           -e "s|\$${TELEGRAM_BOT_TOKEN}|$${TELEGRAM_BOT_TOKEN}|g" \
           -e "s|\$${TELEGRAM_CHAT_ID}|$${TELEGRAM_CHAT_ID}|g" \
           /etc/alertmanager/alertmanager.yml.example > /tmp/alertmanager.yml

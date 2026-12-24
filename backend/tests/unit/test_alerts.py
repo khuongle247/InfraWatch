@@ -16,6 +16,7 @@ from app.services.alert_inventory import AlertInventory
 
 URL = f"{settings.API_V1_STR}/alerts"
 GROUPS_URL = f"{URL}/groups"
+HISTORY_URL = f"{URL}/history"
 FINGERPRINT = "a1b2c3d4e5f67890"
 DETAIL_URL = f"{URL}/{FINGERPRINT}"
 NOW = datetime(2026, 12, 15, 3, tzinfo=UTC)
@@ -198,7 +199,7 @@ async def test_database_outage_is_distinct_from_unmapped_alerts(client, group_so
     assert "private database details" not in response.text
 
 
-@pytest.mark.parametrize("url", [URL, GROUPS_URL, DETAIL_URL])
+@pytest.mark.parametrize("url", [URL, GROUPS_URL, HISTORY_URL, DETAIL_URL])
 async def test_auth_when_enabled(client, source, group_source, monkeypatch, url):
     monkeypatch.setattr(settings, "AUTH_ENABLED", True)
     assert (await client.get(url)).status_code == 401
@@ -409,19 +410,54 @@ async def test_invalid_fingerprint_rejected_before_fetch(client, source, invento
     inventory.assert_not_awaited()
 
 
-async def test_detail_route_after_static_paths_and_in_swagger(client, source, group_source):
+@pytest.mark.parametrize("params", [
+    {"environment_id": "local"}, {"node_id": "host"}, {"severity": "high"}, {"status": "INHIBITED"},
+    {"fingerprint": "abc"}, {"from": "bad"}, {"from": "2026-12-23T02:00:00Z", "to": "2026-12-23T01:00:00Z"},
+    {"sort": "-severity,alertname"}, {"page": 0}, {"page_size": 101}, {"state": "FIRING"},
+])
+async def test_invalid_history_filter_rejected_before_query(client, db, source, params):
+    response = await client.get(HISTORY_URL, params=params)
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "VALIDATION_ERROR"
+    db.scalar.assert_not_awaited()
+    db.scalars.assert_not_awaited()
+    source.assert_not_awaited()
+
+
+async def test_history_database_failure(client, db, source):
+    db.scalar.side_effect = OSError("private database details")
+    response = await client.get(HISTORY_URL)
+    assert response.status_code == 503
+    assert response.json()["error"]["code"] == "DATABASE_UNAVAILABLE"
+    assert "private database details" not in response.text
+    source.assert_not_awaited()
+
+
+async def test_detail_route_after_static_paths_and_in_swagger(client, source, group_source, db):
     paths = [route.path for route in router.routes]
     for name in ("groups", "summary", "history"):
         assert paths.index(f"/alerts/{name}") < paths.index("/alerts/{fingerprint}")
     assert (await client.get(GROUPS_URL)).status_code == 200
     assert (await client.get(f"{URL}/summary")).status_code == 200
-    assert (await client.get(f"{URL}/history")).status_code == 404
+    db.scalar.return_value = 0
+    history = await client.get(HISTORY_URL)
+    assert history.status_code == 200
+    assert history.json()["data"] == []
+    assert history.json()["meta"]["pagination"]["total_pages"] == 0
     source.assert_awaited_once_with()
     group_source.assert_awaited_once_with()
 
     docs = await client.get("/docs")
     assert docs.status_code == 200 and app.openapi_url in docs.text
     schema = (await client.get(app.openapi_url)).json()
+    history_operation = schema["paths"][HISTORY_URL]["get"]
+    assert "API-025" in history_operation["summary"]
+    assert {param["name"] for param in history_operation["parameters"]} == {
+        "environment_id", "node_id", "severity", "status", "fingerprint", "from", "to",
+        "q", "sort", "page", "page_size",
+    }
+    history_model = history_operation["responses"]["200"]["content"]["application/json"]["schema"]
+    assert history_model["$ref"].endswith("/PaginatedResponse_AlertHistoryItem_")
     operation = schema["paths"][URL + "/{fingerprint}"]["get"]
     assert "API-024" in operation["summary"]
     param, = operation["parameters"]

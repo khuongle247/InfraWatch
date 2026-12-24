@@ -55,7 +55,7 @@ graph TD
 | `infrawatch-frontend` | `node:18` -> `nginx:alpine` | 80 | 3000 | Phục vụ Web Dashboard cho người dùng cuối |
 | `infrawatch-backend` | `python:3.11-slim` | 8000 | 8000 | Cung cấp REST API, chuyển đổi và tổng hợp dữ liệu PromQL |
 | `infrawatch-prometheus` | `prom/prometheus:v2.52.0` | 9090 | 9090 | Lưu trữ time-series metrics, xử lý truy vấn PromQL |
-| `infrawatch-alertmanager` | `prom/alertmanager:v0.27.0` | 9093 | 9093 | Gom nhóm cảnh báo, định tuyến thông báo Telegram |
+| `infrawatch-alertmanager` | `prom/alertmanager:v0.28.1` | 9093 | 9093 | Gom nhóm cảnh báo, gửi webhook cho backend và thông báo Telegram |
 | `infrawatch-grafana` | `grafana/grafana:10.4.2` | 3000 | 3001 | Bảng điều khiển phân tích số liệu hạ tầng chuyên sâu |
 | `infrawatch-node-exporter` | `prom/node-exporter:v1.8.1` | 9100 | 9100 | Xuất metrics phần cứng và HĐH Linux của máy chủ |
 | `infrawatch-cadvisor` | `gcr.io/cadvisor/cadvisor:v0.49.1` | 8080 | 8080 | Xuất metrics CPU, RAM, Disk, Net của Docker containers |

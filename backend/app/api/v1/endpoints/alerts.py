@@ -5,14 +5,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.dependencies import get_current_user, get_db
 from app.api.responses import paginated_response, single_response
-from app.core.exceptions import ResourceNotFoundError
 from app.integrations.alertmanager.client import AlertmanagerClient
 from app.schemas.alert import (
-    AlertDetailResponse, AlertGroupQuery, AlertGroupsResponse, AlertListQuery, AlertListResponse,
-    AlertSummaryQuery, AlertSummaryResponse, Fingerprint,
+    AlertDetailResponse, AlertGroupQuery, AlertGroupsResponse, AlertHistoryListResponse, AlertHistoryQuery,
+    AlertListQuery, AlertListResponse, AlertSummaryQuery, AlertSummaryResponse, Fingerprint,
 )
 from app.schemas.common import ErrorResponse, SingleResponse
-from app.services import alert_service
+from app.services import alert_history_service, alert_service
 
 router = APIRouter(
     prefix="/alerts",
@@ -69,10 +68,19 @@ async def alert_summary(
     return single_response(request, (summary, []))
 
 
-# Reserve the static path until API-025 replaces this handler.
-@router.get("/history", include_in_schema=False)
-async def alert_history():
-    raise ResourceNotFoundError("API lịch sử cảnh báo chưa được triển khai.")
+@router.get("/history", response_model=AlertHistoryListResponse, summary="API-025 · Lịch sử cảnh báo")
+async def alert_history(
+    request: Request,
+    query: Annotated[AlertHistoryQuery, Query()],
+    db: Annotated[AsyncSession, Depends(get_db)],
+):
+    """Lọc theo thời điểm bắt đầu trong khoảng [from, to). Tìm theo tên hoặc tóm tắt cảnh báo.
+
+    Dùng dấu phẩy để lọc nhiều giá trị hoặc sắp xếp theo nhiều trường.
+    Mặc định hiển thị đợt mới nhất trước. Thêm dấu trừ để sắp xếp giảm dần.
+    """
+    result = await alert_history_service.list_alert_history(db, query)
+    return paginated_response(request, result)
 
 
 @router.get(

@@ -36,6 +36,8 @@ from .alert import (
     AlertDetail, AlertDetailResponse, AlertGroupItem, AlertGroupsResponse, AlertItem,
     AlertListQuery, AlertListResponse, AlertSummaryResponse,
     AlertHistoryBase, AlertHistoryCreate, AlertHistoryUpdate, AlertHistoryResponse,
+    AlertHistoryItem, AlertHistoryListResponse, AlertHistoryQuery,
+    AlertmanagerWebhookAlert, AlertmanagerWebhookPayload, WebhookResponse,
 )
 from .incident import (
     IncidentBase, IncidentCreate, IncidentUpdate, IncidentResponse,

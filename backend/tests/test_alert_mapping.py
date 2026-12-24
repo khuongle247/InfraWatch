@@ -9,8 +9,8 @@ from app.integrations.alertmanager.client import AlertmanagerClient, OpenAlert
 from app.models.alert import AlertHistory
 from app.models.incident import Incident, IncidentAlert
 from app.models.infrastructure import Environment, Node, Service
-from app.schemas.alert import AlertDetailResponse, AlertGroupsResponse
-from app.services.alert_history_service import AlertmanagerAlert, record_alerts
+from app.schemas.alert import AlertDetailResponse, AlertGroupsResponse, AlertmanagerWebhookAlert
+from app.services.alert_history_service import record_alerts
 from app.services.alert_mapping import map_alert_detail, map_alert_groups, map_alerts
 
 NOW = datetime(2026, 12, 15, 1, tzinfo=UTC)
@@ -136,11 +136,13 @@ async def test_explicit_environment_must_agree_with_node(db_session, inventory):
 
 async def test_webhook_resolves_the_same_service_by_name(db_session, inventory):
     node, service, _ = inventory
-    alert = AlertmanagerAlert.model_validate({**ALERT, "status": "firing"})
+    alert = AlertmanagerWebhookAlert.model_validate({**ALERT, "status": "firing"})
     await record_alerts(db_session, [alert])
     row = await db_session.scalar(select(AlertHistory).where(AlertHistory.fingerprint == FP))
     assert row.environment_id == node.environment_id
     assert row.node_id == node.id and row.service_id == service.id
+    assert row.severity.value == "CRITICAL" and row.summary == "Probe failed"
+    assert row.labels == LABELS and row.annotations == ALERT["annotations"]
 
 
 async def test_list_filters_mapped_uuids(client, inventory, respx_mock):

@@ -69,6 +69,7 @@ async def test_migrated_catalog_matches_database_contract(db_session):
         "uq_containers_node_runtime": "(node_id, runtime_id)",
         "uq_services_env_name": "(environment_id, name) WHERE (deleted_at IS NULL)",
         "ix_alert_history_fingerprint": "(fingerprint)",
+        "uq_alert_history_occurrence": "(fingerprint, starts_at)",
         "idx_alert_history_fingerprint_status": "(fingerprint, status)",
         "idx_alert_history_env_starts_at": "(environment_id, starts_at DESC)",
         "idx_incidents_env_status_created": "(environment_id, status, created_at DESC)",
@@ -193,14 +194,14 @@ async def test_alertmanager_retry_history_and_tstop(client, db_session, seed_env
             "fingerprint": fingerprint,
             "status": state,
             "labels": {"alertname": "HighCPU", "instance": "aws-web-01", "severity": "warning"},
+            "annotations": {"summary": "High CPU usage on aws-web-01"},
             "startsAt": start.isoformat(),
             "endsAt": end.isoformat() if state == "resolved" else None,
         } for fingerprint in selected]}
 
     assert (await client.post(path, json=payload(fingerprints, "firing"))).status_code == 401
-    response = await client.post(path, json=payload(fingerprints, "firing"), headers={
-        "Authorization": f"Bearer {token}",
-    })
+    response = await client.post(path, json=payload(fingerprints, "firing"), headers=headers)
+    assert response.status_code == 200, response.text
     assert response.json() == {"status": "accepted", "processed": 2}
     incident = Incident(
         code="INC-002", environment_id=seed_environments["cloud"].id, title="CPU",
@@ -212,6 +213,7 @@ async def test_alertmanager_retry_history_and_tstop(client, db_session, seed_env
     for index, fingerprint in enumerate(fingerprints):
         response = await client.post(path, json=payload([fingerprint], "resolved"), headers=headers)
         assert response.status_code == 200, response.text
+        assert response.json() == {"status": "accepted", "processed": 1}
         await db_session.refresh(incident)
         assert incident.impact_stopped_at == (end if index == 1 else None)
     for state in ("resolved", "firing"):
