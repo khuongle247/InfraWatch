@@ -49,7 +49,12 @@ describe('monitoring inventory API service', () => {
     expect(query.get('page')).toBe('2');
     expect(query.get('page_size')).toBe('10');
     expect(options.signal).toBeUndefined();
-    expect(result.records).toEqual([{ id: 'node-uuid', node_id: 'node-01' }]);
+    expect(result.records[0]).toMatchObject({
+      id: 'node-uuid',
+      nodeId: 'node-01',
+      status: 'UNKNOWN',
+      latestMetrics: null,
+    });
   });
 
   it('does not request optional latest metrics for container inventory', async () => {
@@ -140,7 +145,47 @@ describe('monitoring inventory API service', () => {
       resource: 'services',
       id: detail.id,
       client,
-    })).resolves.toEqual({ record: detail, warnings: [] });
+    })).resolves.toMatchObject({
+      record: {
+        id: detail.id,
+        name: detail.name,
+        status: 'UNKNOWN',
+        endpointUrl: null,
+      },
+      warnings: [],
+    });
     expect(client.request).toHaveBeenCalledWith('/services/service-uuid', { signal: undefined });
+  });
+
+  it('normalizes each supported resource before returning it to dashboard consumers', async () => {
+    const client = clientWith(paginated([
+      { id: 'container-uuid', name: 'worker', status: 'running', node_id: 'node-uuid' },
+    ]));
+
+    const result = await loadMonitoringInventory({
+      resource: 'containers',
+      client,
+      baseUrl: '/api/v1',
+    });
+
+    expect(result.records).toMatchObject([{
+      id: 'container-uuid',
+      name: 'worker',
+      nodeId: 'node-uuid',
+      status: 'RUNNING',
+    }]);
+  });
+
+  it('keeps an empty API data array empty instead of substituting fixtures', async () => {
+    const client = clientWith(paginated([]));
+
+    const result = await loadMonitoringInventory({
+      resource: 'alerts',
+      client,
+      baseUrl: '/api/v1',
+    });
+
+    expect(result.records).toEqual([]);
+    expect(result.pagination.total_items).toBe(0);
   });
 });

@@ -1,5 +1,10 @@
 import { HOSTS, SERVICES } from '../data/monitoringDemo.js';
 import { API_BASE_URL, apiClient, ApiError } from './apiClient.js';
+import {
+  normalizeEnvironmentRecord,
+  normalizeNodeRecord,
+  normalizeServiceRecord,
+} from '../utils/dashboardData.js';
 
 const PAGE_SIZE = 100;
 const ENVIRONMENT_KINDS = ['local', 'cloud', 'dc'];
@@ -51,13 +56,6 @@ function hasValue(value) {
   return typeof value === 'string' && value.trim().length > 0;
 }
 
-function normalizeNodeStatus(status) {
-  const normalized = String(status ?? '').toUpperCase();
-  if (normalized === 'UP') return 'UP';
-  if (normalized === 'DOWN') return 'DOWN';
-  return 'UNKNOWN';
-}
-
 export function getEnvironmentKind(environment, nodes = []) {
   if (environment.type === 'CLOUD') return 'cloud';
 
@@ -84,7 +82,7 @@ export function getEnvironmentKind(environment, nodes = []) {
 export function getEnvironmentStatus(nodes) {
   if (!nodes.length) return 'UNKNOWN';
   const counts = nodes.reduce((result, node) => {
-    const status = normalizeNodeStatus(node.status);
+    const status = ['UP', 'DOWN', 'UNKNOWN'].includes(node.status) ? node.status : 'UNKNOWN';
     result[status] += 1;
     return result;
   }, { UP: 0, DOWN: 0, UNKNOWN: 0 });
@@ -131,45 +129,59 @@ export function normalizeEnvironmentInventory({
   groupingsByEnvironmentId = {},
   warningsByEnvironmentId = {},
 }) {
-  return environments.map((summary) => {
-    const detail = detailsById[summary.id] ?? summary;
+  const summaries = Array.isArray(environments) ? environments.filter(isRecord) : [];
+  return summaries.map((summary) => {
+    const normalizedSummary = normalizeEnvironmentRecord(summary);
+    const summaryId = normalizedSummary.id;
+    const detail = normalizeEnvironmentRecord({
+      ...summary,
+      ...(detailsById[summaryId] ?? {}),
+    });
     const metadata = asMetadata(detail.metadata);
-    const records = nodesByEnvironmentId[summary.id] ?? [];
+    const records = Array.isArray(nodesByEnvironmentId[summaryId])
+      ? nodesByEnvironmentId[summaryId].filter(isRecord)
+      : [];
     const paths = groupingPaths(groupingsByEnvironmentId[summary.id]);
     const nodes = records.map((record) => {
-      const full = detailsByNodeId[record.id] ?? record;
+      const normalizedRecord = normalizeNodeRecord(record);
+      const full = normalizeNodeRecord({
+        ...record,
+        ...(detailsByNodeId[record.id] ?? {}),
+      });
       const nodeMetadata = asMetadata(full.metadata);
       const grouping = paths.get(record.id) ?? {};
       return {
-        id: record.id,
-        nodeId: record.node_id ?? record.hostname ?? record.id,
-        hostname: record.hostname ?? record.node_id ?? 'Unnamed node',
-        status: normalizeNodeStatus(record.status),
-        environmentId: summary.id,
-        provider: record.provider ?? grouping.parent ?? metadata.provider ?? null,
-        region: record.region ?? (grouping.leaf && groupingsByEnvironmentId[summary.id]?.group_by === 'provider_region'
+        id: normalizedRecord.id,
+        nodeId: normalizedRecord.nodeId ?? normalizedRecord.hostname ?? normalizedRecord.id,
+        hostname: normalizedRecord.hostname ?? normalizedRecord.nodeId ?? 'Unnamed node',
+        status: normalizedRecord.status,
+        environmentId: summaryId,
+        provider: normalizedRecord.provider ?? grouping.parent ?? metadata.provider ?? null,
+        region: normalizedRecord.region ?? (grouping.leaf && groupingsByEnvironmentId[summaryId]?.group_by === 'provider_region'
           ? grouping.leaf
           : null) ?? metadata.region ?? null,
-        zone: nodeMetadata.zone ?? record.zone ?? metadata.zone ?? null,
-        site: record.dc ?? metadata.dc ?? metadata.site ?? grouping.parent ?? null,
-        room: nodeMetadata.room ?? record.room ?? metadata.room ?? null,
-        rack: record.rack ?? (groupingsByEnvironmentId[summary.id]?.group_by === 'dc_rack'
+        zone: nodeMetadata.zone ?? metadata.zone ?? null,
+        site: normalizedRecord.dc ?? metadata.dc ?? metadata.site ?? grouping.parent ?? null,
+        room: nodeMetadata.room ?? metadata.room ?? null,
+        rack: normalizedRecord.rack ?? (groupingsByEnvironmentId[summaryId]?.group_by === 'dc_rack'
           ? grouping.leaf
           : null) ?? nodeMetadata.rack ?? null,
-        ipAddress: record.ip_address ?? null,
-        osInfo: full.os_info ?? nodeMetadata.os_info ?? null,
-        lastSeenAt: record.last_seen_at ?? null,
-        services: servicesByNodeId[record.id] ?? [],
+        ipAddress: normalizedRecord.ipAddress,
+        osInfo: full.osInfo ?? null,
+        lastSeenAt: normalizedRecord.lastSeenAt,
+        services: (Array.isArray(servicesByNodeId[record.id]) ? servicesByNodeId[record.id] : [])
+          .filter(isRecord)
+          .map(normalizeServiceRecord),
       };
     });
     const kind = getEnvironmentKind({ ...detail, metadata }, nodes);
 
     return {
-      id: summary.id,
-      name: detail.name ?? summary.name ?? 'Unnamed environment',
-      type: detail.type ?? summary.type ?? 'UNKNOWN',
+      id: summaryId,
+      name: detail.name ?? normalizedSummary.name,
+      type: detail.type ?? normalizedSummary.type,
       kind,
-      description: detail.description ?? summary.description ?? '',
+      description: detail.description ?? normalizedSummary.description ?? '',
       metadata,
       nodes,
       nodeCounts: {
@@ -179,7 +191,7 @@ export function normalizeEnvironmentInventory({
         unknown: nodes.filter((node) => node.status === 'UNKNOWN').length,
       },
       status: getEnvironmentStatus(nodes),
-      warnings: warningsByEnvironmentId[summary.id] ?? [],
+      warnings: Array.isArray(warningsByEnvironmentId[summaryId]) ? warningsByEnvironmentId[summaryId] : [],
       isDemo: false,
     };
   });
@@ -216,7 +228,7 @@ function buildDemoEnvironments() {
       id: host.id,
       nodeId: host.node_id,
       hostname: host.id,
-      status: normalizeNodeStatus(host.state),
+      status: normalizeNodeRecord({ status: host.state }).status,
       environmentId: configuration.id,
       provider: host.provider ?? null,
       region: host.region ?? null,

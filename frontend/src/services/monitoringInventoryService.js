@@ -1,5 +1,6 @@
 import { API_BASE_URL, apiClient, ApiError } from './apiClient.js';
 import { resolveMonitoringEnvironmentId } from './monitoringOverviewService.js';
+import { normalizeMonitoringRecord } from '../utils/dashboardData.js';
 
 const RESOURCES = {
   nodes: {
@@ -130,7 +131,7 @@ export async function loadMonitoringInventory({
   const warnings = [];
   appendWarnings(warnings, response, endpoint);
   return {
-    records: response.data,
+    records: response.data.map((record) => normalizeMonitoringRecord(resource, record)),
     pagination,
     warnings,
   };
@@ -152,7 +153,7 @@ export async function loadMonitoringResourceDetail({
   }
   const warnings = [];
   appendWarnings(warnings, response, endpoint);
-  return { record: response.data, warnings };
+  return { record: normalizeMonitoringRecord(resource, response.data), warnings };
 }
 
 export function getMonitoringResourceConfig(resource) {

@@ -9,10 +9,10 @@ vi.mock('../../hooks/useMonitoringInventory.js', () => ({
   default: vi.fn(),
 }));
 
-function renderPage(environment = 'all') {
+function renderPage(environment = 'all', resource = 'nodes') {
   return renderToStaticMarkup(
     <EnvironmentFilterProvider initialEnvironment={environment}>
-      <ApiInventoryView resource="nodes" environment={environment} />
+      <ApiInventoryView resource={resource} environment={environment} />
     </EnvironmentFilterProvider>,
   );
 }
@@ -25,13 +25,14 @@ describe('API inventory screen', () => {
       data: {
         records: [{
           id: 'node-uuid',
-          node_id: 'node-app-01',
+          nodeId: 'node-app-01',
           hostname: 'app-01',
-          ip_address: '192.0.2.10',
+          ipAddress: '192.0.2.10',
           status: 'UP',
-          latest_metrics: {
+          latestMetrics: {
             cpu_usage_percent: 36.5,
             memory_usage_percent: null,
+            collectedAt: null,
           },
         }],
         pagination: { page: 1, page_size: 20, total_items: 1, total_pages: 1 },
@@ -56,6 +57,35 @@ describe('API inventory screen', () => {
     expect(markup).toContain('Memory metric is unavailable.');
     expect(markup).toContain('36.5%');
     expect(markup).not.toContain('DEMO / MOCK DATA');
+  });
+
+  it('renders normalized container fields and its nested node relationship', () => {
+    vi.mocked(useMonitoringInventory).mockReturnValue({
+      status: 'success',
+      configured: true,
+      data: {
+        records: [{
+          id: 'container-uuid',
+          name: 'worker-a',
+          image: 'registry.example/worker:v1',
+          nodeId: 'node-uuid',
+          node: { nodeId: 'node-a', hostname: 'node-a' },
+          status: 'RUNNING',
+          latestMetrics: null,
+        }],
+        pagination: { page: 1, page_size: 20, total_items: 1, total_pages: 1 },
+        warnings: [],
+      },
+      error: null,
+      reload: vi.fn(),
+    });
+
+    const markup = renderPage('all', 'containers');
+
+    expect(markup).toContain('worker-a');
+    expect(markup).toContain('registry.example/worker:v1');
+    expect(markup).toContain('node-a');
+    expect(markup).toContain('RUNNING');
   });
 
   it('renders API failures explicitly rather than hiding them with demo inventory', () => {
