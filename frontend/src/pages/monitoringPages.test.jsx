@@ -27,13 +27,13 @@ describe('monitoring screen prototypes', () => {
     expect(markup).toContain('href="#/containers"');
   });
 
-  it('renders the service catalog, selected details, and route link', () => {
+  it('renders the service dashboard route without demo service records', () => {
     const markup = renderWithEnvironment(Services);
 
-    expect(markup).toContain('DEMO / MOCK DATA');
     expect(markup).toContain('Giám sát <span>dịch vụ</span>');
-    expect(markup).toContain('Prometheus');
     expect(markup).toContain('href="#/services"');
+    expect(markup).not.toContain('DEMO / MOCK DATA');
+    expect(markup).not.toContain('Prometheus');
   });
 
   it('renders the alert event list, selected details, and route link', () => {
@@ -62,7 +62,7 @@ describe('monitoring screen prototypes', () => {
     expect(hostMarkup).not.toContain('lab-core-01');
     expect(containerMarkup).toContain('infrawatch-alertmanager');
     expect(containerMarkup).not.toContain('infrawatch-prometheus');
-    expect(serviceMarkup).toContain('Alertmanager');
+    expect(serviceMarkup).not.toContain('DEMO / MOCK DATA');
     expect(serviceMarkup).not.toContain('Grafana');
     expect(alertMarkup).toContain('Container restart count tăng');
     expect(alertMarkup).not.toContain('Exporter scrape được phục hồi');

@@ -29,6 +29,8 @@ export default function useMonitoringInventory(resource, {
   query = '',
   status = 'all',
   severity = 'all',
+  protocol = 'all',
+  sort = null,
   page = 1,
   pageSize = 20,
 } = {}) {
@@ -52,6 +54,8 @@ export default function useMonitoringInventory(resource, {
       query,
       status,
       severity,
+      protocol,
+      sort,
       page,
       pageSize,
       signal: controller.signal,
@@ -63,7 +67,7 @@ export default function useMonitoringInventory(resource, {
       });
 
     return () => controller.abort();
-  }, [configured, resource, environment, query, status, severity, page, pageSize, revision]);
+  }, [configured, resource, environment, query, status, severity, protocol, sort, page, pageSize, revision]);
 
   const reload = useCallback(() => setRevision((value) => value + 1), []);
   return { ...state, configured, reload };
