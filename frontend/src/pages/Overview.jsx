@@ -103,20 +103,20 @@ export default function Overview() {
     `${host.id} ${host.node_id} ${host.ip} ${host.role} ${host.site} ${host.state}`.toLowerCase().includes(query)
   ));
   const apiHosts = (nodeInventoryState.data?.records ?? []).map((host) => ({
-    id: host.hostname ?? host.node_id ?? host.id,
-    node_id: host.node_id,
-    ip: host.ip_address,
-    cpu: host.latest_metrics?.cpu_usage_percent ?? null,
-    memory: host.latest_metrics?.memory_usage_percent ?? null,
+    id: host.hostname ?? host.nodeId ?? host.id,
+    node_id: host.nodeId,
+    ip: host.ipAddress,
+    cpu: host.latestMetrics?.cpu_usage_percent ?? null,
+    memory: host.latestMetrics?.memory_usage_percent ?? null,
     state: host.status,
   }));
   const apiAlerts = (alertInventoryState.data?.records ?? []).map((alert) => ({
-    id: alert.fingerprint,
-    title: alert.alertname,
-    host: alert.instance,
-    severity: alert.severity ?? 'UNKNOWN',
+    id: alert.id,
+    title: alert.name,
+    host: alert.source,
+    severity: alert.severity,
     state: alert.state,
-    when: alert.starts_at ?? '—',
+    when: alert.startsAt ?? '—',
   }));
   const visibleHosts = apiConfigured ? apiHosts : filteredHosts;
   const visibleAlerts = apiConfigured ? apiAlerts : environmentAlerts;

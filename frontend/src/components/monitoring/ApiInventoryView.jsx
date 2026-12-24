@@ -19,36 +19,37 @@ const RESOURCE_LABELS = {
 
 function fieldsFor(resource, record) {
   if (resource === 'nodes') return [
-    ['Node', record.hostname ?? record.node_id],
-    ['Node ID', record.node_id],
-    ['IP address', record.ip_address],
+    ['Node', record.hostname ?? record.nodeId],
+    ['Node ID', record.nodeId],
+    ['IP address', record.ipAddress],
     ['Provider / Region', [record.provider, record.region].filter(Boolean).join(' · ')],
     ['DC / Rack', [record.dc, record.rack].filter(Boolean).join(' · ')],
-    ['CPU', record.latest_metrics?.cpu_usage_percent == null ? null : `${record.latest_metrics.cpu_usage_percent}%`],
-    ['Memory', record.latest_metrics?.memory_usage_percent == null ? null : `${record.latest_metrics.memory_usage_percent}%`],
+    ['CPU', record.latestMetrics?.cpu_usage_percent == null ? null : `${record.latestMetrics.cpu_usage_percent}%`],
+    ['Memory', record.latestMetrics?.memory_usage_percent == null ? null : `${record.latestMetrics.memory_usage_percent}%`],
   ];
   if (resource === 'containers') return [
     ['Name', record.name],
     ['Image', record.image],
-    ['Runtime ID', record.runtime_id],
-    ['Node UUID', record.node_id],
-    ['CPU', record.latest_metrics?.cpu_usage_percent == null ? null : `${record.latest_metrics.cpu_usage_percent}%`],
-    ['Memory', record.latest_metrics?.memory_usage_bytes == null ? null : `${record.latest_metrics.memory_usage_bytes} bytes`],
+    ['Runtime ID', record.runtimeId],
+    ['Node UUID', record.nodeId],
+    ['Node', record.node?.hostname ?? record.node?.nodeId],
+    ['CPU', record.latestMetrics?.cpu_usage_percent == null ? null : `${record.latestMetrics.cpu_usage_percent}%`],
+    ['Memory', record.latestMetrics?.memory_usage_bytes == null ? null : `${record.latestMetrics.memory_usage_bytes} bytes`],
   ];
   if (resource === 'services') return [
     ['Name', record.name],
     ['Protocol', record.protocol],
-    ['Endpoint', record.endpoint_url],
+    ['Endpoint', record.endpointUrl],
     ['Description', record.description],
-    ['Open alerts', record.open_alert_count],
+    ['Open alerts', record.openAlertCount],
   ];
   return [
-    ['Alert', record.alertname],
-    ['Instance', record.instance],
+    ['Alert', record.name],
+    ['Instance', record.source],
     ['Severity', record.severity],
     ['State', record.state],
     ['Summary', record.summary],
-    ['Starts at', record.starts_at],
+    ['Starts at', record.startsAt],
     ['Fingerprint', record.fingerprint],
   ];
 }
@@ -166,19 +167,25 @@ export default function ApiInventoryView({ resource, environment, onRefresh }) {
                 </div>
               </div>
               <div className="iw-entity-list">
-                {records.map((record) => {
+                {records.map((record, index) => {
                   const key = recordId(resource, record);
-                  const name = record.hostname ?? record.node_id ?? record.name ?? record.alertname ?? key;
+                  const name = record.name ?? record.hostname ?? record.nodeId ?? key ?? 'Unnamed record';
+                  const secondary = record.nodeId
+                    ?? record.source
+                    ?? record.endpointUrl
+                    ?? record.image
+                    ?? record.id
+                    ?? 'Metadata not supplied';
                   return (
                     <button
                       type="button"
                       className={`iw-entity-row ${key === selectedKey ? 'is-selected' : ''}`}
-                      key={key}
+                      key={key ?? `${resource}-${index}`}
                       onClick={() => setSelectedId(key)}
                       aria-pressed={key === selectedKey}
                     >
                       <span className="iw-entity-row-icon"><Icon name={resource === 'alerts' ? 'bell' : resource === 'services' ? 'activity' : resource === 'containers' ? 'box' : 'server'} size={18} /></span>
-                      <span className="iw-entity-row-main"><strong>{name}</strong><small>{record.node_id ?? record.instance ?? record.endpoint_url ?? record.image ?? key}</small></span>
+                      <span className="iw-entity-row-main"><strong>{name}</strong><small>{secondary}</small></span>
                       <StatusBadge state={record.severity ?? record.status ?? record.state ?? 'UNKNOWN'} />
                       <span className="iw-entity-row-chevron"><Icon name="chevron" size={16} /></span>
                     </button>
