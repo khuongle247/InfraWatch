@@ -106,6 +106,14 @@ describe('dashboard data normalization', () => {
       open_alert_count: null,
       nodes: [{ id: 'node-uuid', node_id: 'edge-01', status: 'UP' }],
       containers: [],
+      alerts: [{
+        id: 'alert-uuid',
+        fingerprint: 'alert-fingerprint',
+        alertname: 'EndpointUnavailable',
+        severity: 'critical',
+        status: 'firing',
+        starts_at: '2026-12-24T05:00:00Z',
+      }],
     })).toMatchObject({
       id: 'service-uuid',
       name: 'Inventory API',
@@ -116,6 +124,13 @@ describe('dashboard data normalization', () => {
       openAlertCount: null,
       nodes: [{ id: 'node-uuid', nodeId: 'edge-01', status: 'UP' }],
       containers: [],
+      alerts: [{
+        id: 'alert-fingerprint',
+        name: 'EndpointUnavailable',
+        severity: 'CRITICAL',
+        state: 'FIRING',
+        startsAt: '2026-12-24T05:00:00.000Z',
+      }],
     });
   });
 

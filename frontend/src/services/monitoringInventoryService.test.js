@@ -90,6 +90,41 @@ describe('monitoring inventory API service', () => {
     expect(query.get('q')).toBe('memory');
   });
 
+  it('uses the service API sort and protocol filters without changing the environment scope', async () => {
+    const client = clientWith(paginated([]));
+
+    await loadMonitoringInventory({
+      resource: 'services',
+      client,
+      baseUrl: '/api/v1',
+      query: 'billing',
+      status: 'UNKNOWN',
+      protocol: 'HTTPS',
+      sort: 'created_at',
+      page: 2,
+      pageSize: 10,
+    });
+
+    const query = new URLSearchParams(client.request.mock.calls[0][0].split('?')[1]);
+    expect(query.get('q')).toBe('billing');
+    expect(query.get('status')).toBe('UNKNOWN');
+    expect(query.get('protocol')).toBe('HTTPS');
+    expect(query.get('sort')).toBe('created_at');
+    expect(query.get('page')).toBe('2');
+    expect(query.get('page_size')).toBe('10');
+  });
+
+  it('rejects unsupported service protocol and sort values before making a request', async () => {
+    const client = clientWith(paginated([]));
+    const options = { resource: 'services', client, baseUrl: '/api/v1' };
+
+    await expect(loadMonitoringInventory({ ...options, protocol: 'FTP' }))
+      .rejects.toThrow('Unsupported services protocol "FTP".');
+    await expect(loadMonitoringInventory({ ...options, sort: '-created_at' }))
+      .rejects.toThrow('Unsupported services sort "-created_at".');
+    expect(client.request).not.toHaveBeenCalled();
+  });
+
   it('resolves a UI environment category to the matching Backend environment UUID', async () => {
     const client = {
       request: vi.fn(async (endpoint) => {
