@@ -1,6 +1,6 @@
 import os
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any
 import httpx
 import pytest
@@ -433,6 +433,219 @@ def test_api_24_alert_detail_and_alerts_negative_validation(
 
 
 @pytest.mark.api
+def test_api_25_alert_history_list_filters_and_validation(
+    backend_client: httpx.Client,
+):
+    """API-025 / TC-API-05 / TC-API-06: Kiểm tra GET /api/v1/alerts/history, filter, sort và lỗi 422."""
+    res = backend_client.get(ALERTS_HISTORY_PATH, params={"page_size": 20})
+    _skip_if_route_unimplemented(res, f"GET {ALERTS_HISTORY_PATH}")
+    assert res.status_code == 200, (
+        f"GET {ALERTS_HISTORY_PATH} thất bại ({res.status_code}): {res.text}"
+    )
+
+    request_id_header = res.headers.get("X-Request-ID", "").strip()
+    assert request_id_header, "Thiếu header X-Request-ID trong response /alerts/history"
+
+    body = res.json()
+    meta = body.get("meta")
+    assert isinstance(meta, dict), f"Thiếu meta trong response: {body}"
+    assert meta.get("request_id") == request_id_header, (
+        f"meta.request_id ({meta.get('request_id')}) không khớp X-Request-ID ({request_id_header})"
+    )
+    pagination = meta.get("pagination")
+    assert isinstance(pagination, dict), f"Thiếu meta.pagination: {meta}"
+    for field in ("page", "page_size", "total_items", "total_pages"):
+        assert isinstance(pagination.get(field), int), (
+            f"pagination.{field} phải là int: {pagination}"
+        )
+
+    items = body.get("data")
+    assert isinstance(items, list), (
+        f"Response phải chứa danh sách trong 'data': {body}"
+    )
+
+    required_fields = (
+        "id",
+        "fingerprint",
+        "alertname",
+        "severity",
+        "status",
+        "environment_id",
+        "node_id",
+        "service_id",
+        "instance",
+        "summary",
+        "description",
+        "labels",
+        "annotations",
+        "starts_at",
+        "ends_at",
+        "created_at",
+    )
+    for item in items:
+        for field in required_fields:
+            assert field in item, f"Thiếu trường '{field}' trong AlertHistoryItem: {item}"
+        assert isinstance(item["fingerprint"], str) and len(item["fingerprint"]) == 16
+        assert item["severity"] in {"CRITICAL", "WARNING", "INFO"}, (
+            f"Severity không hợp lệ: {item['severity']}"
+        )
+        assert item["status"] in {"FIRING", "RESOLVED"}, (
+            f"Status không hợp lệ: {item['status']}"
+        )
+        assert isinstance(item["labels"], dict)
+        assert isinstance(item["annotations"], dict)
+        assert isinstance(item["starts_at"], str) and item["starts_at"].endswith("Z")
+        assert isinstance(item["created_at"], str) and item["created_at"].endswith("Z")
+        if item["status"] == "FIRING":
+            assert item["ends_at"] is None, (
+                f"Bản ghi FIRING phải có ends_at=None: {item}"
+            )
+        else:
+            assert isinstance(item["ends_at"], str) and item["ends_at"].endswith("Z"), (
+                f"Bản ghi RESOLVED phải có ends_at chuẩn UTC 'Z': {item}"
+            )
+
+    # Kiểm tra các bộ lọc hợp lệ (chấp nhận danh sách rỗng khi bảng alert_history chưa có dữ liệu)
+    valid_filter_cases = [
+        {
+            "status": "FIRING,RESOLVED",
+            "severity": "CRITICAL,WARNING",
+            "q": "CPU",
+            "sort": "-severity,-starts_at",
+            "page": 1,
+            "page_size": 10,
+        },
+        {"status": "RESOLVED", "sort": "ends_at", "page": 1, "page_size": 5},
+        {
+            "from": "2026-01-01T00:00:00Z",
+            "to": "2026-12-31T23:59:59Z",
+            "sort": "-starts_at",
+        },
+        {"fingerprint": "000000000000dead"},
+    ]
+    for params in valid_filter_cases:
+        filtered = backend_client.get(ALERTS_HISTORY_PATH, params=params)
+        _assert_no_traceback(filtered)
+        assert filtered.status_code == 200, (
+            f"GET {ALERTS_HISTORY_PATH} params={params} thất bại "
+            f"({filtered.status_code}): {filtered.text}"
+        )
+        assert isinstance(filtered.json().get("data"), list)
+
+    # Kiểm tra negative validation 422 (lưu ý AlertHistoryQuery dùng extra="forbid" và dùng q thay vì alertname)
+    invalid_cases = [
+        {"status": "INHIBITED"},
+        {"severity": "INVALID"},
+        {"fingerprint": "not-16-hex"},
+        {"environment_id": "not-a-uuid"},
+        {"node_id": "not-a-uuid"},
+        {"sort": "-alertname"},
+        {"from": "2026-12-24T12:00:00Z", "to": "2026-12-24T11:00:00Z"},
+        {"from": "not-a-timestamp"},
+        {"page": 0},
+        {"page_size": 101},
+        {"alertname": "NodeDown"},
+        {"unknown_param": "1"},
+    ]
+    for params in invalid_cases:
+        bad_res = backend_client.get(ALERTS_HISTORY_PATH, params=params)
+        _assert_no_traceback(bad_res)
+        assert bad_res.status_code == 422, (
+            f"Kỳ vọng 422 cho GET {ALERTS_HISTORY_PATH} params={params}, "
+            f"nhận {bad_res.status_code}: {bad_res.text}"
+        )
+        assert bad_res.json().get("error", {}).get("code") == "VALIDATION_ERROR"
+
+
+@pytest.mark.api
+def test_api_26_webhook_ingests_alert_history_idempotently(
+    backend_client: httpx.Client,
+):
+    """API-026 / TC-API-05 / TC-INC-01 / TC-INC-03 / TC-INC-04: Webhook firing trùng & resolved không mở lại."""
+    fingerprint = _new_test_fingerprint()
+    starts_dt = datetime.now(timezone.utc).replace(microsecond=0) - timedelta(seconds=30)
+    ends_dt = starts_dt + timedelta(seconds=15)
+    starts_at = starts_dt.strftime("%Y-%m-%dT%H:%M:%SZ")
+    ends_at = ends_dt.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+    firing_payload = _build_alertmanager_v4_payload(
+        fingerprint=fingerprint, status="firing", starts_at=starts_at
+    )
+    resolved_payload = _build_alertmanager_v4_payload(
+        fingerprint=fingerprint, status="resolved", starts_at=starts_at, ends_at=ends_at
+    )
+    ingested = False
+    resolved_sent = False
+
+    try:
+        res_first = _send_webhook_or_skip(backend_client, firing_payload)
+        ingested = True
+        assert res_first.status_code in (200, 202), res_first.text
+        assert res_first.json() == {"status": "accepted", "processed": 1}
+
+        # Gửi lặp firing cùng (fingerprint, startsAt) -> ON CONFLICT DO NOTHING
+        res_dup = _send_webhook_or_skip(backend_client, firing_payload)
+        assert res_dup.status_code in (200, 202), res_dup.text
+        assert res_dup.json() == {"status": "accepted", "processed": 1}
+
+        hist_firing = backend_client.get(
+            ALERTS_HISTORY_PATH, params={"fingerprint": fingerprint}
+        )
+        _skip_if_route_unimplemented(hist_firing, f"GET {ALERTS_HISTORY_PATH}")
+        assert hist_firing.status_code == 200, hist_firing.text
+        items_firing = hist_firing.json().get("data") or []
+        assert len(items_firing) == 1, (
+            f"Phát hiện bản ghi trùng trong alert_history cho {fingerprint}: {items_firing}"
+        )
+        record = items_firing[0]
+        original_id = record["id"]
+        assert record["status"] == "FIRING"
+        assert record["severity"] == "CRITICAL"
+        assert record["starts_at"] == starts_at
+        assert record["ends_at"] is None
+
+        # Gửi resolved -> cập nhật đúng bản ghi cũ sang RESOLVED (giữ nguyên UUID)
+        res_resolved = _send_webhook_or_skip(backend_client, resolved_payload)
+        resolved_sent = True
+        assert res_resolved.status_code in (200, 202), res_resolved.text
+        assert res_resolved.json() == {"status": "accepted", "processed": 1}
+
+        hist_resolved = backend_client.get(
+            ALERTS_HISTORY_PATH, params={"fingerprint": fingerprint}
+        )
+        assert hist_resolved.status_code == 200, hist_resolved.text
+        items_resolved = hist_resolved.json().get("data") or []
+        assert len(items_resolved) == 1, items_resolved
+        resolved_record = items_resolved[0]
+        assert resolved_record["id"] == original_id
+        assert resolved_record["status"] == "RESOLVED"
+        assert resolved_record["starts_at"] == starts_at
+        assert resolved_record["ends_at"] == ends_at
+
+        # Gửi lại firing cùng (fingerprint, startsAt) -> tuyệt đối không mở lại FIRING
+        res_replay = _send_webhook_or_skip(backend_client, firing_payload)
+        assert res_replay.status_code in (200, 202), res_replay.text
+        hist_after_replay = backend_client.get(
+            ALERTS_HISTORY_PATH, params={"fingerprint": fingerprint}
+        )
+        assert hist_after_replay.status_code == 200, hist_after_replay.text
+        items_after_replay = hist_after_replay.json().get("data") or []
+        assert len(items_after_replay) == 1, items_after_replay
+        replayed_record = items_after_replay[0]
+        assert replayed_record["id"] == original_id
+        assert replayed_record["status"] == "RESOLVED"
+        assert replayed_record["ends_at"] == ends_at
+    finally:
+        if ingested and not resolved_sent:
+            try:
+                backend_client.post(
+                    WEBHOOK_PATH, json=resolved_payload, headers=_webhook_headers()
+                )
+            except Exception:
+                pass
+
+
+@pytest.mark.api
 def test_alertmanager_webhook_creates_and_deduplicates_incident(
     backend_client: httpx.Client,
 ):
@@ -635,19 +848,54 @@ def test_incidents_negative_validation(backend_client: httpx.Client):
 
 @pytest.mark.api
 def test_webhook_negative_validation(backend_client: httpx.Client):
-    """TC-API-05, TC-INC-01: Kiểm tra POST /webhooks/alertmanager trả 400/422 với payload sai (tách khỏi /incidents)."""
-    bad_webhook_res = backend_client.post(
-        WEBHOOK_PATH,
-        json={"invalid_field": "missing_alerts_list"},
-        headers=_webhook_headers(),
+    """TC-API-05, TC-INC-01: Kiểm tra POST /webhooks/alertmanager từ chối 401 (auth) & 422 (payload sai)."""
+    sample_payload = _build_alertmanager_v4_payload(
+        fingerprint=_new_test_fingerprint(), status="firing"
     )
-    _skip_if_route_unimplemented(bad_webhook_res, f"POST {WEBHOOK_PATH}")
-    if bad_webhook_res.status_code == 401:
-        pytest.skip(
-            "Blocked: POST /api/v1/webhooks/alertmanager trả HTTP 401 UNAUTHORIZED — "
-            "cần cấu hình WEBHOOK_TOKEN khớp với ALERTMANAGER_WEBHOOK_TOKEN trên Backend."
+
+    # 1. Thiếu X-Webhook-Token hoặc dùng Authorization: Bearer -> bắt buộc trả 401 UNAUTHORIZED
+    for auth_headers in ({}, {"Authorization": "Bearer dummy"}):
+        unauth_res = backend_client.post(
+            WEBHOOK_PATH, json=sample_payload, headers=auth_headers
         )
-    _assert_no_traceback(bad_webhook_res)
-    assert bad_webhook_res.status_code in (400, 422), (
-        f"Webhook payload sai phải trả 400/422 thay vì {bad_webhook_res.status_code}: {bad_webhook_res.text}"
+        _skip_if_route_unimplemented(unauth_res, f"POST {WEBHOOK_PATH}")
+        _assert_no_traceback(unauth_res)
+        assert unauth_res.status_code == 401, (
+            f"Kỳ vọng 401 với headers={auth_headers}, nhận {unauth_res.status_code}: {unauth_res.text}"
+        )
+        assert unauth_res.json().get("error", {}).get("code") == "UNAUTHORIZED"
+
+    # 2. Payload sai với X-Webhook-Token (tự skip nếu WEBHOOK_TOKEN chưa cấu hình khớp Backend)
+    now_dt = datetime.now(timezone.utc).replace(microsecond=0)
+    bad_fingerprint_payload = _build_alertmanager_v4_payload(
+        fingerprint="not-16-hex", status="firing"
     )
+    bad_ends_at_payload = _build_alertmanager_v4_payload(
+        fingerprint=_new_test_fingerprint(),
+        status="resolved",
+        starts_at=now_dt.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        ends_at=(now_dt - timedelta(seconds=60)).strftime("%Y-%m-%dT%H:%M:%SZ"),
+    )
+    invalid_payloads = [
+        {"invalid_field": "missing_alerts_list"},
+        {"alerts": []},
+        bad_fingerprint_payload,
+        bad_ends_at_payload,
+    ]
+    for bad_payload in invalid_payloads:
+        bad_webhook_res = backend_client.post(
+            WEBHOOK_PATH,
+            json=bad_payload,
+            headers=_webhook_headers(),
+        )
+        _skip_if_route_unimplemented(bad_webhook_res, f"POST {WEBHOOK_PATH}")
+        if bad_webhook_res.status_code == 401:
+            pytest.skip(
+                "Blocked: POST /api/v1/webhooks/alertmanager trả HTTP 401 UNAUTHORIZED — "
+                "cần cấu hình WEBHOOK_TOKEN khớp với ALERTMANAGER_WEBHOOK_TOKEN trên Backend."
+            )
+        _assert_no_traceback(bad_webhook_res)
+        assert bad_webhook_res.status_code == 422, (
+            f"Webhook payload sai phải trả 422 thay vì {bad_webhook_res.status_code}: {bad_webhook_res.text}"
+        )
+        assert bad_webhook_res.json().get("error", {}).get("code") == "VALIDATION_ERROR"
