@@ -170,22 +170,73 @@ tra theo UUID, tên trong cùng môi trường hoặc liên kết duy nhất c�
 khi thiếu cả hai nhãn dịch vụ. Chỉ lấy liên kết mới nhất tới incident còn
 mở cùng môi trường và fingerprint. UUID chưa xác định được giữ là `null`.
 
+### Tra cứu lịch sử cảnh báo
+
+API-025 (`GET /api/v1/alerts/history`) đọc bảng `alert_history` trong PostgreSQL.
+Mỗi đợt là một phần tử trong `data`. Trường `meta.pagination` chứa `page`,
+`page_size`, `total_items` và `total_pages` sau khi áp dụng bộ lọc.
+
+- Lọc theo `environment_id`, `node_id` (UUID), `severity`, `status` hoặc `fingerprint`.
+  Dùng dấu phẩy để chọn nhiều giá trị trên cùng trường. Các trường khác nhau
+  phải đồng thời thỏa điều kiện.
+- `from` và `to` giới hạn `starts_at` trong khoảng `[from, to)`. Có thể chỉ truyền
+  một mốc. Dùng ISO 8601 có múi giờ, ví dụ `2026-12-23T02:00:00Z`.
+- `q` tìm chuỗi con trong `alertname` hoặc `summary`, không phân biệt hoa thường.
+- `sort` mặc định là `-starts_at`. Có thể kết hợp `starts_at`, `ends_at` và
+  `severity`. Với `-severity`, thứ tự là `CRITICAL`, `WARNING`, `INFO`.
+  Khi sắp xếp theo `ends_at`, giá trị `NULL` nằm cuối.
+- `page` bắt đầu từ 1. `page_size` mặc định 20, tối đa 100.
+
+```http
+GET /api/v1/alerts/history?severity=WARNING&q=HighNodeCPU
+GET /api/v1/alerts/history?status=RESOLVED&sort=-ends_at&page=1&page_size=10
+```
+
 ### Webhook Alertmanager
 
-Đặt `ALERTMANAGER_WEBHOOK_TOKEN` cho backend. Webhook nhận token shared secret
-qua `X-Webhook-Token` hoặc `Authorization: Bearer <token>`. Khi định tuyến
-Alertmanager tới backend trong Compose, thêm cấu hình sau vào receiver cần ghi
-lịch sử. Mount file token vào Alertmanager với quyền đọc, dùng cùng token với backend.
+API-026 (`POST /api/v1/webhooks/alertmanager`) chỉ xác thực bằng shared secret
+trong header `X-Webhook-Token`. JWT người dùng không được dùng cho webhook.
+Đặt `ALERTMANAGER_WEBHOOK_TOKEN` trong `.env` ở thư mục gốc khi chạy Compose
+hoặc trong `backend/.env` khi chạy backend trực tiếp. Dùng cùng giá trị ở hai phía.
+
+Compose ghi token vào file riêng trong container Alertmanager khi khởi động.
+Receiver trong `infrastructure/alertmanager/alertmanager.yml.example` đọc file này
+để gửi header. Khi đổi token, tạo lại cả hai container bằng
+`docker compose up -d --force-recreate backend alertmanager`.
 
 ```yaml
 webhook_configs:
   - url: http://backend:8000/api/v1/webhooks/alertmanager
     send_resolved: true
     http_config:
-      authorization:
-        type: Bearer
-        credentials_file: /run/secrets/infrawatch_webhook_token
+      http_headers:
+        X-Webhook-Token:
+          files: [/tmp/infrawatch_webhook_token]
 ```
+
+Thiếu cấu hình, thiếu header hoặc token sai sẽ trả HTTP 401, kể cả khi
+`AUTH_ENABLED=false`. Nếu một cảnh báo không hợp lệ, API trả HTTP 422 và
+không ghi cả lô. Khi giao dịch thành công, API trả HTTP 200 với
+`{"status":"accepted","processed":1}` cho một cảnh báo. `processed` tính cả
+cảnh báo gửi lại đã xử lý thành công mà không tạo bản ghi trùng.
+
+### Lịch sử của một đợt cảnh báo
+
+PostgreSQL xác định mỗi đợt bằng cặp `(fingerprint, starts_at)`. Migration
+`0001_inventory` đã tạo ràng buộc `uq_alert_history_occurrence`. Service dùng
+`INSERT ... ON CONFLICT` để các webhook đồng thời cùng ghi vào một bản ghi.
+
+- Khi nhận `firing`, backend tạo bản ghi `FIRING` với `ends_at = NULL`. Gửi lại
+  cùng đợt không thay đổi bản ghi.
+- Khi nhận `resolved`, backend chuyển bản ghi `FIRING` sang `RESOLVED` và lưu
+  `endsAt`. UUID, thời điểm bắt đầu và nội dung cảnh báo ban đầu được giữ nguyên.
+- Nếu `resolved` đến trước, backend tạo ngay bản ghi đã phục hồi. Các lần gửi
+  lại cùng đợt không mở lại cảnh báo hoặc thay đổi mốc phục hồi đầu tiên.
+- Cùng fingerprint với thời điểm bắt đầu khác sẽ tạo đợt mới.
+
+Khi thiếu nhãn `node_id`, backend tìm `Node.node_id` theo `instance` đầy đủ,
+sau đó thử bỏ cổng nếu giá trị có dạng `node-id:port`. Backend luôn lưu
+`instance`, `labels` và `annotations` gốc. Liên kết chưa xác định được để `NULL`.
 
 ## 5. Truy vấn Prometheus độc lập
 

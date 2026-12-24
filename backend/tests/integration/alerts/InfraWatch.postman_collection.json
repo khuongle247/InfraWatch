@@ -1,0 +1,566 @@
+{
+  "info": {
+    "name": "InfraWatch API-026 and API-025 lifecycle",
+    "description": "Run on an empty PostgreSQL test schema. Set baseUrl and webhookToken locally. Run folders in order.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:8000/api/v1"
+    },
+    {
+      "key": "webhookToken",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "01-firing",
+      "item": [
+        {
+          "name": "01 Send firing",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Webhook-Token",
+                "value": "{{webhookToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/webhooks/alertmanager",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": \"4\",\n  \"receiver\": \"backend-test\",\n  \"status\": \"firing\",\n  \"alerts\": [\n    {\n      \"status\": \"firing\",\n      \"labels\": {\n        \"alertname\": \"HighNodeCPU\",\n        \"instance\": \"integration-test:9100\",\n        \"severity\": \"warning\"\n      },\n      \"annotations\": {\n        \"summary\": \"CPU above 90%\",\n        \"description\": \"InfraWatch integration test\"\n      },\n      \"startsAt\": \"2026-12-23T02:00:00Z\",\n      \"endsAt\": \"0001-01-01T00:00:00Z\",\n      \"fingerprint\": \"a1b2c3d4e5f67890\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"01 Send firing\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data).to.eql({status: \"accepted\", processed: 1});",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "02-retry",
+      "item": [
+        {
+          "name": "03 Read FIRING",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/alerts/history?fingerprint=a1b2c3d4e5f67890"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"03 Read FIRING\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.meta.pagination.total_items).to.eql(1);",
+                  "    pm.expect(data.data.length).to.eql(1);",
+                  "    const row = data.data[0];",
+                  "    pm.expect(row.fingerprint).to.eql(\"a1b2c3d4e5f67890\");",
+                  "    pm.expect(row.starts_at).to.eql(\"2026-12-23T02:00:00Z\");",
+                  "    pm.expect(row.severity).to.eql(\"WARNING\");",
+                  "    pm.expect(row.status).to.eql(\"FIRING\");",
+                  "    pm.expect(row.ends_at).to.eql(null);",
+                  "    pm.expect(row.id).to.match(/^[0-9a-f-]{36}$/i);",
+                  "    pm.collectionVariables.set(\"occurrenceId\", row.id);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "04 Retry firing",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Webhook-Token",
+                "value": "{{webhookToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/webhooks/alertmanager",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": \"4\",\n  \"receiver\": \"backend-test\",\n  \"status\": \"firing\",\n  \"alerts\": [\n    {\n      \"status\": \"firing\",\n      \"labels\": {\n        \"alertname\": \"HighNodeCPU\",\n        \"instance\": \"integration-test:9100\",\n        \"severity\": \"warning\"\n      },\n      \"annotations\": {\n        \"summary\": \"CPU above 90%\",\n        \"description\": \"InfraWatch integration test\"\n      },\n      \"startsAt\": \"2026-12-23T02:00:00Z\",\n      \"endsAt\": \"0001-01-01T00:00:00Z\",\n      \"fingerprint\": \"a1b2c3d4e5f67890\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"04 Retry firing\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data).to.eql({status: \"accepted\", processed: 1});",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "04b Check duplicate",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/alerts/history?fingerprint=a1b2c3d4e5f67890"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"04b Check duplicate\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.meta.pagination.total_items).to.eql(1);",
+                  "    pm.expect(data.data.length).to.eql(1);",
+                  "    const row = data.data[0];",
+                  "    pm.expect(row.fingerprint).to.eql(\"a1b2c3d4e5f67890\");",
+                  "    pm.expect(row.starts_at).to.eql(\"2026-12-23T02:00:00Z\");",
+                  "    pm.expect(row.severity).to.eql(\"WARNING\");",
+                  "    pm.expect(row.status).to.eql(\"FIRING\");",
+                  "    pm.expect(row.id).to.eql(pm.variables.get(\"occurrenceId\"));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "03-resolve",
+      "item": [
+        {
+          "name": "05 Send resolved",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Webhook-Token",
+                "value": "{{webhookToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/webhooks/alertmanager",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": \"4\",\n  \"receiver\": \"backend-test\",\n  \"status\": \"resolved\",\n  \"alerts\": [\n    {\n      \"status\": \"resolved\",\n      \"labels\": {\n        \"alertname\": \"HighNodeCPU\",\n        \"instance\": \"integration-test:9100\",\n        \"severity\": \"warning\"\n      },\n      \"annotations\": {\n        \"summary\": \"CPU above 90%\",\n        \"description\": \"InfraWatch integration test\"\n      },\n      \"startsAt\": \"2026-12-23T02:00:00Z\",\n      \"endsAt\": \"2026-12-23T02:15:00Z\",\n      \"fingerprint\": \"a1b2c3d4e5f67890\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"05 Send resolved\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data).to.eql({status: \"accepted\", processed: 1});",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "04-verify",
+      "item": [
+        {
+          "name": "07 Read RESOLVED and 08 compare UUID",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/alerts/history?fingerprint=a1b2c3d4e5f67890"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"07 Read RESOLVED and 08 compare UUID\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.meta.pagination.total_items).to.eql(1);",
+                  "    pm.expect(data.data.length).to.eql(1);",
+                  "    const row = data.data[0];",
+                  "    pm.expect(row.fingerprint).to.eql(\"a1b2c3d4e5f67890\");",
+                  "    pm.expect(row.starts_at).to.eql(\"2026-12-23T02:00:00Z\");",
+                  "    pm.expect(row.severity).to.eql(\"WARNING\");",
+                  "    pm.expect(row.status).to.eql(\"RESOLVED\");",
+                  "    pm.expect(row.ends_at).to.eql(\"2026-12-23T02:15:00Z\");",
+                  "    pm.expect(row.id).to.eql(pm.variables.get(\"occurrenceId\"));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "09 Missing token",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/webhooks/alertmanager",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": \"4\",\n  \"receiver\": \"backend-test\",\n  \"status\": \"firing\",\n  \"alerts\": [\n    {\n      \"status\": \"firing\",\n      \"labels\": {\n        \"alertname\": \"NodeDown\",\n        \"instance\": \"integration-test:9100\",\n        \"severity\": \"critical\"\n      },\n      \"annotations\": {\n        \"summary\": \"Host offline\",\n        \"description\": \"InfraWatch integration test\"\n      },\n      \"startsAt\": \"2026-12-23T03:00:00Z\",\n      \"endsAt\": \"0001-01-01T00:00:00Z\",\n      \"fingerprint\": \"b1b2c3d4e5f67891\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"09 Missing token\", function () {",
+                  "    pm.response.to.have.status(401);",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.error.code).to.eql(\"UNAUTHORIZED\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "10 Wrong token",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Webhook-Token",
+                "value": "intentional-wrong-token"
+              }
+            ],
+            "url": "{{baseUrl}}/webhooks/alertmanager",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": \"4\",\n  \"receiver\": \"backend-test\",\n  \"status\": \"firing\",\n  \"alerts\": [\n    {\n      \"status\": \"firing\",\n      \"labels\": {\n        \"alertname\": \"NodeDown\",\n        \"instance\": \"integration-test:9100\",\n        \"severity\": \"critical\"\n      },\n      \"annotations\": {\n        \"summary\": \"Host offline\",\n        \"description\": \"InfraWatch integration test\"\n      },\n      \"startsAt\": \"2026-12-23T03:00:00Z\",\n      \"endsAt\": \"0001-01-01T00:00:00Z\",\n      \"fingerprint\": \"b1b2c3d4e5f67891\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"10 Wrong token\", function () {",
+                  "    pm.response.to.have.status(401);",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.error.code).to.eql(\"UNAUTHORIZED\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "11 Invalid fingerprint",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Webhook-Token",
+                "value": "{{webhookToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/webhooks/alertmanager",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": \"4\",\n  \"receiver\": \"backend-test\",\n  \"status\": \"firing\",\n  \"alerts\": [\n    {\n      \"status\": \"firing\",\n      \"labels\": {\n        \"alertname\": \"HighNodeCPU\",\n        \"instance\": \"integration-test:9100\",\n        \"severity\": \"warning\"\n      },\n      \"annotations\": {\n        \"summary\": \"CPU above 90%\",\n        \"description\": \"InfraWatch integration test\"\n      },\n      \"startsAt\": \"2026-12-23T02:00:00Z\",\n      \"endsAt\": \"0001-01-01T00:00:00Z\",\n      \"fingerprint\": \"invalid\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"11 Invalid fingerprint\", function () {",
+                  "    pm.response.to.have.status(422);",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.error.code).to.eql(\"VALIDATION_ERROR\");",
+                  "    pm.expect(data.error.details[0].field).to.eql(\"alerts.0.fingerprint\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "12 Rejected requests wrote no rows",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/alerts/history"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"12 Rejected requests wrote no rows\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.meta.pagination.total_items).to.eql(1);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "13 Add second alert for paging",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Webhook-Token",
+                "value": "{{webhookToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/webhooks/alertmanager",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": \"4\",\n  \"receiver\": \"backend-test\",\n  \"status\": \"firing\",\n  \"alerts\": [\n    {\n      \"status\": \"firing\",\n      \"labels\": {\n        \"alertname\": \"NodeDown\",\n        \"instance\": \"integration-test:9100\",\n        \"severity\": \"critical\"\n      },\n      \"annotations\": {\n        \"summary\": \"Host offline\",\n        \"description\": \"InfraWatch integration test\"\n      },\n      \"startsAt\": \"2026-12-23T03:00:00Z\",\n      \"endsAt\": \"0001-01-01T00:00:00Z\",\n      \"fingerprint\": \"b1b2c3d4e5f67891\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"13 Add second alert for paging\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data).to.eql({status: \"accepted\", processed: 1});",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "14 Search and filter",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/alerts/history?status=RESOLVED&severity=WARNING&q=highnodecpu"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"14 Search and filter\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.meta.pagination.total_items).to.eql(1);",
+                  "    pm.expect(data.data.length).to.eql(1);",
+                  "    const row = data.data[0];",
+                  "    pm.expect(row.fingerprint).to.eql(\"a1b2c3d4e5f67890\");",
+                  "    pm.expect(row.starts_at).to.eql(\"2026-12-23T02:00:00Z\");",
+                  "    pm.expect(row.severity).to.eql(\"WARNING\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "15 Search summary",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/alerts/history?q=offline"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"15 Search summary\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.data.map(row => row.alertname)).to.eql([\"NodeDown\"]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "16 Page one",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/alerts/history?page=1&page_size=1"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"16 Page one\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.meta.pagination).to.eql({page: 1, page_size: 1, total_items: 2, total_pages: 2});",
+                  "    pm.expect(data.data.map(row => row.status)).to.eql([\"FIRING\"]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "17 Page two",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/alerts/history?page=2&page_size=1"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"17 Page two\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.meta.pagination).to.eql({page: 2, page_size: 1, total_items: 2, total_pages: 2});",
+                  "    pm.expect(data.data.map(row => row.id)).to.eql([pm.variables.get(\"occurrenceId\")]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "18 Time range",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/alerts/history?from=2026-12-23T02:00:00Z&to=2026-12-23T03:00:00Z"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"18 Time range\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.meta.pagination.total_items).to.eql(1);",
+                  "    pm.expect(data.data.length).to.eql(1);",
+                  "    const row = data.data[0];",
+                  "    pm.expect(row.fingerprint).to.eql(\"a1b2c3d4e5f67890\");",
+                  "    pm.expect(row.starts_at).to.eql(\"2026-12-23T02:00:00Z\");",
+                  "    pm.expect(row.severity).to.eql(\"WARNING\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

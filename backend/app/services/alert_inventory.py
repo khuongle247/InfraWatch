@@ -1,5 +1,5 @@
 from collections import defaultdict
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from uuid import UUID
 
@@ -17,19 +17,26 @@ class AlertInventory:
     service_id: UUID | None = None
 
 
-def _service_id(labels: dict[str, str]) -> UUID | None:
+def _service_id(labels: Mapping[str, str]) -> UUID | None:
     try:
         return UUID(labels["service_id"]) if labels.get("service_id") else None
     except ValueError:
         return None
 
 
-def _node_key(labels: dict[str, str]) -> str:
-    return labels.get("node_id") or labels.get("instance", "")
+def _node_keys(labels: Mapping[str, str]) -> tuple[str, ...]:
+    if node_id := labels.get("node_id"):
+        return (node_id,)
+    instance = labels.get("instance", "")
+    # Exporters often send node-id:port. Prefer an exact match and leave URLs alone.
+    host, _, port = instance.partition(":")
+    if host and port.isdecimal():
+        return instance, host
+    return (instance,)
 
 
 async def resolve_inventories(
-    db: AsyncSession, label_sets: Sequence[dict[str, str]],
+    db: AsyncSession, label_sets: Sequence[Mapping[str, str]],
 ) -> list[AlertInventory]:
     """Resolve a batch in input order without querying once per alert."""
     if not label_sets:
@@ -40,11 +47,13 @@ async def resolve_inventories(
         for alias in environment_labels(env_id, name):
             environments[alias].add(env_id)
 
-    node_keys = {_node_key(labels) for labels in label_sets}
-    nodes = {row.node_id: row for row in await db.execute(
+    candidates = [_node_keys(labels) for labels in label_sets]
+    node_keys = {key for keys in candidates for key in keys if key}
+    nodes_by_key = {row.node_id: row for row in await db.execute(
         select(Node.node_id, Node.id, Node.environment_id)
-        .where(Node.deleted_at.is_(None), Node.node_id.in_(node_keys - {""}))
+        .where(Node.deleted_at.is_(None), Node.node_id.in_(node_keys))
     )}
+    nodes = [next((nodes_by_key[key] for key in keys if key in nodes_by_key), None) for keys in candidates]
     service_ids = {_service_id(labels) for labels in label_sets} - {None}
     names = {labels["service_name"] for labels in label_sets if labels.get("service_name")}
     services = {}
@@ -59,8 +68,8 @@ async def resolve_inventories(
     # A node may run several services. Only infer a link when it is unique.
     by_node = defaultdict(set)
     unlabelled = {
-        nodes[_node_key(labels)].id for labels in label_sets
-        if not labels.get("service_id") and not labels.get("service_name") and _node_key(labels) in nodes
+        node.id for labels, node in zip(label_sets, nodes, strict=True)
+        if node and not labels.get("service_id") and not labels.get("service_name")
     }
     if unlabelled:
         for node_id, env_id, service_id in await db.execute(
@@ -71,8 +80,7 @@ async def resolve_inventories(
             by_node[node_id, env_id].add(service_id)
 
     result = []
-    for labels in label_sets:
-        node = nodes.get(_node_key(labels))
+    for labels, node in zip(label_sets, nodes, strict=True):
         service = services.get(_service_id(labels))
         scopes = {obj.environment_id for obj in (node, service) if obj is not None}
         if env_label := labels.get("environment_id"):

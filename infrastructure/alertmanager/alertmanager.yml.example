@@ -101,9 +101,9 @@ receivers:
       - url: 'http://backend:8000/api/v1/webhooks/alertmanager'
         send_resolved: true
         http_config:
-          authorization:
-            type: Bearer
-            credentials: '${ALERTMANAGER_WEBHOOK_TOKEN}'
+          http_headers:
+            X-Webhook-Token:
+              files: ['/tmp/infrawatch_webhook_token']
     telegram_configs:
       - bot_token: '${TELEGRAM_BOT_TOKEN}'
         chat_id: ${TELEGRAM_CHAT_ID}
