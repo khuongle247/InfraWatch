@@ -2,8 +2,10 @@ import React from 'react';
 
 const STATE_CLASSES = {
   UP: 'iw-state--up',
+  HEALTHY: 'iw-state--up',
   DOWN: 'iw-state--down',
   UNKNOWN: 'iw-state--unknown',
+  UNAVAILABLE: 'iw-state--unknown',
   DEGRADED: 'iw-state--degraded',
   Healthy: 'iw-state--up',
   Warning: 'iw-state--warning',

@@ -870,6 +870,348 @@
     transition: none;
   }
 }
+
+.iw-service-summary {
+  grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
+}
+
+.iw-service-summary-warning,
+.iw-service-unavailable,
+.iw-service-detail-warning,
+.iw-service-detail-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  margin: 0 0 16px;
+  padding: 11px 14px;
+  border: 1px solid #5b4935;
+  border-radius: 9px;
+  color: #e6c594;
+  background: #2a241b;
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.iw-service-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(320px, .9fr);
+  align-items: start;
+  gap: 16px;
+}
+
+.iw-service-list-panel,
+.iw-service-detail {
+  min-width: 0;
+  margin-bottom: 20px;
+}
+
+.iw-service-filters {
+  max-width: 100%;
+}
+
+.iw-service-filters .iw-search {
+  flex: 1 1 190px;
+}
+
+.iw-service-filters .iw-search input {
+  width: 100%;
+}
+
+.iw-service-list {
+  display: grid;
+  padding: 12px 17px 0;
+}
+
+.iw-service-card {
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr) minmax(120px, auto) auto;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  min-width: 0;
+  padding: 13px 10px;
+  border: 0;
+  border-bottom: 1px solid #26354b;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background .18s ease, box-shadow .18s ease;
+}
+
+.iw-service-card:hover,
+.iw-service-card.is-selected {
+  background: #192743;
+}
+
+.iw-service-card:focus-visible {
+  position: relative;
+  outline: 2px solid #8094ff;
+  outline-offset: -2px;
+}
+
+.iw-service-card-main,
+.iw-service-card-meta {
+  display: grid;
+  min-width: 0;
+  gap: 5px;
+}
+
+.iw-service-card-main strong,
+.iw-service-card-main small,
+.iw-service-card-meta small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.iw-service-card-main strong {
+  color: #e6edfb;
+  font-size: 10px;
+}
+
+.iw-service-card-main small,
+.iw-service-card-meta small {
+  color: #8297b8;
+  font-size: 8px;
+}
+
+.iw-service-card-meta {
+  justify-items: end;
+}
+
+.iw-service-card-meta > span {
+  color: #a9bad4;
+  font-size: 8px;
+  font-weight: 800;
+}
+
+.iw-service-detail > .iw-panel-head {
+  padding-bottom: 15px;
+}
+
+.iw-service-detail-state,
+.iw-service-detail-error,
+.iw-service-detail-warning {
+  margin: 0 20px 12px;
+}
+
+.iw-service-detail-error {
+  border-color: #583346;
+  color: #ffb0bf;
+  background: #2b202b;
+}
+
+.iw-service-profile {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  margin: 0 20px;
+  padding: 14px 0;
+  border-top: 1px solid #26354b;
+  border-bottom: 1px solid #26354b;
+}
+
+.iw-service-profile > div {
+  display: grid;
+  min-width: 0;
+  gap: 5px;
+}
+
+.iw-service-profile strong,
+.iw-service-profile span:not(.iw-monitor-entity-icon) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.iw-service-profile strong {
+  color: #edf2ff;
+  font-size: 11px;
+}
+
+.iw-service-profile span:not(.iw-monitor-entity-icon) {
+  color: #8197b8;
+  font-size: 8px;
+}
+
+.iw-service-unavailable {
+  margin: 0 20px 12px;
+  border-color: #3a4960;
+  color: #bdc9dc;
+  background: #1b2637;
+}
+
+.iw-service-unavailable svg,
+.iw-service-metrics-note svg {
+  flex: 0 0 auto;
+  color: #a1b4d2;
+}
+
+.iw-service-meta {
+  margin-bottom: 10px;
+}
+
+.iw-service-related-grid {
+  display: grid;
+  gap: 10px;
+  margin: 0 20px;
+}
+
+.iw-service-related {
+  min-width: 0;
+  padding: 11px 12px;
+  border: 1px solid #293b58;
+  border-radius: 10px;
+  background: #111d31;
+}
+
+.iw-service-related-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.iw-service-related-head h4 {
+  margin: 0;
+  color: #dce6f8;
+  font-size: 9px;
+}
+
+.iw-service-related-head > span {
+  color: #8297b8;
+  font-size: 8px;
+}
+
+.iw-service-related-empty {
+  margin: 0;
+  color: #8297b8;
+  font-size: 8px;
+  line-height: 1.5;
+}
+
+.iw-service-related-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.iw-service-related-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 9px;
+  min-width: 0;
+}
+
+.iw-service-related-copy {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+}
+
+.iw-service-related-copy strong,
+.iw-service-related-copy small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.iw-service-related-copy strong {
+  color: #dce6f8;
+  font-size: 8px;
+}
+
+.iw-service-related-copy small {
+  color: #7187a8;
+  font-size: 7px;
+}
+
+.iw-service-metrics-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 13px 20px 17px;
+  padding-top: 11px;
+  border-top: 1px solid #26354b;
+  color: #778eaf;
+  font-size: 8px;
+  line-height: 1.5;
+}
+
+@media (max-width: 1050px) {
+  .iw-service-workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 720px) {
+  .iw-service-filters,
+  .iw-service-filters .iw-search {
+    width: 100%;
+  }
+
+  .iw-service-filters .iw-filter-select {
+    flex: 1 1 145px;
+  }
+
+  .iw-service-filters .iw-filter-select select {
+    width: 100%;
+  }
+}
+
+@media (max-width: 560px) {
+  .iw-service-list {
+    padding-right: 10px;
+    padding-left: 10px;
+  }
+
+  .iw-service-card {
+    grid-template-columns: 33px minmax(0, 1fr) auto;
+    gap: 8px;
+    padding: 12px 5px;
+  }
+
+  .iw-service-card .iw-monitor-entity-icon {
+    width: 32px;
+    height: 32px;
+  }
+
+  .iw-service-card-meta {
+    grid-column: 2;
+    justify-items: start;
+  }
+
+  .iw-service-card > .iw-state {
+    grid-column: 3;
+    grid-row: 1;
+    padding: 5px 7px;
+    font-size: 7px;
+  }
+
+  .iw-service-profile,
+  .iw-service-related-grid {
+    margin-right: 14px;
+    margin-left: 14px;
+  }
+
+  .iw-service-meta,
+  .iw-service-metrics-note,
+  .iw-service-unavailable {
+    margin-right: 14px;
+    margin-left: 14px;
+  }
+
+  .iw-service-detail > .iw-panel-head {
+    flex-wrap: wrap;
+  }
+}
 .iw-api-inventory,
 .iw-api-detail {
   margin-bottom: 20px;

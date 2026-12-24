@@ -18,7 +18,9 @@ const RESOURCES = {
   services: {
     path: '/services',
     sort: 'name',
+    sorts: ['name', 'status', 'created_at'],
     statuses: ['UP', 'DOWN', 'DEGRADED', 'UNKNOWN'],
+    protocols: ['HTTP', 'HTTPS', 'TCP', 'GRPC'],
     searchLabel: 'name, endpoint_url',
   },
   alerts: {
@@ -51,12 +53,25 @@ function appendWarnings(warnings, response, endpoint) {
   warnings.push(...items);
 }
 
-function buildEndpoint(resource, { environmentId, query, status, severity, page, pageSize }) {
+function buildEndpoint(resource, {
+  environmentId,
+  query,
+  status,
+  severity,
+  protocol,
+  sort,
+  page,
+  pageSize,
+}) {
   const config = RESOURCES[resource];
+  const resolvedSort = sort ?? config.sort;
+  if (config.sorts && !config.sorts.includes(resolvedSort)) {
+    throw new TypeError(`Unsupported ${resource} sort "${resolvedSort}".`);
+  }
   const params = new URLSearchParams({
     page: String(page),
     page_size: String(pageSize),
-    sort: config.sort,
+    sort: resolvedSort,
   });
   if (environmentId) params.set('environment_id', environmentId);
   if (query.trim()) params.set('q', query.trim());
@@ -65,6 +80,12 @@ function buildEndpoint(resource, { environmentId, query, status, severity, page,
       throw new TypeError(`Unsupported ${resource} status "${status}".`);
     }
     params.set(resource === 'alerts' ? 'state' : 'status', status);
+  }
+  if (protocol !== 'all') {
+    if (!config.protocols?.includes(protocol)) {
+      throw new TypeError(`Unsupported ${resource} protocol "${protocol}".`);
+    }
+    params.set('protocol', protocol);
   }
   if (resource === 'alerts') {
     params.set('include_inhibited', 'true');
@@ -86,6 +107,8 @@ export async function loadMonitoringInventory({
   query = '',
   status = 'all',
   severity = 'all',
+  protocol = 'all',
+  sort = null,
   page = 1,
   pageSize = 20,
   signal,
@@ -107,6 +130,8 @@ export async function loadMonitoringInventory({
     query: String(query),
     status,
     severity,
+    protocol,
+    sort,
     page,
     pageSize,
   });

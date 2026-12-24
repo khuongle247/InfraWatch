@@ -200,6 +200,7 @@ export function normalizeServiceRecord(value) {
     updatedAt: normalizeDashboardTimestamp(record.updated_at),
     nodes: normalizeRelationshipList(record.nodes, normalizeNodeRecord),
     containers: normalizeRelationshipList(record.containers, normalizeContainerRecord),
+    alerts: normalizeRelationshipList(record.alerts, normalizeAlertRecord),
   };
 }
 
@@ -211,7 +212,10 @@ export function normalizeAlertRecord(value) {
     fingerprint: optionalIdentifier(record.fingerprint),
     name: optionalString(record.alertname) ?? 'Unnamed alert',
     severity: normalizeDashboardSeverity(record.severity),
-    state: statusFrom(['FIRING', 'INHIBITED', 'SUPPRESSED', 'RESOLVED', 'UNKNOWN'], record.state),
+    state: statusFrom(
+      ['FIRING', 'INHIBITED', 'SUPPRESSED', 'RESOLVED', 'UNKNOWN'],
+      record.state ?? record.status,
+    ),
     source: optionalString(record.instance),
     summary: optionalString(record.summary),
     description: optionalString(record.description),
