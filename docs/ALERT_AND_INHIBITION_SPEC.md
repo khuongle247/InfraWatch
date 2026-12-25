@@ -2,7 +2,7 @@
 
 - **Người đề xuất (QA Specification):** M06 – QA & Testing Engineer 
 - **Người tiếp nhận triển khai:** M03 – Monitoring & Alerting Engineer
-- **Trạng thái tài liệu:** `[Draft / Proposed - Pending M03 & Leader Review]` (Phục vụ chốt `OI-004`, `OI-005` trong `InfraWatch - SRS.docx` v1.0)
+- **Trạng thái tài liệu:** `[Synced with M03 PR #16, #23, #42 & #62 | Thresholds Proposed]` (Tổng **`36` Alerting Rules + `3` Recording Rules & `6` Inhibition Rules `INH-01..06`** khớp YAML thực tế; ngưỡng định lượng giữ `[Proposed]` theo `CON-007`)
 
 > **Nguyên tắc thiết kế & Ràng buộc môi trường Lab (`infrawatch-server`):**
 > 1. Toàn bộ ngưỡng định lượng và thời gian duy trì (`for`) dưới đây mang nhãn `[Proposed]`, chỉ khóa chính thức sau khi chạy thực nghiệm đo baseline 5–10 lần và được PM/mentor VNPT NET xác nhận (`CON-007`).
@@ -11,9 +11,9 @@
 
 ---
 
-## 1. Danh mục 15 Alert Rules (13 Core + 2 Monitoring Health — `FR-ALT-001..003`, `FR-HLT-002/005`)
+## 1. Danh mục 36 Alerting Rules (15 Core + 21 Simulation) & 3 Recording Rules (`FR-ALT-001..003`, `FR-HLT-002/005`, PR `#16` & `#42`)
 
-Bám sát các kịch bản kiểm thử `TC-001` đến `TC-009` trong `SRS v1.0` và bộ `docs/TEST_CASES.md`:
+Bảng dưới đây đặc tả chi tiết **`15` Alert Rules cốt lõi** (`13 Core + 2 Monitoring Health`, bám `TC-001..TC-009` trong `SRS v1.0` & `docs/TEST_CASES.md`). Song song đó, **`21` Alerting Rules mô phỏng Cloud/DC** (tách biệt qua `simulation="true"`) nằm trong `infrastructure/prometheus/rules/simulation_alerts.yml` (tổng cộng **`36` Alerting Rules + `3` Recording Rules** khớp cấu hình Prometheus thực tế):
 
 | Mã Rule (`alertname`) | Nhóm & Mã SRS | Biểu thức PromQL Đề xuất | Ngưỡng & `for` (`[Proposed]`) | Severity | Labels Bắt buộc (`FR-ALT-003`) | Kịch bản QA Kiểm chứng |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |

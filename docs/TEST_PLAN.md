@@ -117,13 +117,6 @@ Toàn bộ yêu cầu trong `SRS v1.0` được truy vết 1-1 qua `docs/TRACEAB
 
 | Tiêu chí | Điều kiện ĐẠT dự kiến (`[Proposed]`) |
 | :--- | :--- |
-| **Tính sẵn sàng của dịch vụ** | 100% container trong `docker compose ps` ở trạng thái `running` hoặc `healthy`. |
-| **Độ trễ phát hiện cảnh báo (MTTD)** | Đo riêng theo từng alert từ $T_0$ tới lần đầu thấy `firing`; mục tiêu **<= 60 giây** chỉ nghiệm thu sau khi chứng minh phù hợp với cửa sổ truy vấn, `for` và scrape/evaluation interval của rule đó. |
-| **Độ trễ cảnh báo đầu-cuối (E2E)** | Tin nhắn Telegram được nhận trong vòng **<= 75 giây** kể từ khi sự cố bắt đầu ($T_2 - T_0$). |
-| **Độ trễ xác nhận phục hồi (MTTR)** | Nhận được tin nhắn `[RESOLVED]` trong vòng **<= 90 giây** sau khi dừng sự cố ($T_3 - T_{\text{stop}}$). |
-| **Chất lượng cảnh báo (Alert Quality)** | `Recall = 100%` (không bỏ sót 3 sự cố cốt lõi), `False Positive Rate <= 5%`. |
-| **Mức chiếm dụng tài nguyên** | Ngăn xếp InfraWatch tiêu thụ **<= 1.5 GB RAM** và **<= 10% CPU** ở trạng thái nhàn rỗi. |
-| **An toàn & Bảo mật (Security)** | Kiểm tra tự động 100% không phát hiện `.env`, token hoặc mật khẩu lộ lọt trong git history. |
 | **Tính sẵn sàng của dịch vụ** | `100%` container trong `docker compose ps` ở trạng thái `running` hoặc `healthy`. |
 | **Độ trễ phát hiện (`MTTD`)** | **`< 60 giây`** ($T_1 - T_0$) đối với nhóm Availability & Critical tức thời (`for: 30s`); nhóm cửa sổ trượt đo theo cấu hình thực tế (`Config-Aware`). |
 | **Độ trễ gửi thông báo (`Alert Delivery`)** | **`< 15 giây`** ($T_2 - T_1$) từ lúc Prometheus `Firing` đến khi Telegram nhận tin. |
