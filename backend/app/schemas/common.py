@@ -1,8 +1,9 @@
 
+import re
 from datetime import UTC, datetime
 from typing import Annotated, Generic, TypeVar
 
-from pydantic import AfterValidator, BaseModel
+from pydantic import AfterValidator, AwareDatetime, BaseModel, BeforeValidator
 
 T = TypeVar("T")
 
@@ -12,6 +13,21 @@ def normalize_utc(value: datetime) -> datetime:
 
 
 UTCDateTime = Annotated[datetime, AfterValidator(normalize_utc)]
+
+
+def _require_timestamp(value: object) -> str | datetime:
+    if isinstance(value, datetime):
+        return value
+    # AwareDatetime alone also accepts Unix timestamps, including numeric strings.
+    if not isinstance(value, str) or not re.fullmatch(
+        r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]+)?(?:Z|[+-][0-9]{2}:[0-9]{2})",
+        value,
+    ):
+        raise ValueError("Thời gian phải theo ISO 8601 có múi giờ, ví dụ 2026-12-23T08:00:00Z.")
+    return value
+
+
+ISODateTime = Annotated[AwareDatetime, BeforeValidator(_require_timestamp)]
 
 
 class WarningItem(BaseModel):

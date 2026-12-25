@@ -1,8 +1,131 @@
 from datetime import datetime
 from typing import Any, Optional
 from uuid import UUID
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator, model_validator
+
+from .alert import AlertItem, Fingerprint, HistoryStatus
+from .common import ISODateTime, PaginatedResponse, SingleResponse, UTCDateTime
 from .enums import IncidentEventType, IncidentStatus, Severity
+
+
+# --- API-028 ---
+class IncidentCreateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    title: str = Field(min_length=5, max_length=255)
+    description: str | None = None
+    severity: Severity
+    environment_id: UUID
+    assignee_id: UUID | None = None
+    started_at: ISODateTime | None = Field(
+        default=None,
+        description="T0. Nếu bỏ trống, lấy thời điểm cảnh báo sớm nhất hoặc thời điểm tạo sự cố thủ công.",
+    )
+    alert_fingerprints: list[Fingerprint] = Field(default_factory=list)
+
+
+# --- API-027 ---
+INCIDENT_LIST_SORT_FIELDS = {"created_at", "updated_at", "severity", "status"}
+
+
+class IncidentListQuery(BaseModel):
+    """Các giá trị trong cùng một bộ lọc được phân tách bằng dấu phẩy."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    page: int = Field(1, ge=1)
+    page_size: int = Field(20, ge=1, le=100)
+    environment_id: str | None = Field(None, description="UUID môi trường.")
+    status: str | None = Field(None, description="DETECTED, ACKNOWLEDGED, INVESTIGATING, RESOLVED, CLOSED.")
+    severity: str | None = Field(None, description="CRITICAL, WARNING, INFO.")
+    assignee_id: str | None = Field(None, description="UUID người xử lý.")
+    from_time: ISODateTime | None = Field(None, alias="from", description="Đầu khoảng, bao gồm mốc này.")
+    to_time: ISODateTime | None = Field(None, alias="to", description="Cuối khoảng, loại trừ mốc này.")
+    q: str | None = Field(None, description="Tìm trong tiêu đề và mô tả, không phân biệt hoa thường.")
+    sort: str = Field(
+        "-created_at",
+        description="created_at, updated_at, severity, status. Dùng dấu phẩy để ghép trường và tiền tố - để giảm dần.",
+    )
+
+    @field_validator("environment_id", "assignee_id", "status", "severity", "sort")
+    @classmethod
+    def validate_filter_or_sort(cls, value: str | None, info: ValidationInfo) -> str | None:
+        # Import lazily because the API exceptions also import schemas.
+        from app.core.exceptions import AppValidationError
+        from app.utils.query_parser import parse_enum_list, parse_uuid_list, validate_sort_param
+
+        if value is None:
+            return None
+        field = info.field_name
+        try:
+            if field == "sort":
+                validate_sort_param(value, INCIDENT_LIST_SORT_FIELDS)
+            elif field == "status":
+                parse_enum_list(value, IncidentStatus, field)
+            elif field == "severity":
+                parse_enum_list(value, Severity, field)
+            else:
+                parse_uuid_list(value, field)
+        except AppValidationError as exc:
+            raise ValueError(exc.details[0]["issue"] if exc.details else exc.message) from exc
+        return value
+
+    @field_validator("to_time")
+    @classmethod
+    def validate_range(cls, value: datetime | None, info: ValidationInfo) -> datetime | None:
+        start = info.data.get("from_time")
+        if start is not None and value is not None and start >= value:
+            raise ValueError("Thời điểm from phải trước to.")
+        return value
+
+
+class IncidentAssignee(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    full_name: str
+
+
+class _IncidentSummary(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    code: str
+    title: str
+    description: str | None
+    status: IncidentStatus
+    severity: Severity
+    environment_id: UUID
+    assignee: IncidentAssignee | None
+    started_at: UTCDateTime
+    created_at: UTCDateTime
+
+
+class IncidentItem(_IncidentSummary):
+    updated_at: UTCDateTime
+
+
+# --- API-028, API-030 ---
+class IncidentLinkedAlert(AlertItem):
+    # A linked occurrence remains visible after it leaves the active alert list.
+    state: HistoryStatus | None = Field(description="Null khi chỉ còn bản chụp nhãn lúc liên kết.")
+
+
+class IncidentDetail(_IncidentSummary):
+    created_by: UUID | None = None
+    resolution_note: str | None
+    acknowledged_at: UTCDateTime | None
+    impact_stopped_at: UTCDateTime | None
+    resolved_at: UTCDateTime | None
+    closed_at: UTCDateTime | None
+    mtta_seconds: int | None
+    mttr_seconds: int | None
+    linked_alerts: list[IncidentLinkedAlert]
+
+
+IncidentListResponse = PaginatedResponse[IncidentItem]
+IncidentDetailResponse = SingleResponse[IncidentDetail]
 
 
 # --- incident_alerts ---

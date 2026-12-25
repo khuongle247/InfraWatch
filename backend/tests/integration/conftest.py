@@ -25,7 +25,9 @@ from sqlalchemy.pool import NullPool
 from app.api.dependencies import get_db
 from app.core.config import settings
 from app.main import app
+from app.models.alert import AlertHistory
 from app.models.enums import UserRoleEnum
+from app.models.incident import Incident, IncidentAlert, IncidentEvent
 from app.models.infrastructure import Container, Environment, Node, Service
 from app.models.user import User
 from app.services.node_telemetry import PrometheusClient
@@ -35,7 +37,7 @@ from app.services.node_telemetry import PrometheusClient
 def cluster():
     initdb = shutil.which("initdb")
     if not initdb:
-        pytest.fail("Add the PostgreSQL 16 bin directory to PATH for Service integration tests.")
+        pytest.fail("Add the PostgreSQL 16 bin directory to PATH for integration tests.")
     pg_ctl = Path(initdb).with_name("pg_ctl.exe" if os.name == "nt" else "pg_ctl")
     password = secrets.token_urlsafe(32)
     with TemporaryDirectory(prefix="infrawatch_test_") as tmp:
@@ -67,7 +69,7 @@ async def setup_database(cluster):
     engine = create_async_engine(url, poolclass=NullPool)
 
     def migrate(conn):
-        config = Config(Path(__file__).resolve().parents[3] / "alembic.ini")
+        config = Config(Path(__file__).resolve().parents[2] / "alembic.ini")
         config.attributes["connection"] = conn
         command.upgrade(config, "head")
 
@@ -95,7 +97,9 @@ async def connection(setup_database):
             yield conn
         finally:
             await transaction.rollback()
-            for model in (Environment, Node, Container, Service, User):
+            for model in (
+                Environment, Node, Container, Service, User, AlertHistory, Incident, IncidentAlert, IncidentEvent,
+            ):
                 assert await conn.scalar(select(model.id).limit(1)) is None
 
 

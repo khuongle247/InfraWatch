@@ -40,6 +40,8 @@ from .alert import (
     AlertmanagerWebhookAlert, AlertmanagerWebhookPayload, WebhookResponse,
 )
 from .incident import (
+    IncidentCreateRequest, IncidentListQuery, IncidentItem, IncidentDetail,
+    IncidentListResponse, IncidentDetailResponse,
     IncidentBase, IncidentCreate, IncidentUpdate, IncidentResponse,
     IncidentAlertCreate, IncidentAlertResponse,
     IncidentEventCreate, IncidentEventResponse,
