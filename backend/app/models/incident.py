@@ -1,6 +1,6 @@
 import uuid
 from datetime import datetime
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import (
     BigInteger,
@@ -21,6 +21,9 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .base import Base, CreatedAtMixin, TimestampMixin, UUIDPrimaryKeyMixin
 from .enums import IncidentEventTypeEnum, IncidentStatusEnum, SeverityEnum
+
+if TYPE_CHECKING:
+    from .user import User
 
 
 class Incident(Base, UUIDPrimaryKeyMixin, TimestampMixin):
@@ -71,6 +74,7 @@ class Incident(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     # Relationships
+    assignee: Mapped["User | None"] = relationship(foreign_keys=[assignee_id])
     linked_alerts: Mapped[list["IncidentAlert"]] = relationship(
         back_populates="incident", cascade="all, delete-orphan"
     )

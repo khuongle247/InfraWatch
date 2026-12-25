@@ -4,6 +4,7 @@ from app.api.v1.endpoints import (
     alerts,
     containers,
     environments,
+    incidents,
     monitoring,
     nodes,
     services,
@@ -22,6 +23,7 @@ api_router.include_router(monitoring.router)
 api_router.include_router(containers.router)
 api_router.include_router(services.router)
 api_router.include_router(alerts.router)
+api_router.include_router(incidents.router)
 api_router.include_router(webhooks.router)
 
 # ------------------------------------------------------------------------------

@@ -4,14 +4,14 @@ from typing import Annotated, Any, ClassVar, Literal, Optional, get_args
 from uuid import UUID
 
 from pydantic import (
-    AfterValidator, AwareDatetime, BaseModel, BeforeValidator, ConfigDict, Field,
+    AfterValidator, BaseModel, ConfigDict, Field,
     NonNegativeInt, ValidationError, ValidationInfo, ValidatorFunctionWrapHandler, computed_field, field_validator,
 )
 from typing_extensions import TypedDict
 
 from app.models.enums import SeverityEnum
 
-from .common import PaginatedResponse, SingleResponse, UTCDateTime
+from .common import ISODateTime, PaginatedResponse, SingleResponse, UTCDateTime
 from .enums import AlertState, Severity
 
 
@@ -138,23 +138,13 @@ AlertGroupsResponse = SingleResponse[list[AlertGroupItem]]
 AlertDetailResponse = SingleResponse[AlertDetail]
 
 
-def _require_timestamp(value: object) -> str:
-    # AwareDatetime alone also accepts Unix timestamps, including numeric strings.
-    if not isinstance(value, str) or not re.fullmatch(
-        r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]+)?(?:Z|[+-][0-9]{2}:[0-9]{2})",
-        value,
-    ):
-        raise ValueError("Thời gian phải theo ISO 8601 có múi giờ, ví dụ 2026-12-23T08:00:00Z.")
-    return value
-
-
 def _require_text(value: str) -> str:
     if not value.strip():
         raise ValueError("Không được để trống hoặc chỉ chứa khoảng trắng.")
     return value
 
 
-AlertTimestamp = Annotated[AwareDatetime, BeforeValidator(_require_timestamp)]
+AlertTimestamp = ISODateTime
 RequiredText = Annotated[str, AfterValidator(_require_text)]
 WebhookStatus = Literal["firing", "resolved"]
 

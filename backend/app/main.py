@@ -6,12 +6,24 @@ from app.core.logging import logger
 from app.api.v1.router import api_router
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
+from app.schemas.incident import IncidentListQuery
+
+
+class InfraWatchAPI(FastAPI):
+    def openapi(self) -> dict:
+        document = super().openapi()
+        schemas = document["components"]["schemas"]
+        # FastAPI flattens Query models into parameters. Also show the model under Schemas.
+        if "IncidentListQuery" not in schemas:
+            schemas["IncidentListQuery"] = IncidentListQuery.model_json_schema()
+        return document
+
 
 def create_application() -> FastAPI:
     """
     Application factory for InfraWatch FastAPI Service.
     """
-    application = FastAPI(
+    application = InfraWatchAPI(
         title=settings.PROJECT_NAME,
         version=settings.VERSION,
         openapi_url=f"{settings.API_V1_STR}/openapi.json",

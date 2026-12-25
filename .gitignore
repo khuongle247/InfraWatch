@@ -46,6 +46,7 @@ env/
 ENV/
 pip-log.txt
 pip-delete-this-directory.txt
+promts/
 
 # Node.js / React / Vite
 node_modules/
