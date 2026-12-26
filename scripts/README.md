@@ -11,6 +11,37 @@ Thư mục này tập hợp các tiện ích dòng lệnh (Shell Scripts) phục
 | `backup.sh` | Sao lưu cấu hình và dữ liệu Prometheus TSDB, Grafana | `bash scripts/backup.sh` |
 | `restore.sh` | Phục hồi dữ liệu từ bản sao lưu | `bash scripts/restore.sh <backup_file>` |
 | [`seed.py`](seed.py) | Nạp dữ liệu giả cho 14 bảng PostgreSQL để thử API | [Hướng dẫn PowerShell](#seed-postgresql-docker) |
+| [`seed-demo.sql`](../database/seeds/seed-demo.sql) | Nạp 7 bảng tài nguyên theo danh sách VM của M02 | [Hướng dẫn nạp demo](#demo-vm) |
+
+<a id="demo-vm"></a>
+## Nạp tài nguyên demo từ VM lab
+
+Nguồn dữ liệu là [asset-inventory.md](../docs/api/asset-inventory.md) ngày 26/12/2026.
+Script giữ 6 UUID của 2 môi trường và 4 node Cloud/DC, dùng 27 UUID đã dành cho
+các tài nguyên còn lại và tạo 24 UUID nhãn ổn định từ UUID node và khóa nhãn.
+Khi M02 tạo lại container, đối chiếu IP, hostname và ID Docker trong script với VM trước khi chạy.
+
+Chạy từ thư mục gốc trên PostgreSQL Compose đã migrate đến `0002_integrity`.
+Script dùng chung điều kiện kiểm tra database, role, Unix socket và khóa giao dịch với
+[`seed-docker.sql`](seed-docker.sql). Có thể chạy độc lập hoặc sau khi nạp QA.
+
+```powershell
+Get-Content -Raw -Encoding UTF8 .\database\seeds\seed-demo.sql | docker compose exec -T postgres psql -X -w -v ON_ERROR_STOP=1 -U infrawatch -d infrawatch
+if ($LASTEXITCODE -ne 0) { throw 'Demo seed failed' }
+```
+
+Kết quả trên database trống là **81 dòng** gồm 3 môi trường, 5 node, 24 nhãn,
+13 container, 12 dịch vụ, 12 liên kết node và 12 liên kết container.
+PostgreSQL chỉ có bản ghi container. Trạng thái, metrics và kết quả probe do hệ thống
+giám sát cung cấp. Khi ID Docker đổi, thời điểm khởi động của runtime cũ được bỏ trống.
+
+- Khi chạy lại, script cập nhật các trường trong danh mục và thêm lại liên kết demo
+  còn thiếu. Các nhãn, liên kết và khóa metadata khác được giữ nguyên.
+- Script khóa ghi 5 bảng tài nguyên trong lúc đối chiếu và nạp. Nếu không lấy được
+  khóa trong 5 giây, có xung đột định danh hoặc UUID trỏ tới node hay dịch vụ đã xóa mềm,
+  giao dịch sẽ thất bại. Đối chiếu bản ghi xung đột với danh sách M02 trước khi thử lại.
+- Bộ QA dùng UUID bắt đầu bằng `f0140015-` cho môi trường, node, container và dịch vụ.
+  Script demo giữ nguyên 17 dòng `qa-svc-*` trong 4 bảng này và các dữ liệu QA liên quan.
 
 ## Seed PostgreSQL Docker
 
@@ -31,6 +62,8 @@ giúp chạy lại mà không tạo bản ghi trùng. Script chỉ khởi tạo 
 service hoặc incident, nên chạy lại sẽ giữ nguyên liên kết đã gỡ qua PATCH.
 
 Trên database trống, seed tạo **55 bản ghi**.
+Xem [phạm vi dữ liệu demo Local, Cloud và DC](../docs/api/demo_data_scope.md)
+để đối chiếu bộ QA này với các node, container và dịch vụ trong cấu hình giám sát.
 
 | Nhóm | Dữ liệu ban đầu |
 | --- | --- |
