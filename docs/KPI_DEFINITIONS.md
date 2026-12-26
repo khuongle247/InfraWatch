@@ -70,7 +70,7 @@ Mọi kịch bản kiểm thử sự cố và phục hồi đều ghi nhận the
 | **Độ trễ cảnh báo đầu-cuối** | End-to-End Alert Time | $T_2 - T_0$ *(tổng thời gian từ lúc phát sinh lỗi đến khi nhận tin nhắn)* | `< 75 giây` |
 | **Thời gian tồn tại sự cố** | Incident Duration | $T_3 - T_0$ *(bao gồm thời gian duy trì kịch bản kiểm thử)* | Phụ thuộc kịch bản |
 | **Độ trễ xác nhận phục hồi** | Recovery Notification Time (MTTR) | $T_3 - T_{\text{stop}}$ *(từ khi dừng lỗi đến khi nhận thông báo `RESOLVED`)* | `< 90 giây` |
-| **Tỷ lệ Scrape thành công** | Scrape Success Rate | $\frac{\text{Số lần scrape thành công (`up == 1`)}}{\text{Tổng số lần scrape}} \times 100\%$ | `>= 99.5%` |
+| **Tỷ lệ Scrape thành công** | Scrape Success Rate | $\frac{\text{Số lần scrape thành công (up == 1)}}{\text{Tổng số lần scrape}} \times 100\%$ | `>= 99.5%` |
 | **Thời gian phản hồi API** | API Latency (p95) | Thời gian phản hồi 95% yêu cầu HTTP của FastAPI (`/api/v1/*`) | `< 300 ms` |
 | **Mức tiêu thụ tài nguyên hệ thống** | Resource Footprint | Tổng RAM (`container_memory_working_set_bytes`) và CPU (`rate(container_cpu_usage_seconds_total[5m])`) của toàn bộ các container thuộc stack InfraWatch (7 container) ở trạng thái chạy bình thường | `RAM <= 1.5 GB`<br>`CPU <= 10%` |
 
@@ -84,7 +84,7 @@ Mọi kịch bản kiểm thử sự cố và phục hồi đều ghi nhận the
 
 | Nhóm KPI | Chỉ số đánh giá | Công thức / Phương pháp đo kiểm chứng | Ngưỡng mục tiêu dự kiến (`[Proposed]`) |
 | :--- | :--- | :--- | :--- |
-| **Data Completeness** | Độ đầy đủ dữ liệu chuỗi thời gian | $\frac{\text{Số mẫu metric thu thập thực tế}}{\text{Số mẫu kỳ vọng trong khoảng } \Delta T} \times 100\%$ *(với $\text{Số mẫu kỳ vọng} = \frac{\Delta T}{\text{scrape\_interval}}$, `scrape_interval = 15s`)* | `>= 99.0%` |
+| **Data Completeness** | Độ đầy đủ dữ liệu chuỗi thời gian | $\frac{\text{Số mẫu metric thu thập thực tế}}{\text{Số mẫu kỳ vọng trong khoảng } \Delta T} \times 100\%$ *(với $\text{Số mẫu kỳ vọng} = \frac{\Delta T}{\text{scrape interval}}$, `scrape_interval = 15s`)* | `>= 99.0%` |
 | **Dashboard Accuracy** | Độ chính xác dữ liệu hiển thị | Đối chiếu chéo giá trị metric giữa **PromQL gốc $\leftrightarrow$ FastAPI (`/api/v1/*`) $\leftrightarrow$ React Dashboard / Grafana** tại cùng thời điểm *(sai số làm tròn $\Delta \le 0.1\%$, lệch thời gian polling $\Delta t \le 15\text{s}$)* | `100%` *(trong ngưỡng sai số)* |
 | **Alert Delivery** | Tỷ lệ gửi cảnh báo thành công | $\frac{\text{Số thông báo cảnh báo Telegram gửi thành công}}{\text{Tổng số cảnh báo chuyển trạng thái Firing trên Prometheus}} \times 100\%$ | `100%` |
 | **Alert Quality** | Độ chính xác cảnh báo (`Precision`, `Recall`, `False Positive Rate`) | $\text{Precision} = \frac{TP}{TP + FP}$; $\text{Recall} = \frac{TP}{TP + FN}$; $\text{FPR} = \frac{FP}{FP + TN}$ *(trong đó $TP$: cảnh báo đúng từ TC01–TC03; $FP$: cảnh báo nhầm; $TN$: kịch bản tải bình thường hoặc spike ngắn dưới ngưỡng `for` không phát sinh cảnh báo; $FN$: sự cố vượt ngưỡng bị bỏ sót)* | `Precision >= 95%`<br>`Recall = 100%`<br>`FPR <= 5%` |

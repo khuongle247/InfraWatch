@@ -138,7 +138,9 @@
 
 Theo `docs/KPI_DEFINITIONS.md` và `docs/ALERT_AND_INHIBITION_SPEC.md`, độ trễ phát hiện lý thuyết tuân theo công thức:
 
-$$T_{\text{total}} \approx T_{\text{window\_cross}} + \text{scrape\_interval}\ (15\text{s}) + \text{evaluation\_interval}\ (15\text{s}) + \text{for}$$
+$$
+T_{\text{total}} \approx T_{\text{window-cross}} + \text{scrape interval}\;(15\text{s}) + \text{evaluation interval}\;(15\text{s}) + \text{for}
+$$
 
 - **`19/21` rule mô phỏng tức thời/workload (`for: 30s`):** Cho độ trễ kỳ vọng **`<= 60s`** (phù hợp thực nghiệm `45s` và `50s`).
 - **`2/21` rule CPU container mô phỏng (`CloudSimulationContainerHighCpu`, `DCSimulationContainerHighCpu`):** Dùng cửa sổ trượt `rate[2m] + for: 30s`, độ trễ tối đa **`<= 180s`**, khớp thời lượng mặc định **`210s`** của `scripts/simulate-cloud-dc-fault.ps1`.
