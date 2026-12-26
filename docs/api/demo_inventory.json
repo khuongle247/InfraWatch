@@ -1,0 +1,713 @@
+{
+  "date": "2026-12-26",
+  "timezone": "Asia/Ho_Chi_Minh",
+  "config_commit": "8718e09",
+  "m02_confirmation": "pending",
+  "pending_m02_fields": {
+    "vm": ["management_ip", "hostname", "os_info"],
+    "simulated_nodes": ["ip_address", "hostname", "os_info"],
+    "lab_containers": ["runtime_id", "name", "image", "status", "node_id"],
+    "lab_prometheus": ["job", "instance", "labels", "health", "last_scrape"]
+  },
+  "environments": [
+    {
+      "name": "Local",
+      "type": "ON_PREM",
+      "environment": "local",
+      "provider": "local-virtualization"
+    },
+    {
+      "name": "Cloud",
+      "type": "CLOUD",
+      "environment": "cloud",
+      "provider": "vmware-lab"
+    },
+    {
+      "name": "DC",
+      "type": "ON_PREM",
+      "environment": "dc",
+      "provider": "vmware-lab"
+    }
+  ],
+  "nodes": [
+    {
+      "node_id": "monitoring-vm-01",
+      "environment": "local",
+      "hostname_label": "InfraWatch-server",
+      "compose_dns": null,
+      "reported_ip": null,
+      "m02_confirmed_ip": null,
+      "m02_confirmed_hostname": null,
+      "site": "lab-site-01",
+      "cluster": "infrawatch-lab",
+      "provider": "local-virtualization",
+      "region": null,
+      "zone": null,
+      "dc": null,
+      "rack": null
+    },
+    {
+      "node_id": "cloud-instance-01",
+      "environment": "cloud",
+      "hostname_label": null,
+      "compose_dns": "cloud-instance-01",
+      "reported_ip": "172.20.0.2",
+      "m02_confirmed_ip": null,
+      "m02_confirmed_hostname": null,
+      "site": "lab-site-01",
+      "cluster": "infrawatch-lab",
+      "provider": "vmware-lab",
+      "region": "lab-region-01",
+      "zone": "lab-zone-01",
+      "dc": null,
+      "rack": null
+    },
+    {
+      "node_id": "cloud-instance-02",
+      "environment": "cloud",
+      "hostname_label": null,
+      "compose_dns": "cloud-instance-02",
+      "reported_ip": "172.20.0.4",
+      "m02_confirmed_ip": null,
+      "m02_confirmed_hostname": null,
+      "site": "lab-site-01",
+      "cluster": "infrawatch-lab",
+      "provider": "vmware-lab",
+      "region": "lab-region-01",
+      "zone": "lab-zone-02",
+      "dc": null,
+      "rack": null
+    },
+    {
+      "node_id": "dc-node-01",
+      "environment": "dc",
+      "hostname_label": null,
+      "compose_dns": "dc-node-01",
+      "reported_ip": "172.20.0.3",
+      "m02_confirmed_ip": null,
+      "m02_confirmed_hostname": null,
+      "site": "lab-site-01",
+      "cluster": "infrawatch-lab",
+      "provider": "vmware-lab",
+      "region": null,
+      "zone": null,
+      "dc": "lab-dc-01",
+      "rack": "lab-rack-01"
+    },
+    {
+      "node_id": "dc-node-02",
+      "environment": "dc",
+      "hostname_label": null,
+      "compose_dns": "dc-node-02",
+      "reported_ip": "172.20.0.5",
+      "m02_confirmed_ip": null,
+      "m02_confirmed_hostname": null,
+      "site": "lab-site-01",
+      "cluster": "infrawatch-lab",
+      "provider": "vmware-lab",
+      "region": null,
+      "zone": null,
+      "dc": "lab-dc-01",
+      "rack": "lab-rack-02"
+    }
+  ],
+  "lab_vm_from_test_plan": {
+    "node_id": "monitoring-vm-01",
+    "vm_name": "InfraWatch-Ubuntu2604",
+    "os_info": "Ubuntu Server 26.04.1 LTS",
+    "tailscale_ip": "100.107.180.58"
+  },
+  "local_docker_snapshot": {
+    "observed_at_minute": "2026-12-26T13:06+07:00",
+    "network": "infrawatch_monitoring-network",
+    "containers": [
+      {
+        "name": "infrawatch-alertmanager",
+        "node_id": "monitoring-vm-01",
+        "runtime_id": "e47a3fc0dce2d69b1cd41e25ff33612c47fb4eebad8cc03439a25fcf3fd598f9",
+        "hostname": "e47a3fc0dce2",
+        "image": "prom/alertmanager:v0.27.0",
+        "status": "exited",
+        "exit_code": 1,
+        "ip_address": null,
+        "host_port": 9093
+      },
+      {
+        "name": "infrawatch-backend",
+        "node_id": "monitoring-vm-01",
+        "runtime_id": "ea2ae819a75af1aa6279021454e8fce14be2d94f064005c85815457e61fb65dd",
+        "hostname": "ea2ae819a75a",
+        "image": "infrawatch-backend",
+        "status": "exited",
+        "exit_code": 0,
+        "ip_address": null,
+        "host_port": 8000
+      },
+      {
+        "name": "infrawatch-blackbox-exporter",
+        "node_id": "monitoring-vm-01",
+        "runtime_id": "cccdf9c5349fa987d08f73739e814fc0b783d7b594a710074b8f6c7bb8b4e5bf",
+        "hostname": "cccdf9c5349f",
+        "image": "prom/blackbox-exporter:v0.25.0",
+        "status": "exited",
+        "exit_code": 0,
+        "ip_address": null,
+        "host_port": 9115
+      },
+      {
+        "name": "infrawatch-cadvisor",
+        "node_id": "monitoring-vm-01",
+        "runtime_id": "3bcfd8ba15419ff819b25590402b039ffb1acfde0a5e235e0a192f2a0c3eb15c",
+        "hostname": "3bcfd8ba1541",
+        "image": "ghcr.io/google/cadvisor:v0.61.1",
+        "status": "exited",
+        "exit_code": 0,
+        "ip_address": null,
+        "host_port": 8080
+      },
+      {
+        "name": "infrawatch-frontend",
+        "node_id": "monitoring-vm-01",
+        "runtime_id": "a524daa79e915d1878b019fb37ccec66da3da0d7c4c9e43a951e1b3886c13641",
+        "hostname": "a524daa79e91",
+        "image": "infrawatch-frontend",
+        "status": "exited",
+        "exit_code": 0,
+        "ip_address": null,
+        "host_port": 3000
+      },
+      {
+        "name": "infrawatch-grafana",
+        "node_id": "monitoring-vm-01",
+        "runtime_id": "6cb6d83e15016d9cb6484d9d307e4ef36b6c40c18afd108e5a989282636e7ea6",
+        "hostname": "6cb6d83e1501",
+        "image": "grafana/grafana:10.4.2",
+        "status": "exited",
+        "exit_code": 0,
+        "ip_address": null,
+        "host_port": 3001
+      },
+      {
+        "name": "infrawatch-node-exporter",
+        "node_id": "monitoring-vm-01",
+        "runtime_id": "2ea0372c0b6835cc82624b1395788c019ed3fec27b37cf166d70c79099bc8e4a",
+        "hostname": "2ea0372c0b68",
+        "image": "prom/node-exporter:v1.8.1",
+        "status": "exited",
+        "exit_code": 2,
+        "ip_address": null,
+        "host_port": 9100
+      },
+      {
+        "name": "infrawatch-postgres-1",
+        "node_id": "monitoring-vm-01",
+        "runtime_id": "5b48831a2b50dbb7e03d99cc6f858c0d870cbf2d2733962e379ae9d63d0c1e3e",
+        "hostname": "5b48831a2b50",
+        "image": "postgres:17",
+        "status": "running",
+        "exit_code": null,
+        "ip_address": "172.20.0.2",
+        "host_port": 5434
+      },
+      {
+        "name": "infrawatch-prometheus",
+        "node_id": "monitoring-vm-01",
+        "runtime_id": "676faf264eb3aa617f2ee8d9af583ff029675f972f0479024fde64e6744b0ee7",
+        "hostname": "676faf264eb3",
+        "image": "prom/prometheus:v2.52.0",
+        "status": "exited",
+        "exit_code": 0,
+        "ip_address": null,
+        "host_port": 9090
+      },
+      {
+        "name": "infrawatch-cloud-instance-01",
+        "node_id": "cloud-instance-01",
+        "runtime_id": "c3bdad9b38f74399434a43226ca8d1449cfd4a305472fb08f35d4d4b57557715",
+        "hostname": "c3bdad9b38f7",
+        "image": "infrawatch-simulation:0.1.0",
+        "status": "exited",
+        "exit_code": 0,
+        "ip_address": null,
+        "host_port": null,
+        "os_info": "Debian GNU/Linux 13 (trixie)",
+        "docker_labels": {
+          "cluster": "infrawatch-lab",
+          "environment": "cloud",
+          "node_id": "cloud-instance-01",
+          "provider": "vmware-lab",
+          "region": "lab-region-01",
+          "service_name": "cloud-instance-01",
+          "simulation": "true",
+          "site": "lab-site-01",
+          "zone": "lab-zone-01"
+        }
+      },
+      {
+        "name": "infrawatch-cloud-instance-02",
+        "node_id": "cloud-instance-02",
+        "runtime_id": "15d10d76ce16aa1b47fee1e895ac0689d3a98ec5c419bca34b152a5b3f1bf1c5",
+        "hostname": "15d10d76ce16",
+        "image": "infrawatch-simulation:0.1.0",
+        "status": "exited",
+        "exit_code": 0,
+        "ip_address": null,
+        "host_port": null,
+        "os_info": "Debian GNU/Linux 13 (trixie)",
+        "docker_labels": {
+          "cluster": "infrawatch-lab",
+          "environment": "cloud",
+          "node_id": "cloud-instance-02",
+          "provider": "vmware-lab",
+          "region": "lab-region-01",
+          "service_name": "cloud-instance-02",
+          "simulation": "true",
+          "site": "lab-site-01",
+          "zone": "lab-zone-02"
+        }
+      },
+      {
+        "name": "infrawatch-dc-node-01",
+        "node_id": "dc-node-01",
+        "runtime_id": "2836f311455835751c99d2f4328de16e6d4237d34e79114191456c256ef962a3",
+        "hostname": "2836f3114558",
+        "image": "infrawatch-simulation:0.1.0",
+        "status": "exited",
+        "exit_code": 0,
+        "ip_address": null,
+        "host_port": null,
+        "os_info": "Debian GNU/Linux 13 (trixie)",
+        "docker_labels": {
+          "cluster": "infrawatch-lab",
+          "dc": "lab-dc-01",
+          "environment": "dc",
+          "node_id": "dc-node-01",
+          "provider": "vmware-lab",
+          "rack": "lab-rack-01",
+          "service_name": "dc-node-01",
+          "simulation": "true",
+          "site": "lab-site-01"
+        }
+      },
+      {
+        "name": "infrawatch-dc-node-02",
+        "node_id": "dc-node-02",
+        "runtime_id": "afe09e85ec109b7ce1b6a22c5fa9db6144621823b63d625f392c624d9a760e58",
+        "hostname": "afe09e85ec10",
+        "image": "infrawatch-simulation:0.1.0",
+        "status": "exited",
+        "exit_code": 0,
+        "ip_address": null,
+        "host_port": null,
+        "os_info": "Debian GNU/Linux 13 (trixie)",
+        "docker_labels": {
+          "cluster": "infrawatch-lab",
+          "dc": "lab-dc-01",
+          "environment": "dc",
+          "node_id": "dc-node-02",
+          "provider": "vmware-lab",
+          "rack": "lab-rack-02",
+          "service_name": "dc-node-02",
+          "simulation": "true",
+          "site": "lab-site-01"
+        }
+      }
+    ]
+  },
+  "configured_services": [
+    {
+      "name": "infrawatch-backend",
+      "node_id": "monitoring-vm-01",
+      "container": "infrawatch-backend",
+      "protocol": "HTTP",
+      "endpoint_url": "http://backend:8000/health",
+      "port": 8000,
+      "job": "blackbox-http"
+    },
+    {
+      "name": "infrawatch-frontend",
+      "node_id": "monitoring-vm-01",
+      "container": "infrawatch-frontend",
+      "protocol": "HTTP",
+      "endpoint_url": "http://frontend:80/",
+      "port": 80,
+      "job": "blackbox-http"
+    },
+    {
+      "name": "infrawatch-prometheus",
+      "node_id": "monitoring-vm-01",
+      "container": "infrawatch-prometheus",
+      "protocol": "HTTP",
+      "endpoint_url": "http://prometheus:9090/-/healthy",
+      "port": 9090,
+      "job": "blackbox-http"
+    },
+    {
+      "name": "infrawatch-grafana",
+      "node_id": "monitoring-vm-01",
+      "container": "infrawatch-grafana",
+      "protocol": "HTTP",
+      "endpoint_url": "http://grafana:3000/api/health",
+      "port": 3000,
+      "job": "blackbox-http"
+    },
+    {
+      "name": "cloud-instance-01",
+      "node_id": "cloud-instance-01",
+      "container": "infrawatch-cloud-instance-01",
+      "protocol": "HTTP",
+      "endpoint_url": "http://cloud-instance-01:8001/health",
+      "port": 8001,
+      "job": "blackbox-http"
+    },
+    {
+      "name": "cloud-instance-02",
+      "node_id": "cloud-instance-02",
+      "container": "infrawatch-cloud-instance-02",
+      "protocol": "HTTP",
+      "endpoint_url": "http://cloud-instance-02:8001/health",
+      "port": 8001,
+      "job": "blackbox-http"
+    },
+    {
+      "name": "dc-node-01",
+      "node_id": "dc-node-01",
+      "container": "infrawatch-dc-node-01",
+      "protocol": "HTTP",
+      "endpoint_url": "http://dc-node-01:8001/health",
+      "port": 8001,
+      "job": "blackbox-http"
+    },
+    {
+      "name": "dc-node-02",
+      "node_id": "dc-node-02",
+      "container": "infrawatch-dc-node-02",
+      "protocol": "HTTP",
+      "endpoint_url": "http://dc-node-02:8001/health",
+      "port": 8001,
+      "job": "blackbox-http"
+    },
+    {
+      "name": "infrawatch-node-exporter",
+      "node_id": "monitoring-vm-01",
+      "container": "infrawatch-node-exporter",
+      "protocol": "TCP",
+      "endpoint_url": "node-exporter:9100",
+      "port": 9100,
+      "job": "blackbox-tcp"
+    },
+    {
+      "name": "infrawatch-cadvisor",
+      "node_id": "monitoring-vm-01",
+      "container": "infrawatch-cadvisor",
+      "protocol": "TCP",
+      "endpoint_url": "cadvisor:8080",
+      "port": 8080,
+      "job": "blackbox-tcp"
+    },
+    {
+      "name": "infrawatch-alertmanager",
+      "node_id": "monitoring-vm-01",
+      "container": "infrawatch-alertmanager",
+      "protocol": "TCP",
+      "endpoint_url": "alertmanager:9093",
+      "port": 9093,
+      "job": "blackbox-tcp"
+    },
+    {
+      "name": "infrawatch-blackbox-exporter",
+      "node_id": "monitoring-vm-01",
+      "container": "infrawatch-blackbox-exporter",
+      "protocol": "TCP",
+      "endpoint_url": "blackbox-exporter:9115",
+      "port": 9115,
+      "job": "blackbox-tcp"
+    }
+  ],
+  "configured_prometheus_targets": [
+    {
+      "job": "prometheus",
+      "instance": "localhost:9090",
+      "labels": {
+        "environment": "local",
+        "site": "lab-site-01",
+        "cluster": "infrawatch-lab",
+        "node_id": "monitoring-vm-01"
+      }
+    },
+    {
+      "job": "node-exporter-local",
+      "instance": "node-exporter:9100",
+      "labels": {
+        "environment": "local",
+        "site": "lab-site-01",
+        "cluster": "infrawatch-lab",
+        "node_id": "monitoring-vm-01",
+        "provider": "local-virtualization",
+        "hostname": "InfraWatch-server"
+      }
+    },
+    {
+      "job": "cadvisor",
+      "instance": "cadvisor:8080",
+      "labels": {
+        "environment": "local",
+        "site": "lab-site-01",
+        "cluster": "infrawatch-lab",
+        "node_id": "monitoring-vm-01"
+      }
+    },
+    {
+      "job": "simulation-exporter",
+      "instance": "cloud-instance-01:8001",
+      "labels": {
+        "environment": "cloud",
+        "entity_type": "cloud_instance",
+        "site": "lab-site-01",
+        "cluster": "infrawatch-lab",
+        "node_id": "cloud-instance-01",
+        "service_name": "cloud-instance-01",
+        "simulation": "true",
+        "provider": "vmware-lab",
+        "region": "lab-region-01",
+        "zone": "lab-zone-01",
+        "source": "google-cluster-2019-nab-loghub",
+        "workload_mode": "replay"
+      }
+    },
+    {
+      "job": "simulation-exporter",
+      "instance": "cloud-instance-02:8001",
+      "labels": {
+        "environment": "cloud",
+        "entity_type": "cloud_instance",
+        "site": "lab-site-01",
+        "cluster": "infrawatch-lab",
+        "node_id": "cloud-instance-02",
+        "service_name": "cloud-instance-02",
+        "simulation": "true",
+        "provider": "vmware-lab",
+        "region": "lab-region-01",
+        "zone": "lab-zone-02",
+        "source": "normal-baseline",
+        "workload_mode": "baseline"
+      }
+    },
+    {
+      "job": "simulation-exporter",
+      "instance": "dc-node-01:8001",
+      "labels": {
+        "environment": "dc",
+        "entity_type": "dc_node",
+        "site": "lab-site-01",
+        "cluster": "infrawatch-lab",
+        "node_id": "dc-node-01",
+        "service_name": "dc-node-01",
+        "simulation": "true",
+        "provider": "vmware-lab",
+        "dc": "lab-dc-01",
+        "rack": "lab-rack-01",
+        "source": "google-cluster-2019-nab-loghub",
+        "workload_mode": "replay"
+      }
+    },
+    {
+      "job": "simulation-exporter",
+      "instance": "dc-node-02:8001",
+      "labels": {
+        "environment": "dc",
+        "entity_type": "dc_node",
+        "site": "lab-site-01",
+        "cluster": "infrawatch-lab",
+        "node_id": "dc-node-02",
+        "service_name": "dc-node-02",
+        "simulation": "true",
+        "provider": "vmware-lab",
+        "dc": "lab-dc-01",
+        "rack": "lab-rack-02",
+        "source": "normal-baseline",
+        "workload_mode": "baseline"
+      }
+    },
+    {
+      "job": "alertmanager",
+      "instance": "alertmanager:9093",
+      "labels": {
+        "environment": "local",
+        "site": "lab-site-01",
+        "cluster": "infrawatch-lab",
+        "node_id": "monitoring-vm-01"
+      }
+    },
+    {
+      "job": "blackbox-exporter",
+      "instance": "blackbox-exporter:9115",
+      "labels": {
+        "environment": "local",
+        "site": "lab-site-01",
+        "cluster": "infrawatch-lab",
+        "node_id": "monitoring-vm-01"
+      }
+    },
+    {
+      "job": "blackbox-http",
+      "instance": "http://backend:8000/health",
+      "labels": {
+        "environment": "local",
+        "site": "lab-site-01",
+        "cluster": "infrawatch-lab",
+        "node_id": "monitoring-vm-01",
+        "service_name": "infrawatch-backend"
+      }
+    },
+    {
+      "job": "blackbox-http",
+      "instance": "http://frontend:80/",
+      "labels": {
+        "environment": "local",
+        "site": "lab-site-01",
+        "cluster": "infrawatch-lab",
+        "node_id": "monitoring-vm-01",
+        "service_name": "infrawatch-frontend"
+      }
+    },
+    {
+      "job": "blackbox-http",
+      "instance": "http://prometheus:9090/-/healthy",
+      "labels": {
+        "environment": "local",
+        "site": "lab-site-01",
+        "cluster": "infrawatch-lab",
+        "node_id": "monitoring-vm-01",
+        "service_name": "infrawatch-prometheus"
+      }
+    },
+    {
+      "job": "blackbox-http",
+      "instance": "http://grafana:3000/api/health",
+      "labels": {
+        "environment": "local",
+        "site": "lab-site-01",
+        "cluster": "infrawatch-lab",
+        "node_id": "monitoring-vm-01",
+        "service_name": "infrawatch-grafana"
+      }
+    },
+    {
+      "job": "blackbox-http",
+      "instance": "http://cloud-instance-01:8001/health",
+      "labels": {
+        "environment": "cloud",
+        "entity_type": "cloud_instance",
+        "site": "lab-site-01",
+        "cluster": "infrawatch-lab",
+        "node_id": "cloud-instance-01",
+        "service_name": "cloud-instance-01",
+        "simulation": "true",
+        "provider": "vmware-lab",
+        "source": "simulation-health",
+        "region": "lab-region-01",
+        "zone": "lab-zone-01"
+      }
+    },
+    {
+      "job": "blackbox-http",
+      "instance": "http://cloud-instance-02:8001/health",
+      "labels": {
+        "environment": "cloud",
+        "entity_type": "cloud_instance",
+        "site": "lab-site-01",
+        "cluster": "infrawatch-lab",
+        "node_id": "cloud-instance-02",
+        "service_name": "cloud-instance-02",
+        "simulation": "true",
+        "provider": "vmware-lab",
+        "source": "normal-baseline",
+        "region": "lab-region-01",
+        "zone": "lab-zone-02"
+      }
+    },
+    {
+      "job": "blackbox-http",
+      "instance": "http://dc-node-01:8001/health",
+      "labels": {
+        "environment": "dc",
+        "entity_type": "dc_node",
+        "site": "lab-site-01",
+        "cluster": "infrawatch-lab",
+        "node_id": "dc-node-01",
+        "service_name": "dc-node-01",
+        "simulation": "true",
+        "provider": "vmware-lab",
+        "source": "simulation-health",
+        "dc": "lab-dc-01",
+        "rack": "lab-rack-01"
+      }
+    },
+    {
+      "job": "blackbox-http",
+      "instance": "http://dc-node-02:8001/health",
+      "labels": {
+        "environment": "dc",
+        "entity_type": "dc_node",
+        "site": "lab-site-01",
+        "cluster": "infrawatch-lab",
+        "node_id": "dc-node-02",
+        "service_name": "dc-node-02",
+        "simulation": "true",
+        "provider": "vmware-lab",
+        "source": "normal-baseline",
+        "dc": "lab-dc-01",
+        "rack": "lab-rack-02"
+      }
+    },
+    {
+      "job": "blackbox-tcp",
+      "instance": "node-exporter:9100",
+      "labels": {
+        "environment": "local",
+        "site": "lab-site-01",
+        "cluster": "infrawatch-lab",
+        "node_id": "monitoring-vm-01",
+        "service_name": "infrawatch-node-exporter"
+      }
+    },
+    {
+      "job": "blackbox-tcp",
+      "instance": "cadvisor:8080",
+      "labels": {
+        "environment": "local",
+        "site": "lab-site-01",
+        "cluster": "infrawatch-lab",
+        "node_id": "monitoring-vm-01",
+        "service_name": "infrawatch-cadvisor"
+      }
+    },
+    {
+      "job": "blackbox-tcp",
+      "instance": "alertmanager:9093",
+      "labels": {
+        "environment": "local",
+        "site": "lab-site-01",
+        "cluster": "infrawatch-lab",
+        "node_id": "monitoring-vm-01",
+        "service_name": "infrawatch-alertmanager"
+      }
+    },
+    {
+      "job": "blackbox-tcp",
+      "instance": "blackbox-exporter:9115",
+      "labels": {
+        "environment": "local",
+        "site": "lab-site-01",
+        "cluster": "infrawatch-lab",
+        "node_id": "monitoring-vm-01",
+        "service_name": "infrawatch-blackbox-exporter"
+      }
+    }
+  ],
+  "jobs_without_targets": [
+    "node-exporter-cloud",
+    "node-exporter-dc"
+  ]
+}
