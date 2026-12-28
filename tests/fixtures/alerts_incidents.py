@@ -4,7 +4,7 @@ Aligned with:
 - infrastructure/prometheus/rules/{host,container,blackbox}_alerts.yml (15 rules)
 - infrastructure/alertmanager/alertmanager.yml.example (INH-01..04)
 - backend/app/models/enums.py (SeverityEnum, AlertStateEnum, IncidentStatusEnum)
-- backend/app/schemas/incident.py (IncidentCreate, IncidentUpdate, resolution_note)
+- backend/app/schemas/incident.py (IncidentCreateRequest, IncidentUpdate, resolution_note)
 """
 
 from __future__ import annotations
@@ -197,35 +197,25 @@ def build_incident_create_payload(
     environment_id: str,
     *,
     alert_fingerprint: str | None = None,
+    alert_fingerprints: list[str] | None = None,
     alert_name: str = "HostHighCpuUsageCritical",
     severity: str = "CRITICAL",
     suffix: str = "",
 ) -> dict[str, Any]:
-    """Build a valid IncidentCreate payload aligned with backend/app/schemas/incident.py."""
-    fp = alert_fingerprint or f"cafe{uuid4().hex[:12]}"
+    """Build a valid IncidentCreateRequest payload aligned with backend/app/schemas/incident.py."""
+    fps = (
+        list(alert_fingerprints)
+        if alert_fingerprints is not None
+        else [alert_fingerprint or f"cafe{uuid4().hex[:12]}"]
+    )
     title_suffix = f" [{suffix}]" if suffix else ""
     return {
-        "title": f"[QA] {alert_name} on infrawatch-server{title_suffix}",
+        "title": f"[QA-E2E] {alert_name} on infrawatch-server{title_suffix}",
         "description": "Synthetic QA incident for lifecycle & BR-009..011 verification.",
         "severity": severity,
         "started_at": _utc_iso(),
         "environment_id": environment_id,
-        "alerts": [
-            {
-                "alert_fingerprint": fp,
-                "alert_name": alert_name,
-                "labels_snapshot": {
-                    "alertname": alert_name,
-                    "severity": severity.lower(),
-                    "environment": "local",
-                    "site": "hcm-lab",
-                    "cluster": "infrawatch-local",
-                    "node_id": "infrawatch-server",
-                    "service_name": "infrawatch-backend",
-                    "alert_class": ALERT_RULES_15.get(alert_name, {}).get("alert_class", "resource"),
-                },
-            }
-        ],
+        "alert_fingerprints": fps,
     }
 
 
