@@ -136,12 +136,88 @@ def _find_incidents_by_fingerprint(
     return matched
 
 
+def _list_environment_ids(backend_client: httpx.Client) -> list[str]:
+    res = backend_client.get(ENVIRONMENTS_PATH, params={"page_size": 50})
+    if res.status_code != 200:
+        return []
+    items = res.json().get("data") or []
+    return [str(item["id"]) for item in items if item.get("id")]
+
+
 def _get_default_environment_id(backend_client: httpx.Client) -> str | None:
-    res = backend_client.get(ENVIRONMENTS_PATH, params={"page_size": 10})
+    env_ids = _list_environment_ids(backend_client)
+    return env_ids[0] if env_ids else None
+
+
+def _get_alert_history_environment_id(
+    backend_client: httpx.Client, fingerprint: str
+) -> str | None:
+    res = backend_client.get(
+        ALERTS_HISTORY_PATH, params={"fingerprint": fingerprint, "page_size": 10}
+    )
     if res.status_code != 200:
         return None
     items = res.json().get("data") or []
-    return str(items[0]["id"]) if items else None
+    for item in items:
+        env_id = item.get("environment_id")
+        if env_id:
+            return str(env_id)
+    return None
+
+
+def _assert_incident_detail_contract(
+    detail: dict[str, Any],
+    *,
+    expected_id: str | None = None,
+    expected_env_id: str | None = None,
+    expected_status: str | None = None,
+) -> None:
+    required_fields = (
+        "id",
+        "code",
+        "title",
+        "description",
+        "status",
+        "severity",
+        "environment_id",
+        "assignee",
+        "created_by",
+        "resolution_note",
+        "started_at",
+        "created_at",
+        "acknowledged_at",
+        "impact_stopped_at",
+        "resolved_at",
+        "closed_at",
+        "mtta_seconds",
+        "mttr_seconds",
+        "linked_alerts",
+    )
+    for field in required_fields:
+        assert field in detail, f"Thiếu trường '{field}' trong IncidentDetail: {detail}"
+    assert isinstance(detail["code"], str) and detail["code"].startswith("INC-"), (
+        f"Mã sự cố không đúng định dạng INC-*: {detail['code']}"
+    )
+    assert isinstance(detail["started_at"], str) and detail["started_at"].endswith("Z"), (
+        f"started_at phải chuẩn UTC 'Z': {detail['started_at']}"
+    )
+    assert isinstance(detail["created_at"], str) and detail["created_at"].endswith("Z"), (
+        f"created_at phải chuẩn UTC 'Z': {detail['created_at']}"
+    )
+    for metric_field in ("mtta_seconds", "mttr_seconds"):
+        val = detail[metric_field]
+        assert val is None or (isinstance(val, int) and not isinstance(val, bool)), (
+            f"{metric_field} phải là int hoặc None: {val!r}"
+        )
+    assert isinstance(detail["linked_alerts"], list), (
+        f"linked_alerts phải là list: {detail['linked_alerts']}"
+    )
+    if expected_id is not None:
+        assert str(detail["id"]) == expected_id
+    if expected_env_id is not None:
+        assert str(detail["environment_id"]) == expected_env_id
+    if expected_status is not None:
+        assert detail["status"] == expected_status
 
 
 def _create_incident_via_api(
@@ -149,42 +225,37 @@ def _create_incident_via_api(
     *,
     fingerprint: str,
     environment_id: str,
+    alert_fingerprints: list[str] | None = None,
     severity: str = "CRITICAL",
+    starts_at: str | None = None,
 ) -> dict[str, Any]:
-    """Tạo Incident theo IncidentCreateRequest (alert_fingerprints) hoặc IncidentCreate schema."""
+    """Tạo Incident theo IncidentCreateRequest (PR #66, extra='forbid')."""
+    fps = [fingerprint] if alert_fingerprints is None else list(alert_fingerprints)
     payload: dict[str, Any] = {
-        "title": f"QA Incident {fingerprint}",
+        "title": f"[QA-E2E] QA Incident {fingerprint}",
         "description": f"Automated integration test incident for {fingerprint}",
         "severity": severity,
         "environment_id": environment_id,
-        "started_at": _utc_z(),
-        "alert_fingerprints": [fingerprint],
+        "started_at": starts_at or _utc_z(),
+        "alert_fingerprints": fps,
     }
     res = backend_client.post(INCIDENTS_PATH, json=payload)
-    if res.status_code == 422:
-        # Fallback nếu endpoint dùng backend/app/schemas/incident.py::IncidentCreate (field alerts)
-        fallback_payload = {
-            "title": payload["title"],
-            "description": payload["description"],
-            "severity": severity,
-            "environment_id": environment_id,
-            "started_at": payload["started_at"],
-            "alerts": [
-                {
-                    "alert_fingerprint": fingerprint,
-                    "alert_name": "InfraWatchQaWebhookAlert",
-                    "labels_snapshot": {"environment": "local"},
-                }
-            ],
-        }
-        res = backend_client.post(INCIDENTS_PATH, json=fallback_payload)
-
     _skip_if_route_unimplemented(res, f"POST {INCIDENTS_PATH}")
-    assert res.status_code in (200, 201), (
+    assert res.status_code == 201, (
         f"POST {INCIDENTS_PATH} thất bại ({res.status_code}): {res.text}"
     )
     body = res.json()
-    return body.get("data", body)
+    request_id_header = res.headers.get("X-Request-ID", "").strip()
+    assert request_id_header and body.get("meta", {}).get("request_id") == request_id_header, (
+        f"X-Request-ID ({request_id_header}) không khớp meta.request_id: {body.get('meta')}"
+    )
+    data = body.get("data")
+    assert isinstance(data, dict), f"POST {INCIDENTS_PATH} thiếu object 'data': {body}"
+    expected_location = f"{INCIDENTS_PATH}/{data['id']}"
+    assert res.headers.get("Location") == expected_location, (
+        f"Header Location ({res.headers.get('Location')}) != {expected_location}"
+    )
+    return data
 
 
 def _patch_incident_status(
@@ -193,13 +264,10 @@ def _patch_incident_status(
     *,
     to_status: str,
     resolution_note: str | None = None,
-    comment: str | None = None,
 ) -> dict[str, Any]:
     payload: dict[str, Any] = {"status": to_status}
     if resolution_note is not None:
         payload["resolution_note"] = resolution_note
-    if comment is not None:
-        payload["comment"] = comment
 
     res = backend_client.patch(f"{INCIDENTS_PATH}/{incident_id}", json=payload)
     _skip_if_route_unimplemented(res, f"PATCH {INCIDENTS_PATH}/{{id}}")
@@ -233,29 +301,55 @@ def _close_incident_safely(backend_client: httpx.Client, incident_id: str | None
             return
     backend_client.patch(
         f"{INCIDENTS_PATH}/{incident_id}",
-        json={"status": "CLOSED", "comment": "QA test cleanup closed"},
+        json={"status": "CLOSED"},
     )
 
 
 def _provision_test_incident(
-    backend_client: httpx.Client, *, fingerprint: str
-) -> str:
-    """Khởi tạo 1 Incident DETECTED qua webhook hoặc POST /api/v1/incidents."""
-    payload = _build_alertmanager_v4_payload(fingerprint=fingerprint, status="firing")
+    backend_client: httpx.Client,
+    *,
+    fingerprint: str,
+    starts_at: str | None = None,
+) -> tuple[str, str, bool]:
+    """Khởi tạo 1 Incident DETECTED qua webhook hoặc POST /api/v1/incidents.
+
+    Trả về (incident_id, environment_id, alert_linked).
+    """
+    payload = _build_alertmanager_v4_payload(
+        fingerprint=fingerprint, status="firing", starts_at=starts_at
+    )
     _send_webhook_or_skip(backend_client, payload)
 
-    incidents = _fetch_incidents_or_skip(backend_client, page_size=100)
+    incidents = _fetch_incidents_or_skip(
+        backend_client, page_size=20, q=fingerprint
+    )
     matched = _find_incidents_by_fingerprint(incidents, fingerprint)
     if matched:
-        return str(matched[0]["id"])
+        return str(matched[0]["id"]), str(matched[0]["environment_id"]), True
 
+    hist_env_id = _get_alert_history_environment_id(backend_client, fingerprint)
+    if hist_env_id is not None:
+        created = _create_incident_via_api(
+            backend_client,
+            fingerprint=fingerprint,
+            environment_id=hist_env_id,
+            alert_fingerprints=[fingerprint],
+            starts_at=starts_at,
+        )
+        return str(created["id"]), hist_env_id, True
+
+    # Fallback khi lab chưa nạp seed-demo.sql (alert_history.environment_id is NULL)
     env_id = _get_default_environment_id(backend_client)
     if not env_id:
         pytest.skip("DB chưa có environment để tạo Incident test qua POST /api/v1/incidents.")
     created = _create_incident_via_api(
-        backend_client, fingerprint=fingerprint, environment_id=env_id
+        backend_client,
+        fingerprint=fingerprint,
+        environment_id=env_id,
+        alert_fingerprints=[],
+        starts_at=starts_at,
     )
-    return str(created["id"])
+    return str(created["id"]), env_id, False
 
 
 @pytest.mark.api
@@ -649,89 +743,270 @@ def test_api_26_webhook_ingests_alert_history_idempotently(
 def test_alertmanager_webhook_creates_and_deduplicates_incident(
     backend_client: httpx.Client,
 ):
-    """TC-INC-01, BR-009, BR-010: Webhook firing ghi nhận 01 sự cố DETECTED & không tạo trùng."""
+    """TC-INC-01, API-027/028/030, BR-009, BR-010: Webhook firing + tạo/liệt kê/chi tiết Incident & chống trùng."""
     fingerprint = _new_test_fingerprint()
-    starts_at = _utc_z()
+    starts_dt = datetime.now(timezone.utc).replace(microsecond=0) - timedelta(seconds=30)
+    ends_dt = starts_dt + timedelta(seconds=15)
+    starts_at = starts_dt.strftime("%Y-%m-%dT%H:%M:%SZ")
+    ends_at = ends_dt.strftime("%Y-%m-%dT%H:%M:%SZ")
     payload = _build_alertmanager_v4_payload(
         fingerprint=fingerprint, status="firing", starts_at=starts_at
     )
     created_incident_id: str | None = None
+    firing_sent = False
+    resolved_sent = False
 
     try:
         res_first = _send_webhook_or_skip(backend_client, payload)
+        firing_sent = True
         if isinstance(res_first.json(), dict) and "status" in res_first.json():
             assert res_first.json()["status"] in {"accepted", "ok"}
 
-        incidents_after_first = _fetch_incidents_or_skip(backend_client, page_size=100)
+        # Gửi lặp lại cùng (fingerprint, startsAt) -> idempotent
+        _send_webhook_or_skip(backend_client, payload)
+
+        hist_res = backend_client.get(
+            ALERTS_HISTORY_PATH, params={"fingerprint": fingerprint}
+        )
+        if hist_res.status_code == 200:
+            hist_items = hist_res.json().get("data") or []
+            assert len(hist_items) >= 1, (
+                f"alert_history chưa ghi nhận fingerprint={fingerprint}"
+            )
+
+        hist_env_id = _get_alert_history_environment_id(backend_client, fingerprint)
+        alert_linked = False
+        target_env_id: str | None = hist_env_id
+
+        incidents_after_first = _fetch_incidents_or_skip(
+            backend_client, page_size=20, q=fingerprint
+        )
         matched_first = _find_incidents_by_fingerprint(incidents_after_first, fingerprint)
 
         if matched_first:
             # Luồng auto-create Incident ngay tại webhook
             assert len(matched_first) == 1
             created_incident_id = str(matched_first[0]["id"])
+            target_env_id = str(matched_first[0]["environment_id"])
+            alert_linked = True
             assert matched_first[0].get("status") == "DETECTED"
-
-            # Gửi lặp lại cùng fingerprint -> không sinh thêm bản ghi Incident trùng
-            _send_webhook_or_skip(backend_client, payload)
-            incidents_after_dup = _fetch_incidents_or_skip(backend_client, page_size=100)
-            matched_dup = _find_incidents_by_fingerprint(incidents_after_dup, fingerprint)
-            assert len(matched_dup) == 1, (
-                f"Phát hiện Incident trùng lặp cho fingerprint={fingerprint}: {matched_dup}"
+        elif hist_env_id is not None:
+            # Luồng chốt M05 (PR #66): webhook ghi alert_history; Incident tạo qua POST /incidents (API-028)
+            dup_res = backend_client.post(
+                INCIDENTS_PATH,
+                json={
+                    "title": f"[QA-E2E] Dup check {fingerprint}",
+                    "severity": "CRITICAL",
+                    "environment_id": hist_env_id,
+                    "alert_fingerprints": [fingerprint, fingerprint.upper()],
+                },
             )
-        else:
-            # Luồng chốt M05: webhook ghi alert_history; Incident khởi tạo qua POST /incidents
-            _send_webhook_or_skip(backend_client, payload)
-
-            hist_res = backend_client.get(
-                ALERTS_HISTORY_PATH, params={"fingerprint": fingerprint}
+            _assert_no_traceback(dup_res)
+            assert dup_res.status_code == 409, (
+                f"Kỳ vọng 409 khi trùng alert_fingerprints, nhận {dup_res.status_code}: {dup_res.text}"
             )
-            if hist_res.status_code == 200:
-                hist_items = hist_res.json().get("data") or []
-                assert len(hist_items) >= 1, (
-                    f"alert_history chưa ghi nhận fingerprint={fingerprint}"
+            assert dup_res.json().get("error", {}).get("code") == "CONFLICT"
+
+            other_envs = [e for e in _list_environment_ids(backend_client) if e != hist_env_id]
+            if other_envs:
+                wrong_env_res = backend_client.post(
+                    INCIDENTS_PATH,
+                    json={
+                        "title": f"[QA-E2E] Wrong env check {fingerprint}",
+                        "severity": "CRITICAL",
+                        "environment_id": other_envs[0],
+                        "alert_fingerprints": [fingerprint],
+                    },
                 )
+                _assert_no_traceback(wrong_env_res)
+                assert wrong_env_res.status_code == 422, (
+                    f"Kỳ vọng 422 khi sai environment_id (BR-009), nhận "
+                    f"{wrong_env_res.status_code}: {wrong_env_res.text}"
+                )
+                assert wrong_env_res.json().get("error", {}).get("code") == "VALIDATION_ERROR"
 
-            env_id = _get_default_environment_id(backend_client)
-            if not env_id:
-                pytest.skip("DB chưa có environment để tạo Incident kiểm chứng dedup.")
             created = _create_incident_via_api(
-                backend_client, fingerprint=fingerprint, environment_id=env_id
+                backend_client,
+                fingerprint=fingerprint,
+                environment_id=hist_env_id,
+                alert_fingerprints=[fingerprint],
+                starts_at=starts_at,
             )
             created_incident_id = str(created["id"])
-            assert created.get("status") == "DETECTED"
-
-            # Gắn trùng cùng fingerprint -> 409 CONFLICT (BR-009), tổng Incident vẫn là 1
-            dup_link = backend_client.post(
-                f"{INCIDENTS_PATH}/{created_incident_id}/alerts",
-                json={"alert_fingerprints": [fingerprint]},
+            alert_linked = True
+            _assert_incident_detail_contract(
+                created,
+                expected_id=created_incident_id,
+                expected_env_id=hist_env_id,
+                expected_status="DETECTED",
             )
-            if dup_link.status_code not in (404, 405, 501):
-                assert dup_link.status_code == 409
+        else:
+            # Fallback khi lab chưa nạp seed-demo.sql (alert_history.environment_id is NULL)
+            env_id = _get_default_environment_id(backend_client)
+            if not env_id:
+                pytest.skip("DB chưa có environment để tạo Incident kiểm chứng API-027/028/030.")
+            target_env_id = env_id
 
-            incidents_check = _fetch_incidents_or_skip(backend_client, page_size=100)
-            assert len(_find_incidents_by_fingerprint(incidents_check, fingerprint)) == 1
+            unscoped_res = backend_client.post(
+                INCIDENTS_PATH,
+                json={
+                    "title": f"[QA-E2E] Unscoped alert check {fingerprint}",
+                    "severity": "CRITICAL",
+                    "environment_id": env_id,
+                    "alert_fingerprints": [fingerprint],
+                },
+            )
+            _assert_no_traceback(unscoped_res)
+            assert unscoped_res.status_code == 422, (
+                f"Kỳ vọng 422 khi alert_history.environment_id=NULL (BR-009), nhận "
+                f"{unscoped_res.status_code}: {unscoped_res.text}"
+            )
+            assert unscoped_res.json().get("error", {}).get("code") == "VALIDATION_ERROR"
+
+            created = _create_incident_via_api(
+                backend_client,
+                fingerprint=fingerprint,
+                environment_id=env_id,
+                alert_fingerprints=[],
+                starts_at=starts_at,
+            )
+            created_incident_id = str(created["id"])
+            _assert_incident_detail_contract(
+                created,
+                expected_id=created_incident_id,
+                expected_env_id=env_id,
+                expected_status="DETECTED",
+            )
+
+        # Kiểm chứng API-027: GET /api/v1/incidents với bộ lọc, tìm kiếm, sắp xếp & phân trang
+        list_res = backend_client.get(
+            INCIDENTS_PATH,
+            params={
+                "environment_id": target_env_id,
+                "status": "DETECTED",
+                "severity": "CRITICAL",
+                "q": fingerprint,
+                "sort": "-severity,-created_at",
+                "page": 1,
+                "page_size": 10,
+            },
+        )
+        assert list_res.status_code == 200, (
+            f"GET {INCIDENTS_PATH} (API-027) thất bại ({list_res.status_code}): {list_res.text}"
+        )
+        list_req_id = list_res.headers.get("X-Request-ID", "").strip()
+        list_body = list_res.json()
+        assert list_req_id and list_body.get("meta", {}).get("request_id") == list_req_id
+        pagination = list_body.get("meta", {}).get("pagination")
+        assert isinstance(pagination, dict)
+        for field in ("page", "page_size", "total_items", "total_pages"):
+            assert isinstance(pagination.get(field), int), (
+                f"pagination.{field} phải là int: {pagination}"
+            )
+        listed_items = list_body.get("data") or []
+        matched_listed = [i for i in listed_items if str(i.get("id")) == created_incident_id]
+        assert len(matched_listed) == 1, (
+            f"Không tìm thấy duy nhất Incident {created_incident_id} trong API-027: {listed_items}"
+        )
+        for field in (
+            "id",
+            "code",
+            "title",
+            "status",
+            "severity",
+            "environment_id",
+            "assignee",
+            "started_at",
+            "created_at",
+            "updated_at",
+        ):
+            assert field in matched_listed[0], (
+                f"Thiếu trường '{field}' trong IncidentItem (API-027): {matched_listed[0]}"
+            )
+
+        # Kiểm chứng API-030: GET /api/v1/incidents/{id}
+        detail_res = backend_client.get(f"{INCIDENTS_PATH}/{created_incident_id}")
+        assert detail_res.status_code == 200, (
+            f"GET {INCIDENTS_PATH}/{created_incident_id} (API-030) thất bại "
+            f"({detail_res.status_code}): {detail_res.text}"
+        )
+        detail_req_id = detail_res.headers.get("X-Request-ID", "").strip()
+        detail_body = detail_res.json()
+        assert detail_req_id and detail_body.get("meta", {}).get("request_id") == detail_req_id
+        detail = detail_body.get("data") or {}
+        _assert_incident_detail_contract(
+            detail,
+            expected_id=created_incident_id,
+            expected_env_id=target_env_id,
+            expected_status="DETECTED",
+        )
+        assert detail["mtta_seconds"] is None
+        assert detail["mttr_seconds"] is None
+        assert detail["impact_stopped_at"] is None
+        if alert_linked:
+            linked_fps = {
+                str(a.get("fingerprint") or a.get("alert_fingerprint") or "").lower()
+                for a in detail["linked_alerts"]
+            }
+            assert fingerprint.lower() in linked_fps, (
+                f"API-030 thiếu fingerprint {fingerprint} trong linked_alerts: {detail['linked_alerts']}"
+            )
+
+        # API-031 chưa triển khai ở PR #66: chỉ kiểm tra 409 nếu route đã mở
+        dup_link = backend_client.post(
+            f"{INCIDENTS_PATH}/{created_incident_id}/alerts",
+            json={"alert_fingerprints": [fingerprint]},
+        )
+        if dup_link.status_code not in (404, 405, 501):
+            assert dup_link.status_code == 409
     finally:
+        if firing_sent and not resolved_sent:
+            try:
+                resolved_payload = _build_alertmanager_v4_payload(
+                    fingerprint=fingerprint,
+                    status="resolved",
+                    starts_at=starts_at,
+                    ends_at=ends_at,
+                )
+                backend_client.post(
+                    WEBHOOK_PATH, json=resolved_payload, headers=_webhook_headers()
+                )
+                resolved_sent = True
+            except Exception:
+                pass
         _close_incident_safely(backend_client, created_incident_id)
 
 
 @pytest.mark.api
 def test_incident_lifecycle_and_history_timeline(backend_client: httpx.Client):
     """TC-INC-02: Vòng đời DETECTED -> ACKNOWLEDGED -> INVESTIGATING -> RESOLVED -> CLOSED + timeline."""
+    # Kiểm tra route PATCH /api/v1/incidents/{id} (API-029) trước khi tạo bản ghi test tránh rác DB
+    _fetch_incidents_or_skip(backend_client, page_size=5)
+    probe_res = backend_client.patch(
+        f"{INCIDENTS_PATH}/{uuid.uuid4()}", json={"status": "ACKNOWLEDGED"}
+    )
+    if probe_res.status_code in (405, 501):
+        pytest.skip(
+            f"M05 chưa triển khai PATCH {INCIDENTS_PATH}/{{id}} (API-029, HTTP {probe_res.status_code})."
+        )
+
     fingerprint = _new_test_fingerprint()
+    starts_dt = datetime.now(timezone.utc).replace(microsecond=0) - timedelta(seconds=30)
+    ends_dt = starts_dt + timedelta(seconds=15)
+    starts_at = starts_dt.strftime("%Y-%m-%dT%H:%M:%SZ")
+    ends_at = ends_dt.strftime("%Y-%m-%dT%H:%M:%SZ")
     incident_id: str | None = None
 
     try:
-        incident_id = _provision_test_incident(backend_client, fingerprint=fingerprint)
+        incident_id, _env_id, _linked = _provision_test_incident(
+            backend_client, fingerprint=fingerprint, starts_at=starts_at
+        )
 
-        for next_status, note in (
-            ("ACKNOWLEDGED", None),
-            ("INVESTIGATING", None),
-        ):
+        for next_status in ("ACKNOWLEDGED", "INVESTIGATING"):
             updated = _patch_incident_status(
                 backend_client,
                 incident_id,
                 to_status=next_status,
-                comment=f"QA transition to {next_status}",
             )
             assert updated.get("status") == next_status
 
@@ -747,7 +1022,6 @@ def test_incident_lifecycle_and_history_timeline(backend_client: httpx.Client):
             backend_client,
             incident_id,
             to_status="CLOSED",
-            comment="QA lifecycle check completed",
         )
         assert closed.get("status") == "CLOSED"
 
@@ -772,6 +1046,19 @@ def test_incident_lifecycle_and_history_timeline(backend_client: httpx.Client):
                 f"Timeline thiếu mốc chuyển trạng thái '{expected_stage}': {events}"
             )
     finally:
+        if incident_id:
+            try:
+                resolved_payload = _build_alertmanager_v4_payload(
+                    fingerprint=fingerprint,
+                    status="resolved",
+                    starts_at=starts_at,
+                    ends_at=ends_at,
+                )
+                backend_client.post(
+                    WEBHOOK_PATH, json=resolved_payload, headers=_webhook_headers()
+                )
+            except Exception:
+                pass
         _close_incident_safely(backend_client, incident_id)
 
 
@@ -779,30 +1066,31 @@ def test_incident_lifecycle_and_history_timeline(backend_client: httpx.Client):
 def test_alert_resolved_webhook_does_not_auto_close_incident(
     backend_client: httpx.Client,
 ):
-    """TC-INC-03 & BR-011: Webhook resolved chuyển alert sang RESOLVED nhưng KHÔNG tự đóng CLOSED Incident."""
+    """TC-INC-03 & BR-011: Webhook resolved cập nhật impact_stopped_at nhưng KHÔNG tự đóng Incident."""
     fingerprint = _new_test_fingerprint()
-    starts_at = _utc_z()
+    starts_dt = datetime.now(timezone.utc).replace(microsecond=0) - timedelta(seconds=30)
+    ends_dt = starts_dt + timedelta(seconds=15)
+    starts_at = starts_dt.strftime("%Y-%m-%dT%H:%M:%SZ")
+    ends_at = ends_dt.strftime("%Y-%m-%dT%H:%M:%SZ")
     incident_id: str | None = None
+    resolved_sent = False
 
     try:
-        incident_id = _provision_test_incident(backend_client, fingerprint=fingerprint)
-        ack = _patch_incident_status(
-            backend_client,
-            incident_id,
-            to_status="ACKNOWLEDGED",
-            comment="QA acknowledged before resolved webhook",
+        incident_id, env_id, alert_linked = _provision_test_incident(
+            backend_client, fingerprint=fingerprint, starts_at=starts_at
         )
-        assert ack.get("status") == "ACKNOWLEDGED"
 
+        # Kiểm chứng trực tiếp ở trạng thái DETECTED (tương thích PR #66 chưa có PATCH API-029)
         resolved_payload = _build_alertmanager_v4_payload(
             fingerprint=fingerprint,
             status="resolved",
             starts_at=starts_at,
-            ends_at=_utc_z(),
+            ends_at=ends_at,
         )
         _send_webhook_or_skip(backend_client, resolved_payload)
+        resolved_sent = True
 
-        # Kiểm tra alert_history ghi nhận RESOLVED (nếu endpoint khả dụng)
+        # Kiểm tra alert_history ghi nhận RESOLVED
         hist_res = backend_client.get(
             ALERTS_HISTORY_PATH, params={"fingerprint": fingerprint}
         )
@@ -815,35 +1103,151 @@ def test_alert_resolved_webhook_does_not_auto_close_incident(
                 f"alert_history chưa chuyển RESOLVED sau webhook: {hist_items}"
             )
 
-        # Kiểm tra BR-011: Incident tuyệt đối KHÔNG tự chuyển sang CLOSED
+        # Kiểm tra BR-011 qua API-030: Incident giữ nguyên DETECTED, tuyệt đối KHÔNG tự CLOSED
         inc_res = backend_client.get(f"{INCIDENTS_PATH}/{incident_id}")
-        assert inc_res.status_code == 200
-        inc_data = inc_res.json().get("data", inc_res.json())
+        assert inc_res.status_code == 200, inc_res.text
+        inc_data = inc_res.json().get("data") or {}
+        _assert_incident_detail_contract(
+            inc_data,
+            expected_id=incident_id,
+            expected_env_id=env_id,
+            expected_status="DETECTED",
+        )
         assert inc_data.get("status") != "CLOSED", (
             f"Vi phạm BR-011: Incident tự động chuyển CLOSED khi nhận webhook resolved: {inc_data}"
         )
-        assert inc_data.get("status") == "ACKNOWLEDGED"
+        if alert_linked:
+            stopped = inc_data.get("impact_stopped_at")
+            assert isinstance(stopped, str) and stopped.endswith("Z"), (
+                f"BR-011: impact_stopped_at phải được cập nhật UTC 'Z' sau khi alert RESOLVED: {inc_data}"
+            )
+            assert stopped == ends_at, (
+                f"impact_stopped_at ({stopped}) không khớp ends_at ({ends_at})"
+            )
+            linked_states = {
+                a.get("state")
+                for a in inc_data["linked_alerts"]
+                if str(a.get("fingerprint") or "").lower() == fingerprint.lower()
+            }
+            assert linked_states == {"RESOLVED"}, (
+                f"Trạng thái linked_alert sau webhook resolved không phải RESOLVED: {inc_data['linked_alerts']}"
+            )
     finally:
+        if incident_id and not resolved_sent:
+            try:
+                resolved_payload = _build_alertmanager_v4_payload(
+                    fingerprint=fingerprint,
+                    status="resolved",
+                    starts_at=starts_at,
+                    ends_at=ends_at,
+                )
+                backend_client.post(
+                    WEBHOOK_PATH, json=resolved_payload, headers=_webhook_headers()
+                )
+            except Exception:
+                pass
         _close_incident_safely(backend_client, incident_id)
 
 
 @pytest.mark.api
 def test_incidents_negative_validation(backend_client: httpx.Client):
-    """TC-API-06, TC-INC-04..06: Kiểm tra 404/422 khi truyền Incident ID không hợp lệ hoặc không tồn tại."""
+    """TC-API-06, API-027/028/030, TC-INC-04..06: Kiểm tra 404/409/422 cho /incidents."""
     # Xác nhận route incidents đã mount trước khi kiểm thử ID không tồn tại (tránh false-positive 404)
     _fetch_incidents_or_skip(backend_client, page_size=5)
 
     invalid_id_res = backend_client.get(f"{INCIDENTS_PATH}/non-existent-id-999999")
     _assert_no_traceback(invalid_id_res)
-    assert invalid_id_res.status_code in (404, 422), (
-        f"Kỳ vọng 404 hoặc 422 cho ID sai định dạng, nhận {invalid_id_res.status_code}"
+    assert invalid_id_res.status_code == 422, (
+        f"Kỳ vọng 422 cho ID sai định dạng, nhận {invalid_id_res.status_code}: {invalid_id_res.text}"
     )
+    assert invalid_id_res.json().get("error", {}).get("code") == "VALIDATION_ERROR"
 
     missing_uuid_res = backend_client.get(f"{INCIDENTS_PATH}/{uuid.uuid4()}")
     _assert_no_traceback(missing_uuid_res)
     assert missing_uuid_res.status_code == 404, (
-        f"Kỳ vọng 404 cho UUID không tồn tại, nhận {missing_uuid_res.status_code}"
+        f"Kỳ vọng 404 cho UUID không tồn tại, nhận {missing_uuid_res.status_code}: {missing_uuid_res.text}"
     )
+    assert missing_uuid_res.json().get("error", {}).get("code") == "NOT_FOUND"
+
+    # Kiểm tra negative validation API-027 (IncidentListQuery extra="forbid")
+    invalid_list_queries = [
+        {"status": "INVALID"},
+        {"severity": "BOGUS"},
+        {"environment_id": "not-a-uuid"},
+        {"assignee_id": "not-a-uuid"},
+        {"sort": "-title"},
+        {"page": 0},
+        {"page_size": 101},
+        {"from": "2026-12-28T12:00:00Z", "to": "2026-12-28T11:00:00Z"},
+        {"unknown_param": "1"},
+    ]
+    for params in invalid_list_queries:
+        res = backend_client.get(INCIDENTS_PATH, params=params)
+        _assert_no_traceback(res)
+        assert res.status_code == 422, (
+            f"Kỳ vọng 422 cho GET {INCIDENTS_PATH} params={params}, nhận {res.status_code}: {res.text}"
+        )
+        assert res.json().get("error", {}).get("code") == "VALIDATION_ERROR"
+
+    # Kiểm tra negative validation API-028 (IncidentCreateRequest extra="forbid")
+    valid_env_id = _get_default_environment_id(backend_client)
+    sample_env_id = valid_env_id or str(uuid.uuid4())
+    invalid_create_payloads = [
+        {"title": "abc", "severity": "CRITICAL", "environment_id": sample_env_id},
+        {"title": "[QA-E2E] Bad severity", "severity": "BOGUS", "environment_id": sample_env_id},
+        {
+            "title": "[QA-E2E] Extra field",
+            "severity": "CRITICAL",
+            "environment_id": sample_env_id,
+            "unknown_field": "disallowed",
+        },
+        {
+            "title": "[QA-E2E] Missing environment",
+            "severity": "CRITICAL",
+            "environment_id": str(uuid.uuid4()),
+        },
+    ]
+    for bad_payload in invalid_create_payloads:
+        res = backend_client.post(INCIDENTS_PATH, json=bad_payload)
+        _assert_no_traceback(res)
+        assert res.status_code == 422, (
+            f"Kỳ vọng 422 cho POST {INCIDENTS_PATH} payload={bad_payload}, "
+            f"nhận {res.status_code}: {res.text}"
+        )
+        assert res.json().get("error", {}).get("code") == "VALIDATION_ERROR"
+
+    if valid_env_id is not None:
+        missing_fp_res = backend_client.post(
+            INCIDENTS_PATH,
+            json={
+                "title": "[QA-E2E] Missing fingerprint check",
+                "severity": "CRITICAL",
+                "environment_id": valid_env_id,
+                "alert_fingerprints": ["000000000000dead"],
+            },
+        )
+        _assert_no_traceback(missing_fp_res)
+        assert missing_fp_res.status_code == 422, (
+            f"Kỳ vọng 422 cho fingerprint không tồn tại, nhận "
+            f"{missing_fp_res.status_code}: {missing_fp_res.text}"
+        )
+        assert missing_fp_res.json().get("error", {}).get("code") == "VALIDATION_ERROR"
+
+        dup_fp_res = backend_client.post(
+            INCIDENTS_PATH,
+            json={
+                "title": "[QA-E2E] Duplicate fingerprint check",
+                "severity": "CRITICAL",
+                "environment_id": valid_env_id,
+                "alert_fingerprints": ["000000000000dead", "000000000000DEAD"],
+            },
+        )
+        _assert_no_traceback(dup_fp_res)
+        assert dup_fp_res.status_code == 409, (
+            f"Kỳ vọng 409 cho alert_fingerprints trùng, nhận "
+            f"{dup_fp_res.status_code}: {dup_fp_res.text}"
+        )
+        assert dup_fp_res.json().get("error", {}).get("code") == "CONFLICT"
 
 
 @pytest.mark.api
