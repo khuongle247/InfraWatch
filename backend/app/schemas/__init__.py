@@ -1,4 +1,5 @@
 from .enums import *
+from .health import DependencyHealth, HealthCheckResponse
 from .user import UserBase, UserCreate, UserUpdate, UserResponse
 from .environment import (
     EnvironmentDetail,

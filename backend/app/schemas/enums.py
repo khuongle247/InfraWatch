@@ -77,3 +77,9 @@ class ServiceStatus(str, Enum):
     DOWN = "DOWN"
     DEGRADED = "DEGRADED"
     UNKNOWN = "UNKNOWN"
+
+
+class HealthStatus(str, Enum):
+    HEALTHY = "HEALTHY"
+    DEGRADED = "DEGRADED"
+    UNHEALTHY = "UNHEALTHY"

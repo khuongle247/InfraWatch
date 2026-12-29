@@ -1,5 +1,7 @@
 import uuid
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.openapi.docs import get_swagger_ui_html, get_swagger_ui_oauth2_redirect_html
+from fastapi.staticfiles import StaticFiles
 from app.core.config import settings
 from app.core.exceptions import register_exception_handlers
 from app.core.logging import logger
@@ -27,9 +29,28 @@ def create_application() -> FastAPI:
         title=settings.PROJECT_NAME,
         version=settings.VERSION,
         openapi_url=f"{settings.API_V1_STR}/openapi.json",
-        docs_url="/docs",
+        docs_url=None,
         redoc_url="/redoc",
     )
+
+    # Serve Swagger UI locally so the monitoring lab does not depend on a CDN.
+    application.mount("/docs/assets", StaticFiles(packages=[("fastapi_offline", "static")]))
+
+    @application.get("/docs", include_in_schema=False)
+    async def swagger_ui(request: Request):
+        root = request.scope.get("root_path", "").rstrip("/")
+        return get_swagger_ui_html(
+            openapi_url=f"{root}{application.openapi_url}",
+            title=f"{application.title} - Swagger UI",
+            swagger_js_url=f"{root}/docs/assets/swagger-ui-bundle.js",
+            swagger_css_url=f"{root}/docs/assets/swagger-ui.css",
+            swagger_favicon_url=f"{root}/docs/assets/favicon.png",
+            oauth2_redirect_url=f"{root}{application.swagger_ui_oauth2_redirect_url}",
+        )
+
+    @application.get(application.swagger_ui_oauth2_redirect_url, include_in_schema=False)
+    async def swagger_ui_redirect():
+        return get_swagger_ui_oauth2_redirect_html()
 
     # Set up CORS middleware
     application.add_middleware(

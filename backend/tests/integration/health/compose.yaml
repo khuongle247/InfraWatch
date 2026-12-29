@@ -1,0 +1,29 @@
+# Private API-042 stack. Only the backend container calls localhost:8000.
+services:
+  backend:
+    build: ../../..
+    healthcheck:
+      interval: 2s
+      retries: 20
+    environment:
+      DATABASE_URL: postgresql+asyncpg://health:${HEALTH_TEST_PASSWORD:?}@postgres:5432/health
+      PROMETHEUS_URL: http://prometheus:9090
+      ALERTMANAGER_URL: http://alertmanager:9093
+      AUTH_ENABLED: "true"
+
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: health
+      POSTGRES_USER: health
+      POSTGRES_PASSWORD: ${HEALTH_TEST_PASSWORD:?}
+
+  prometheus:
+    image: prom/prometheus:v2.52.0
+
+  alertmanager:
+    image: prom/alertmanager:v0.28.1
+
+networks:
+  default:
+    internal: true
