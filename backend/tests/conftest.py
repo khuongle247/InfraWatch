@@ -11,15 +11,16 @@ from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import NullPool
 
+# Settings yêu cầu DATABASE_URL ngay khi import app, kể cả khi unit test mock toàn bộ kết nối.
+TEST_DATABASE_URL = os.getenv(
+    "TEST_DATABASE_URL", "postgresql+asyncpg://postgres:123456@localhost:5432/infra_watch_test"
+)
+os.environ.setdefault("DATABASE_URL", TEST_DATABASE_URL)
+
 from app.main import app
 from app.api.dependencies import get_db
 from app.models.infrastructure import Environment, Node
 from app.schemas.environment import EnvironmentType
-
-# Dùng database test riêng
-TEST_DATABASE_URL = os.getenv(
-    "TEST_DATABASE_URL", "postgresql+asyncpg://postgres:123456@localhost:5432/infra_watch_test"
-)
 
 TEST_SCHEMA = f"infrawatch_test_{uuid.uuid4().hex}"
 engine_test = create_async_engine(
