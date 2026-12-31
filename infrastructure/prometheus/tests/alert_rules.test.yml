@@ -12,6 +12,8 @@ tests:
         values: '0+0x24'
       - series: 'up{job="cadvisor",instance="cadvisor:8080",environment="local",site="lab-site-01",cluster="infrawatch-lab",node_id="monitoring-vm-01"}'
         values: '0+0x24'
+      - series: 'up{job="blackbox-http",instance="http://backend:8000/health",environment="local",site="lab-site-01",cluster="infrawatch-lab",node_id="monitoring-vm-01",service_name="infrawatch-backend",container_expected="true"}'
+        values: '1+0x24'
       - series: 'up{job="alertmanager",instance="alertmanager:9093",environment="local",site="lab-site-01",cluster="infrawatch-lab",node_id="monitoring-vm-01"}'
         values: '1+0x24'
       - series: 'node_cpu_seconds_total{job="node-exporter-local",instance="node-exporter:9100",environment="local",site="lab-site-01",cluster="infrawatch-lab",node_id="monitoring-vm-01",provider="local-virtualization",hostname="InfraWatch-server",cpu="0",mode="idle"}'
@@ -244,20 +246,7 @@ tests:
               description: "Container infrawatch-backend sử dụng RAM vượt quá 512 MiB trong 60 giây."
       - eval_time: 6m
         alertname: ContainerDown
-        exp_alerts:
-          - exp_labels:
-              severity: critical
-              alert_class: availability
-              name: infrawatch-backend
-              instance: cadvisor:8080
-              environment: local
-              site: lab-site-01
-              cluster: infrawatch-lab
-              node_id: monitoring-vm-01
-              service_name: infrawatch-backend
-            exp_annotations:
-              summary: "ContainerDown trên infrawatch-backend"
-              description: "Container infrawatch-backend không gửi tín hiệu hoạt động trong hơn 25 giây; điều kiện này được duy trì thêm 30 giây trước khi cảnh báo."
+        exp_alerts: []
       - eval_time: 7m
         alertname: ContainerDown
         exp_alerts: []
@@ -267,6 +256,19 @@ tests:
       - eval_time: 6m
         alertname: ServiceEndpointDown
         exp_alerts:
+          - exp_labels:
+              severity: critical
+              alert_class: availability
+              job: blackbox-http
+              instance: http://backend:8000/health
+              environment: local
+              site: lab-site-01
+              cluster: infrawatch-lab
+              node_id: monitoring-vm-01
+              service_name: infrawatch-backend
+            exp_annotations:
+              summary: "Endpoint http://backend:8000/health không phản hồi [local]"
+              description: "Dịch vụ infrawatch-backend (http://backend:8000/health) không phản hồi phép kiểm tra tình trạng trong 30 giây."
           - exp_labels:
               severity: critical
               alert_class: availability
@@ -302,6 +304,59 @@ tests:
 
   - interval: 15s
     input_series:
+      - series: 'up{job="cadvisor",instance="cadvisor:8080",environment="local",site="lab-site-01",cluster="infrawatch-lab",node_id="monitoring-vm-01"}'
+        values: '1+0x60'
+      - series: 'up{job="blackbox-http",instance="http://backend:8000/health",environment="local",site="lab-site-01",cluster="infrawatch-lab",node_id="monitoring-vm-01",service_name="infrawatch-backend",container_expected="true"}'
+        values: '1+0x60'
+      - series: 'container_last_seen{instance="cadvisor:8080",environment="local",site="lab-site-01",cluster="infrawatch-lab",node_id="monitoring-vm-01",name="infrawatch-backend",service_name="infrawatch-backend",id="old-id"}'
+        values: '0+0x26'
+      - series: 'container_last_seen{instance="cadvisor:8080",environment="local",site="lab-site-01",cluster="infrawatch-lab",node_id="monitoring-vm-01",name="infrawatch-backend",service_name="infrawatch-backend",id="new-id"}'
+        values: '_x26 405+0x28'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: ContainerDown
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              alert_class: availability
+              service_name: infrawatch-backend
+              environment: local
+              site: lab-site-01
+              cluster: infrawatch-lab
+              node_id: monitoring-vm-01
+            exp_annotations:
+              summary: "Container infrawatch-backend không hoạt động"
+              description: "Container thuộc service infrawatch-backend không gửi container_last_seen mới trong hơn 25 giây. Cảnh báo tiếp tục khi service còn được đánh dấu cần chạy và cAdvisor vẫn scrape được."
+      - eval_time: 7m
+        alertname: ContainerDown
+        exp_alerts: []
+
+  - interval: 15s
+    input_series:
+      - series: 'up{job="cadvisor",instance="cadvisor:8080",environment="local",site="lab-site-01",cluster="infrawatch-lab",node_id="monitoring-vm-01"}'
+        values: '1+0x60'
+      - series: 'up{job="blackbox-http",instance="http://backend:8000/health",environment="local",site="lab-site-01",cluster="infrawatch-lab",node_id="monitoring-vm-01",service_name="infrawatch-backend",container_expected="true"}'
+        values: '1+0x60'
+      - series: 'container_last_seen{instance="cadvisor:8080",environment="local",site="lab-site-01",cluster="infrawatch-lab",node_id="monitoring-vm-01",name="infrawatch-backend",service_name="infrawatch-backend",id="old-id"}'
+        values: '0'
+    alert_rule_test:
+      - eval_time: 12m
+        alertname: ContainerDown
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              alert_class: availability
+              service_name: infrawatch-backend
+              environment: local
+              site: lab-site-01
+              cluster: infrawatch-lab
+              node_id: monitoring-vm-01
+            exp_annotations:
+              summary: "Container infrawatch-backend không hoạt động"
+              description: "Container thuộc service infrawatch-backend không gửi container_last_seen mới trong hơn 25 giây. Cảnh báo tiếp tục khi service còn được đánh dấu cần chạy và cAdvisor vẫn scrape được."
+
+  - interval: 15s
+    input_series:
       - series: 'up{job="node-exporter-local",instance="node-exporter:9100",environment="local",site="lab-site-01",cluster="infrawatch-lab",node_id="monitoring-vm-01"}'
         values: '1+0x4'
       - series: 'node_cpu_seconds_total{job="node-exporter-local",instance="node-exporter:9100",environment="local",site="lab-site-01",cluster="infrawatch-lab",node_id="monitoring-vm-01",cpu="0",mode="idle"}'
@@ -310,9 +365,11 @@ tests:
         values: '1 1'
       - series: 'node_memory_MemTotal_bytes{job="node-exporter-local",instance="node-exporter:9100",environment="local",site="lab-site-01",cluster="infrawatch-lab",node_id="monitoring-vm-01"}'
         values: '1+0x4'
-      - series: 'node_filesystem_free_bytes{job="node-exporter-local",instance="node-exporter:9100",environment="local",site="lab-site-01",cluster="infrawatch-lab",node_id="monitoring-vm-01",mountpoint="/data"}'
-        values: '1+0x4'
-      - series: 'node_filesystem_size_bytes{job="node-exporter-local",instance="node-exporter:9100",environment="local",site="lab-site-01",cluster="infrawatch-lab",node_id="monitoring-vm-01",mountpoint="/data"}'
+      - series: 'node_filesystem_free_bytes{job="node-exporter-local",instance="node-exporter:9100",environment="local",site="lab-site-01",cluster="infrawatch-lab",node_id="monitoring-vm-01",mountpoint="/"}'
+        values: '1 1'
+      - series: 'node_filesystem_size_bytes{job="node-exporter-local",instance="node-exporter:9100",environment="local",site="lab-site-01",cluster="infrawatch-lab",node_id="monitoring-vm-01",mountpoint="/"}'
+        values: '1 1'
+      - series: 'node_network_receive_bytes_total{job="node-exporter-local",instance="node-exporter:9100",environment="local",site="lab-site-01",cluster="infrawatch-lab",node_id="monitoring-vm-01",device="eth0"}'
         values: '1 1'
       # Synthetic healthy target verifies labels and freshness remain isolated by environment/node.
       - series: 'up{job="node-exporter-dc",instance="dc-test:9100",environment="dc",site="lab-site-01",cluster="infrawatch-lab",node_id="dc-vm-01"}'
@@ -323,9 +380,11 @@ tests:
         values: '1+0x4'
       - series: 'node_memory_MemTotal_bytes{job="node-exporter-dc",instance="dc-test:9100",environment="dc",site="lab-site-01",cluster="infrawatch-lab",node_id="dc-vm-01"}'
         values: '1+0x4'
-      - series: 'node_filesystem_free_bytes{job="node-exporter-dc",instance="dc-test:9100",environment="dc",site="lab-site-01",cluster="infrawatch-lab",node_id="dc-vm-01",mountpoint="/data"}'
+      - series: 'node_filesystem_free_bytes{job="node-exporter-dc",instance="dc-test:9100",environment="dc",site="lab-site-01",cluster="infrawatch-lab",node_id="dc-vm-01",mountpoint="/"}'
         values: '1+0x4'
-      - series: 'node_filesystem_size_bytes{job="node-exporter-dc",instance="dc-test:9100",environment="dc",site="lab-site-01",cluster="infrawatch-lab",node_id="dc-vm-01",mountpoint="/data"}'
+      - series: 'node_filesystem_size_bytes{job="node-exporter-dc",instance="dc-test:9100",environment="dc",site="lab-site-01",cluster="infrawatch-lab",node_id="dc-vm-01",mountpoint="/"}'
+        values: '1+0x4'
+      - series: 'node_network_receive_bytes_total{job="node-exporter-dc",instance="dc-test:9100",environment="dc",site="lab-site-01",cluster="infrawatch-lab",node_id="dc-vm-01",device="eth0"}'
         values: '1+0x4'
     alert_rule_test:
       - eval_time: 15s
@@ -334,7 +393,7 @@ tests:
       - eval_time: 30s
         alertname: HostMetricsStale
         exp_alerts: []
-      - eval_time: 45s
+      - eval_time: 1m
         alertname: HostMetricsStale
         exp_alerts:
           - exp_labels:
@@ -376,3 +435,16 @@ tests:
             exp_annotations:
               summary: "Số liệu filesystem không được cập nhật trên monitoring-vm-01 [local]"
               description: "Các số liệu filesystem của job node-exporter-local (node-exporter:9100) không được cập nhật trong 30 giây."
+          - exp_labels:
+              severity: warning
+              alert_class: monitoring_health
+              metric_group: network
+              job: node-exporter-local
+              instance: node-exporter:9100
+              environment: local
+              site: lab-site-01
+              cluster: infrawatch-lab
+              node_id: monitoring-vm-01
+            exp_annotations:
+              summary: "Số liệu network không được cập nhật trên monitoring-vm-01 [local]"
+              description: "Các số liệu network của job node-exporter-local (node-exporter:9100) không được cập nhật trong 30 giây."
