@@ -258,16 +258,60 @@ def _create_incident_via_api(
     return data
 
 
+def _assert_incident_event_contract(
+    event: dict[str, Any], *, expected_incident_id: str
+) -> None:
+    """Kiểm chứng schema IncidentTimelineItem / IncidentEventResponse (API-032, PR #72).
+
+    Lưu ý: trường tác nhân trong response thực tế của M05 là `actor_id` (UUID | None),
+    không phải `actor`.
+    """
+    required_fields = (
+        "id",
+        "incident_id",
+        "event_type",
+        "from_status",
+        "to_status",
+        "note",
+        "actor_id",
+        "created_at",
+    )
+    for field in required_fields:
+        assert field in event, f"Thiếu trường '{field}' trong IncidentEvent: {event}"
+    assert isinstance(event["id"], int) and not isinstance(event["id"], bool), (
+        f"event.id phải là int: {event['id']!r}"
+    )
+    assert str(event["incident_id"]) == expected_incident_id
+    assert event["event_type"] in {
+        "CREATED",
+        "STATUS_CHANGED",
+        "REOPENED",
+        "UPDATED",
+        "NOTE_ADDED",
+        "ALERT_LINKED",
+    }, f"event_type không hợp lệ: {event['event_type']!r}"
+    assert event["actor_id"] is None or isinstance(event["actor_id"], str), (
+        f"actor_id phải là UUID str hoặc None: {event['actor_id']!r}"
+    )
+    assert isinstance(event["created_at"], str) and event["created_at"].endswith("Z"), (
+        f"event.created_at phải chuẩn UTC 'Z': {event['created_at']!r}"
+    )
+
+
 def _patch_incident_status(
     backend_client: httpx.Client,
     incident_id: str,
     *,
     to_status: str,
     resolution_note: str | None = None,
+    comment: str | None = None,
 ) -> dict[str, Any]:
+    """Gọi PATCH /api/v1/incidents/{id} (M05 gắn mã API-031)."""
     payload: dict[str, Any] = {"status": to_status}
     if resolution_note is not None:
         payload["resolution_note"] = resolution_note
+    if comment is not None:
+        payload["comment"] = comment
 
     res = backend_client.patch(f"{INCIDENTS_PATH}/{incident_id}", json=payload)
     _skip_if_route_unimplemented(res, f"PATCH {INCIDENTS_PATH}/{{id}}")
@@ -275,6 +319,10 @@ def _patch_incident_status(
         f"PATCH {INCIDENTS_PATH}/{incident_id} -> {to_status} thất bại ({res.status_code}): {res.text}"
     )
     body = res.json()
+    request_id_header = res.headers.get("X-Request-ID", "").strip()
+    assert request_id_header and body.get("meta", {}).get("request_id") == request_id_header, (
+        f"X-Request-ID ({request_id_header}) không khớp meta.request_id: {body.get('meta')}"
+    )
     return body.get("data", body)
 
 
@@ -952,7 +1000,7 @@ def test_alertmanager_webhook_creates_and_deduplicates_incident(
                 f"API-030 thiếu fingerprint {fingerprint} trong linked_alerts: {detail['linked_alerts']}"
             )
 
-        # API-031 chưa triển khai ở PR #66: chỉ kiểm tra 409 nếu route đã mở
+        # API-033 (POST /incidents/{id}/alerts) ngoài phạm vi PR #66/#72: chỉ kiểm tra 409 nếu route đã mở
         dup_link = backend_client.post(
             f"{INCIDENTS_PATH}/{created_incident_id}/alerts",
             json={"alert_fingerprints": [fingerprint]},
@@ -979,15 +1027,21 @@ def test_alertmanager_webhook_creates_and_deduplicates_incident(
 
 @pytest.mark.api
 def test_incident_lifecycle_and_history_timeline(backend_client: httpx.Client):
-    """TC-INC-02: Vòng đời DETECTED -> ACKNOWLEDGED -> INVESTIGATING -> RESOLVED -> CLOSED + timeline."""
-    # Kiểm tra route PATCH /api/v1/incidents/{id} (API-029) trước khi tạo bản ghi test tránh rác DB
+    """TC-INC-02, API-031 (PATCH), API-032 (/timeline), BR-011: Vòng đời, reopen & timeline PR #72.
+
+    Ánh xạ mã hiệu API trong code M05 (PR #72):
+    - GET /api/v1/incidents/summary -> API-029
+    - PATCH /api/v1/incidents/{id} -> API-031
+    - GET /api/v1/incidents/{id}/timeline -> API-032
+    - POST /api/v1/incidents/{id}/alerts -> API-033
+    """
     _fetch_incidents_or_skip(backend_client, page_size=5)
     probe_res = backend_client.patch(
         f"{INCIDENTS_PATH}/{uuid.uuid4()}", json={"status": "ACKNOWLEDGED"}
     )
     if probe_res.status_code in (405, 501):
         pytest.skip(
-            f"M05 chưa triển khai PATCH {INCIDENTS_PATH}/{{id}} (API-029, HTTP {probe_res.status_code})."
+            f"M05 chưa triển khai PATCH {INCIDENTS_PATH}/{{id}} (API-031, HTTP {probe_res.status_code})."
         )
 
     fingerprint = _new_test_fingerprint()
@@ -995,56 +1049,219 @@ def test_incident_lifecycle_and_history_timeline(backend_client: httpx.Client):
     ends_dt = starts_dt + timedelta(seconds=15)
     starts_at = starts_dt.strftime("%Y-%m-%dT%H:%M:%SZ")
     ends_at = ends_dt.strftime("%Y-%m-%dT%H:%M:%SZ")
+    first_note = f"QA verified root cause fixed ({fingerprint})"
+    comment_text = f"QA timeline note ({fingerprint})"
+    second_note = f"QA re-verified after reopen ({fingerprint})"
     incident_id: str | None = None
 
     try:
-        incident_id, _env_id, _linked = _provision_test_incident(
+        incident_id, env_id, _linked = _provision_test_incident(
             backend_client, fingerprint=fingerprint, starts_at=starts_at
         )
 
-        for next_status in ("ACKNOWLEDGED", "INVESTIGATING"):
-            updated = _patch_incident_status(
-                backend_client,
-                incident_id,
-                to_status=next_status,
-            )
-            assert updated.get("status") == next_status
+        # 1. DETECTED -> ACKNOWLEDGED (ghi T2 lần đầu, tính mtta_seconds)
+        ack = _patch_incident_status(
+            backend_client, incident_id, to_status="ACKNOWLEDGED"
+        )
+        _assert_incident_detail_contract(
+            ack,
+            expected_id=incident_id,
+            expected_env_id=env_id,
+            expected_status="ACKNOWLEDGED",
+        )
+        ack_ts = ack.get("acknowledged_at")
+        assert isinstance(ack_ts, str) and ack_ts.endswith("Z"), (
+            f"acknowledged_at phải chuẩn UTC 'Z': {ack_ts!r}"
+        )
+        assert isinstance(ack["mtta_seconds"], int) and ack["mtta_seconds"] >= 0
+        assert ack["resolved_at"] is None
+        assert ack["mttr_seconds"] is None
 
+        # 2. ACKNOWLEDGED -> INVESTIGATING (giữ nguyên T2)
+        inv = _patch_incident_status(
+            backend_client, incident_id, to_status="INVESTIGATING"
+        )
+        _assert_incident_detail_contract(
+            inv,
+            expected_id=incident_id,
+            expected_env_id=env_id,
+            expected_status="INVESTIGATING",
+        )
+        assert inv["acknowledged_at"] == ack_ts
+
+        # 3. Kiểm tra từ chối BR-011 (422) & chuyển trạng thái sai (409) không ghi dở dang
+        invalid_resolve_payloads = [
+            {"status": "RESOLVED"},
+            {"status": "RESOLVED", "resolution_note": "   "},
+            {"status": "RESOLVED", "resolution_note": "  ok  "},
+            {
+                "status": "RESOLVED",
+                "comment": "Comment cannot replace resolution_note",
+            },
+        ]
+        for bad_payload in invalid_resolve_payloads:
+            bad_res = backend_client.patch(
+                f"{INCIDENTS_PATH}/{incident_id}", json=bad_payload
+            )
+            _assert_no_traceback(bad_res)
+            assert bad_res.status_code == 422, (
+                f"Kỳ vọng 422 cho PATCH {bad_payload}, nhận {bad_res.status_code}: {bad_res.text}"
+            )
+            assert bad_res.json().get("error", {}).get("code") == "VALIDATION_ERROR"
+
+        for bad_status in ("CLOSED", "INVESTIGATING"):
+            conflict_res = backend_client.patch(
+                f"{INCIDENTS_PATH}/{incident_id}", json={"status": bad_status}
+            )
+            _assert_no_traceback(conflict_res)
+            assert conflict_res.status_code == 409, (
+                f"Kỳ vọng 409 cho INVESTIGATING -> {bad_status}, "
+                f"nhận {conflict_res.status_code}: {conflict_res.text}"
+            )
+            assert conflict_res.json().get("error", {}).get("code") == "INVALID_STATE_TRANSITION"
+
+        unchanged_res = backend_client.get(f"{INCIDENTS_PATH}/{incident_id}")
+        assert unchanged_res.status_code == 200, unchanged_res.text
+        assert unchanged_res.json().get("data", {}).get("status") == "INVESTIGATING"
+
+        # 4. INVESTIGATING -> RESOLVED kèm resolution_note + comment
         resolved = _patch_incident_status(
             backend_client,
             incident_id,
             to_status="RESOLVED",
-            resolution_note=f"QA verified root cause fixed ({fingerprint})",
+            resolution_note=first_note,
+            comment=comment_text,
         )
-        assert resolved.get("status") == "RESOLVED"
+        _assert_incident_detail_contract(
+            resolved,
+            expected_id=incident_id,
+            expected_env_id=env_id,
+            expected_status="RESOLVED",
+        )
+        assert resolved["resolution_note"] == first_note
+        assert isinstance(resolved["resolved_at"], str) and resolved["resolved_at"].endswith("Z")
+        assert isinstance(resolved["mttr_seconds"], int) and not isinstance(resolved["mttr_seconds"], bool)
+        assert resolved["acknowledged_at"] == ack_ts
 
-        closed = _patch_incident_status(
+        # 5. Reopen RESOLVED -> INVESTIGATING (xóa T3/MTTR, giữ T2)
+        reopened = _patch_incident_status(
+            backend_client, incident_id, to_status="INVESTIGATING"
+        )
+        _assert_incident_detail_contract(
+            reopened,
+            expected_id=incident_id,
+            expected_env_id=env_id,
+            expected_status="INVESTIGATING",
+        )
+        assert reopened["resolved_at"] is None
+        assert reopened["mttr_seconds"] is None
+        assert reopened["acknowledged_at"] == ack_ts
+
+        # 6. Re-resolve INVESTIGATING -> RESOLVED
+        reresolved = _patch_incident_status(
             backend_client,
             incident_id,
-            to_status="CLOSED",
+            to_status="RESOLVED",
+            resolution_note=second_note,
         )
-        assert closed.get("status") == "CLOSED"
+        _assert_incident_detail_contract(
+            reresolved,
+            expected_id=incident_id,
+            expected_env_id=env_id,
+            expected_status="RESOLVED",
+        )
+        assert reresolved["resolution_note"] == second_note
+        assert isinstance(reresolved["resolved_at"], str) and reresolved["resolved_at"].endswith("Z")
+        assert isinstance(reresolved["mttr_seconds"], int) and not isinstance(reresolved["mttr_seconds"], bool)
 
-        # Kiểm tra lịch sử timeline qua /timeline hoặc embedded trong GET /incidents/{id}
-        tl_res = backend_client.get(f"{INCIDENTS_PATH}/{incident_id}/timeline")
-        if tl_res.status_code == 200:
-            tl_body = tl_res.json()
-            events = tl_body.get("data", tl_body if isinstance(tl_body, list) else [])
-        else:
-            detail_res = backend_client.get(f"{INCIDENTS_PATH}/{incident_id}")
-            assert detail_res.status_code == 200
-            detail = detail_res.json().get("data", detail_res.json())
-            events = detail.get("events") or detail.get("timeline") or []
+        # 7. Close RESOLVED -> CLOSED (ghi T4, giữ T3)
+        closed = _patch_incident_status(
+            backend_client, incident_id, to_status="CLOSED"
+        )
+        _assert_incident_detail_contract(
+            closed,
+            expected_id=incident_id,
+            expected_env_id=env_id,
+            expected_status="CLOSED",
+        )
+        assert isinstance(closed["closed_at"], str) and closed["closed_at"].endswith("Z")
+        assert closed["resolved_at"] == reresolved["resolved_at"]
 
-        recorded_targets = {
-            ev.get("to_status") or ev.get("new_status")
-            for ev in events
-            if isinstance(ev, dict)
-        }
-        for expected_stage in ("ACKNOWLEDGED", "INVESTIGATING", "RESOLVED", "CLOSED"):
-            assert expected_stage in recorded_targets, (
-                f"Timeline thiếu mốc chuyển trạng thái '{expected_stage}': {events}"
+        # 8. Terminal guard trên CLOSED
+        reopen_closed_res = backend_client.patch(
+            f"{INCIDENTS_PATH}/{incident_id}", json={"status": "INVESTIGATING"}
+        )
+        _assert_no_traceback(reopen_closed_res)
+        assert reopen_closed_res.status_code == 409, (
+            f"Kỳ vọng 409 cho CLOSED -> INVESTIGATING, "
+            f"nhận {reopen_closed_res.status_code}: {reopen_closed_res.text}"
+        )
+        assert reopen_closed_res.json().get("error", {}).get("code") == "INVALID_STATE_TRANSITION"
+
+        # 9. Kiểm chứng GET /api/v1/incidents/{id}/timeline (API-032) & trigger DB (0003_event_actor)
+        tl_res = backend_client.get(
+            f"{INCIDENTS_PATH}/{incident_id}/timeline",
+            params={"page": 1, "page_size": 50},
+        )
+        _skip_if_route_unimplemented(tl_res, f"GET {INCIDENTS_PATH}/{{id}}/timeline")
+        assert tl_res.status_code == 200, (
+            f"GET {INCIDENTS_PATH}/{incident_id}/timeline thất bại ({tl_res.status_code}): {tl_res.text}"
+        )
+        tl_req_id = tl_res.headers.get("X-Request-ID", "").strip()
+        tl_body = tl_res.json()
+        assert tl_req_id and tl_body.get("meta", {}).get("request_id") == tl_req_id
+        tl_pagination = tl_body.get("meta", {}).get("pagination")
+        assert isinstance(tl_pagination, dict)
+        for field in ("page", "page_size", "total_items", "total_pages"):
+            assert isinstance(tl_pagination.get(field), int), (
+                f"timeline pagination.{field} phải là int: {tl_pagination}"
             )
+        asc_events = tl_body.get("data")
+        assert isinstance(asc_events, list) and len(asc_events) >= 8, (
+            f"Timeline thiếu sự kiện sau lifecycle đầy đủ + reopen: {asc_events}"
+        )
+        for ev in asc_events:
+            _assert_incident_event_contract(ev, expected_incident_id=incident_id)
+
+        expected_sequence = [
+            ("CREATED", None, "DETECTED", None),
+            ("STATUS_CHANGED", "DETECTED", "ACKNOWLEDGED", None),
+            ("STATUS_CHANGED", "ACKNOWLEDGED", "INVESTIGATING", None),
+            ("STATUS_CHANGED", "INVESTIGATING", "RESOLVED", first_note),
+            ("NOTE_ADDED", None, None, comment_text),
+            ("REOPENED", "RESOLVED", "INVESTIGATING", None),
+            ("STATUS_CHANGED", "INVESTIGATING", "RESOLVED", second_note),
+            ("STATUS_CHANGED", "RESOLVED", "CLOSED", None),
+        ]
+        actual_sequence = [
+            (ev["event_type"], ev["from_status"], ev["to_status"], ev["note"])
+            for ev in asc_events
+        ]
+        assert actual_sequence == expected_sequence, (
+            f"Chuỗi sự kiện timeline không khớp PR #72:\nexpected={expected_sequence}\nactual={actual_sequence}"
+        )
+
+        # Kiểm chứng sort=-created_at đảo ngược chính xác
+        tl_desc_res = backend_client.get(
+            f"{INCIDENTS_PATH}/{incident_id}/timeline",
+            params={"page": 1, "page_size": 50, "sort": "-created_at"},
+        )
+        assert tl_desc_res.status_code == 200, tl_desc_res.text
+        desc_events = tl_desc_res.json().get("data") or []
+        assert [ev["id"] for ev in desc_events] == [
+            ev["id"] for ev in reversed(asc_events)
+        ]
+
+        # Kiểm chứng phân trang page_size=2
+        tl_page_res = backend_client.get(
+            f"{INCIDENTS_PATH}/{incident_id}/timeline",
+            params={"page": 1, "page_size": 2},
+        )
+        assert tl_page_res.status_code == 200, tl_page_res.text
+        tl_page_body = tl_page_res.json()
+        assert len(tl_page_body.get("data") or []) == 2
+        assert tl_page_body["meta"]["pagination"]["total_items"] == len(asc_events)
+        assert tl_page_body["meta"]["pagination"]["total_pages"] == (len(asc_events) + 1) // 2
     finally:
         if incident_id:
             try:
@@ -1060,6 +1277,111 @@ def test_incident_lifecycle_and_history_timeline(backend_client: httpx.Client):
             except Exception:
                 pass
         _close_incident_safely(backend_client, incident_id)
+
+
+def _assert_incident_summary_contract(summary: dict[str, Any]) -> None:
+    expected_statuses = {
+        "DETECTED",
+        "ACKNOWLEDGED",
+        "INVESTIGATING",
+        "RESOLVED",
+        "CLOSED",
+    }
+    expected_severities = {"CRITICAL", "WARNING", "INFO"}
+    for field in ("total", "open", "by_status", "by_severity"):
+        assert field in summary, f"IncidentSummaryResponse thiếu trường '{field}': {summary}"
+    for int_field in ("total", "open"):
+        val = summary[int_field]
+        assert isinstance(val, int) and not isinstance(val, bool) and val >= 0, (
+            f"summary.{int_field} phải là int >= 0: {val!r}"
+        )
+    by_status = summary["by_status"]
+    by_severity = summary["by_severity"]
+    assert isinstance(by_status, dict) and set(by_status.keys()) == expected_statuses, (
+        f"by_status phải có đủ {sorted(expected_statuses)}: {by_status}"
+    )
+    assert isinstance(by_severity, dict) and set(by_severity.keys()) == expected_severities, (
+        f"by_severity phải có đủ {sorted(expected_severities)}: {by_severity}"
+    )
+    for mapping_name, mapping in (("by_status", by_status), ("by_severity", by_severity)):
+        for k, v in mapping.items():
+            assert isinstance(v, int) and not isinstance(v, bool) and v >= 0, (
+                f"{mapping_name}.{k} phải là int >= 0: {v!r}"
+            )
+    assert sum(by_status.values()) == summary["total"]
+    assert sum(by_severity.values()) == summary["total"]
+    assert summary["open"] == (
+        by_status["DETECTED"]
+        + by_status["ACKNOWLEDGED"]
+        + by_status["INVESTIGATING"]
+    )
+
+
+@pytest.mark.api
+def test_api_29_incident_summary_contract_filters_and_validation(
+    backend_client: httpx.Client,
+):
+    """API-029 (PR #72) / TC-API-05 / TC-API-06 / TC-INC-05: GET /api/v1/incidents/summary & validation 422."""
+    summary_url = f"{INCIDENTS_PATH}/summary"
+    res = backend_client.get(summary_url)
+    _skip_if_route_unimplemented(res, f"GET {summary_url}")
+    _assert_no_traceback(res)
+    assert res.status_code == 200, (
+        f"GET {summary_url} thất bại ({res.status_code}): {res.text}"
+    )
+    req_id = res.headers.get("X-Request-ID", "").strip()
+    body = res.json()
+    assert req_id and body.get("meta", {}).get("request_id") == req_id
+    data = body.get("data")
+    assert isinstance(data, dict), f"GET {summary_url} thiếu object 'data': {body}"
+    _assert_incident_summary_contract(data)
+
+    # Đối chiếu tổng số với API-027 (GET /api/v1/incidents?page_size=1)
+    list_res = backend_client.get(INCIDENTS_PATH, params={"page_size": 1})
+    assert list_res.status_code == 200, list_res.text
+    assert list_res.json()["meta"]["pagination"]["total_items"] == data["total"]
+
+    # Lọc theo environment_id nếu DB đã có environment
+    env_ids = _list_environment_ids(backend_client)
+    if env_ids:
+        env_id = env_ids[0]
+        env_res = backend_client.get(summary_url, params={"environment_id": env_id})
+        assert env_res.status_code == 200, env_res.text
+        env_data = env_res.json().get("data") or {}
+        _assert_incident_summary_contract(env_data)
+        env_list_res = backend_client.get(
+            INCIDENTS_PATH, params={"environment_id": env_id, "page_size": 1}
+        )
+        assert env_list_res.status_code == 200, env_list_res.text
+        assert env_list_res.json()["meta"]["pagination"]["total_items"] == env_data["total"]
+
+    # Lọc theo khoảng UTC [from, to)
+    range_res = backend_client.get(
+        summary_url,
+        params={"from": "2026-01-01T00:00:00Z", "to": "2027-01-01T00:00:00Z"},
+    )
+    assert range_res.status_code == 200, range_res.text
+    _assert_incident_summary_contract(range_res.json().get("data") or {})
+
+    # Negative validation 422 (IncidentSummaryQuery extra="forbid")
+    invalid_summary_queries = [
+        {"environment_id": "not-a-uuid"},
+        {"from": "2026-12-31T12:00:00Z", "to": "2026-12-31T12:00:00Z"},
+        {"from": "2026-12-31T12:00:00Z", "to": "2026-12-31T11:00:00Z"},
+        {"from": "2026-12-31T00:00:00"},
+        {"to": "invalid-timestamp"},
+        {"page": 1},
+        {"status": "DETECTED"},
+        {"unknown_param": "1"},
+    ]
+    for params in invalid_summary_queries:
+        bad_res = backend_client.get(summary_url, params=params)
+        _assert_no_traceback(bad_res)
+        assert bad_res.status_code == 422, (
+            f"Kỳ vọng 422 cho GET {summary_url} params={params}, "
+            f"nhận {bad_res.status_code}: {bad_res.text}"
+        )
+        assert bad_res.json().get("error", {}).get("code") == "VALIDATION_ERROR"
 
 
 @pytest.mark.api
@@ -1080,7 +1402,7 @@ def test_alert_resolved_webhook_does_not_auto_close_incident(
             backend_client, fingerprint=fingerprint, starts_at=starts_at
         )
 
-        # Kiểm chứng trực tiếp ở trạng thái DETECTED (tương thích PR #66 chưa có PATCH API-029)
+        # Kiểm chứng trực tiếp ở trạng thái DETECTED (tương thích cả trước và sau PR #72 PATCH API-031)
         resolved_payload = _build_alertmanager_v4_payload(
             fingerprint=fingerprint,
             status="resolved",
@@ -1248,6 +1570,85 @@ def test_incidents_negative_validation(backend_client: httpx.Client):
             f"{dup_fp_res.status_code}: {dup_fp_res.text}"
         )
         assert dup_fp_res.json().get("error", {}).get("code") == "CONFLICT"
+
+    # Kiểm tra negative validation API-031 (PATCH /api/v1/incidents/{id})
+    patch_missing_res = backend_client.patch(
+        f"{INCIDENTS_PATH}/{uuid.uuid4()}", json={"status": "ACKNOWLEDGED"}
+    )
+    if patch_missing_res.status_code not in (405, 501):
+        _assert_no_traceback(patch_missing_res)
+        assert patch_missing_res.status_code == 404, (
+            f"Kỳ vọng 404 cho PATCH UUID không tồn tại, "
+            f"nhận {patch_missing_res.status_code}: {patch_missing_res.text}"
+        )
+        assert patch_missing_res.json().get("error", {}).get("code") == "NOT_FOUND"
+
+        patch_bad_id_res = backend_client.patch(
+            f"{INCIDENTS_PATH}/not-a-uuid", json={"status": "ACKNOWLEDGED"}
+        )
+        _assert_no_traceback(patch_bad_id_res)
+        assert patch_bad_id_res.status_code == 422, (
+            f"Kỳ vọng 422 cho PATCH ID sai định dạng, "
+            f"nhận {patch_bad_id_res.status_code}: {patch_bad_id_res.text}"
+        )
+        assert patch_bad_id_res.json().get("error", {}).get("code") == "VALIDATION_ERROR"
+
+        invalid_patch_payloads = [
+            {},
+            {"status": "UNKNOWN"},
+            {"status": "RESOLVED"},
+            {"status": "RESOLVED", "resolution_note": "1234"},
+            {"comment": "   "},
+            {"unknown_field": "x"},
+        ]
+        sample_incident_uuid = str(uuid.uuid4())
+        for bad_payload in invalid_patch_payloads:
+            bad_patch_res = backend_client.patch(
+                f"{INCIDENTS_PATH}/{sample_incident_uuid}", json=bad_payload
+            )
+            _assert_no_traceback(bad_patch_res)
+            assert bad_patch_res.status_code == 422, (
+                f"Kỳ vọng 422 cho PATCH payload={bad_payload}, "
+                f"nhận {bad_patch_res.status_code}: {bad_patch_res.text}"
+            )
+            assert bad_patch_res.json().get("error", {}).get("code") == "VALIDATION_ERROR"
+
+    # Kiểm tra negative validation API-032 (GET /api/v1/incidents/{id}/timeline)
+    tl_missing_res = backend_client.get(f"{INCIDENTS_PATH}/{uuid.uuid4()}/timeline")
+    if tl_missing_res.status_code not in (405, 501):
+        _assert_no_traceback(tl_missing_res)
+        assert tl_missing_res.status_code == 404, (
+            f"Kỳ vọng 404 cho timeline UUID không tồn tại, "
+            f"nhận {tl_missing_res.status_code}: {tl_missing_res.text}"
+        )
+        assert tl_missing_res.json().get("error", {}).get("code") == "NOT_FOUND"
+
+        tl_bad_id_res = backend_client.get(f"{INCIDENTS_PATH}/not-a-uuid/timeline")
+        _assert_no_traceback(tl_bad_id_res)
+        assert tl_bad_id_res.status_code == 422, (
+            f"Kỳ vọng 422 cho timeline ID sai định dạng, "
+            f"nhận {tl_bad_id_res.status_code}: {tl_bad_id_res.text}"
+        )
+        assert tl_bad_id_res.json().get("error", {}).get("code") == "VALIDATION_ERROR"
+
+        invalid_tl_queries = [
+            {"page": 0},
+            {"page_size": 0},
+            {"page_size": 101},
+            {"sort": "id"},
+            {"extra": "x"},
+        ]
+        sample_tl_uuid = str(uuid.uuid4())
+        for params in invalid_tl_queries:
+            bad_tl_res = backend_client.get(
+                f"{INCIDENTS_PATH}/{sample_tl_uuid}/timeline", params=params
+            )
+            _assert_no_traceback(bad_tl_res)
+            assert bad_tl_res.status_code == 422, (
+                f"Kỳ vọng 422 cho GET timeline params={params}, "
+                f"nhận {bad_tl_res.status_code}: {bad_tl_res.text}"
+            )
+            assert bad_tl_res.json().get("error", {}).get("code") == "VALIDATION_ERROR"
 
 
 @pytest.mark.api
