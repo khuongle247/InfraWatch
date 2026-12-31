@@ -13,7 +13,8 @@ SET LOCAL search_path = pg_catalog;
 DO $check_target$
 DECLARE
     local_dev CONSTANT boolean := current_database() = 'InfraWatch';
-    expected_revision CONSTANT text := CASE WHEN local_dev THEN '0001' ELSE '0002_integrity' END;
+    expected_revisions CONSTANT text[] := CASE WHEN local_dev THEN ARRAY['0001']
+        ELSE ARRAY['0002_integrity', '0003_event_actor'] END;
 BEGIN
     -- A local socket/loopback alone cannot establish that the database is private.
     IF current_setting('infrawatch.private_local') <> (CASE WHEN local_dev THEN 'InfraWatch' ELSE 'yes' END)
@@ -35,8 +36,9 @@ BEGIN
     IF to_regclass('public.alembic_version') IS NULL THEN
         RAISE EXCEPTION 'Missing public.alembic_version';
     END IF;
-    IF ARRAY(SELECT version_num::text FROM public.alembic_version) <> ARRAY[expected_revision] THEN
-        RAISE EXCEPTION 'Service seed requires Alembic revision %', expected_revision;
+    IF (SELECT count(*) <> 1 OR NOT bool_and(version_num::text = ANY(expected_revisions))
+        FROM public.alembic_version) THEN
+        RAISE EXCEPTION 'Service seed requires one of the Alembic revisions %', expected_revisions;
     END IF;
 END;
 $check_target$;

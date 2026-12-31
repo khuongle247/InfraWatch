@@ -8,12 +8,42 @@ from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload
 
-from app.core.exceptions import AppValidationError, ResourceConflictError, ResourceNotFoundError
+from app.core.exceptions import (
+    AppValidationError, InvalidStateTransitionError, ResourceConflictError, ResourceNotFoundError,
+)
 from app.models.alert import AlertHistory
+from app.models.enums import IncidentStatusEnum as Status
 from app.models.incident import Incident
 from app.models.user import User
 from app.schemas.incident import IncidentCreateRequest
 from app.services.service_validation import validate_environment
+
+
+ALLOWED_TRANSITIONS = {
+    Status.DETECTED: {Status.ACKNOWLEDGED, Status.INVESTIGATING, Status.RESOLVED},
+    Status.ACKNOWLEDGED: {Status.INVESTIGATING, Status.RESOLVED},
+    Status.INVESTIGATING: {Status.RESOLVED},
+    Status.RESOLVED: {Status.CLOSED, Status.INVESTIGATING},
+    Status.CLOSED: set(),
+}
+
+
+def validate_transition(current: Status, target: Status) -> None:
+    if target not in ALLOWED_TRANSITIONS[current]:
+        raise InvalidStateTransitionError(
+            details=[{"field": "status", "issue": f"Không thể chuyển từ {current.value} sang {target.value}."}],
+        )
+
+
+async def validate_assignee(db: AsyncSession, assignee_id: UUID | None) -> User | None:
+    if assignee_id is None:
+        return None
+    assignee = await db.get(User, assignee_id)
+    if assignee is None:
+        raise AppValidationError(
+            details=[{"field": "assignee_id", "issue": f"Không tìm thấy người xử lý {assignee_id}."}],
+        )
+    return assignee
 
 
 async def get_incident_or_404(db: AsyncSession, incident_id: UUID) -> Incident:
@@ -77,12 +107,6 @@ async def validate_create(
     db: AsyncSession, payload: IncidentCreateRequest,
 ) -> tuple[User | None, list[AlertHistory]]:
     await validate_environment(db, payload.environment_id)
-    assignee = None
-    if payload.assignee_id is not None:
-        assignee = await db.get(User, payload.assignee_id)
-        if assignee is None:
-            raise AppValidationError(
-                details=[{"field": "assignee_id", "issue": f"Không tìm thấy người xử lý {payload.assignee_id}."}],
-            )
+    assignee = await validate_assignee(db, payload.assignee_id)
     alerts = await validate_alerts(db, payload.environment_id, payload.alert_fingerprints)
     return assignee, alerts

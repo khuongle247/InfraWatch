@@ -21,7 +21,7 @@ Script giữ 6 UUID của 2 môi trường và 4 node Cloud/DC, dùng 27 UUID đ
 các tài nguyên còn lại và tạo 24 UUID nhãn ổn định từ UUID node và khóa nhãn.
 Khi M02 tạo lại container, đối chiếu IP, hostname và ID Docker trong script với VM trước khi chạy.
 
-Chạy từ thư mục gốc trên PostgreSQL Compose đã migrate đến `0002_integrity`.
+Chạy từ thư mục gốc trên PostgreSQL Compose đã migrate đến `0002_integrity` hoặc `0003_event_actor`.
 Script dùng chung điều kiện kiểm tra database, role, Unix socket và khóa giao dịch với
 [`seed-docker.sql`](seed-docker.sql). Có thể chạy độc lập hoặc sau khi nạp QA.
 
@@ -49,7 +49,7 @@ Nếu chưa có schema, làm theo [hướng dẫn khởi tạo](../database-setu
 Chạy từ thư mục gốc dự án trên môi trường phát triển riêng. Script chuyển
 [`seed-docker.sql`](seed-docker.sql) cho `psql`
 trong container `postgres`, kết nối qua Unix socket với database và role
-`infrawatch`. Schema cần ở [revision `0002_integrity`](../docs/api/database.md).
+`infrawatch`. Schema hỗ trợ [revision `0002_integrity` và `0003_event_actor`](../docs/api/database.md).
 
 ```powershell
 docker compose up -d --wait postgres

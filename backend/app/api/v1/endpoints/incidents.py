@@ -9,8 +9,11 @@ from app.api.responses import paginated_response, single_response
 from app.core.exceptions import AppForbiddenError
 from app.models.enums import UserRoleEnum
 from app.models.user import User
-from app.schemas.common import ErrorResponse
-from app.schemas.incident import IncidentCreateRequest, IncidentDetailResponse, IncidentListQuery, IncidentListResponse
+from app.schemas.common import ErrorResponse, SingleResponse
+from app.schemas.incident import (
+    IncidentCreateRequest, IncidentDetailResponse, IncidentListQuery, IncidentListResponse, IncidentUpdateRequest,
+    IncidentSummaryQuery, IncidentSummaryResponse, IncidentTimelineQuery, IncidentTimelineResponse,
+)
 from app.services import incident_service
 
 router = APIRouter(
@@ -47,9 +50,43 @@ async def create_incident(
 
 
 @router.get(
+    "/summary", response_model=SingleResponse[IncidentSummaryResponse], summary="API-029 · Tổng hợp sự cố",
+)
+async def get_incident_summary(request: Request, query: Annotated[IncidentSummaryQuery, Query()], db: Database):
+    """Đếm theo trạng thái và mức độ hiện tại. Lọc created_at trong khoảng UTC [from, to)."""
+    return single_response(request, (await incident_service.get_incident_summary(db, query), []))
+
+
+@router.get(
     "/{id}", response_model=IncidentDetailResponse, summary="API-030 · Chi tiết sự cố",
     responses={404: {"model": ErrorResponse}},
 )
 async def get_incident_detail(request: Request, id: UUID, db: Database):
     """Trả về cảnh báo liên kết và MTTA, MTTR theo giây khi có đủ mốc thời gian."""
     return single_response(request, (await incident_service.get_incident_detail(db, id), []))
+
+
+@router.get(
+    "/{id}/timeline", response_model=IncidentTimelineResponse, summary="API-032 · Lịch sử xử lý sự cố",
+    responses={404: {"model": ErrorResponse}},
+)
+async def get_incident_timeline(
+    request: Request, id: UUID, query: Annotated[IncidentTimelineQuery, Query()], db: Database,
+):
+    """Mặc định sắp xếp tăng dần theo created_at rồi id. Dùng -created_at để đảo thứ tự."""
+    return paginated_response(request, await incident_service.get_incident_timeline(db, id, query))
+
+
+@router.patch(
+    "/{id}", response_model=IncidentDetailResponse, summary="API-031 · Cập nhật sự cố",
+    responses={code: {"model": ErrorResponse} for code in (403, 404, 409)},
+)
+async def update_incident(
+    request: Request, id: UUID, payload: IncidentUpdateRequest, db: Database,
+    user: Annotated[User | None, Depends(get_current_user)],
+):
+    """Cập nhật thông tin, phân công, chuyển trạng thái và ghi chú trong cùng giao dịch."""
+    if user is not None and user.role == UserRoleEnum.VIEWER:
+        raise AppForbiddenError()
+    detail = await incident_service.update_incident(db, id, payload, user.id if user else None)
+    return single_response(request, (detail, []))

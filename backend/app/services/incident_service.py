@@ -7,38 +7,52 @@ from sqlalchemy.exc import IntegrityError, InterfaceError, OperationalError, Tim
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload
 
-from app.core.exceptions import AppValidationError, ResourceConflictError, ServiceUnavailableError
+from app.core.exceptions import (
+    AppValidationError, ResourceConflictError, ResourceNotFoundError, ServiceUnavailableError,
+)
 from app.models.alert import AlertHistory
 from app.models.enums import AlertStateEnum, IncidentEventTypeEnum, IncidentStatusEnum, SeverityEnum
 from app.models.incident import Incident, IncidentAlert, IncidentEvent
 from app.models.user import User
+from app.repositories.incident_repository import (
+    count_incident_events, list_incident_events, lock_incident, set_transition_actor,
+)
 from app.schemas.common import PaginationInfo, normalize_utc
 from app.schemas.incident import (
     INCIDENT_LIST_SORT_FIELDS, IncidentCreateRequest, IncidentDetail, IncidentItem, IncidentLinkedAlert,
-    IncidentListQuery,
+    IncidentListQuery, IncidentSummaryQuery, IncidentSummaryResponse, IncidentTimelineItem, IncidentTimelineQuery,
+    IncidentUpdateRequest,
 )
 from app.services.alert_mapping import normalize_severity
-from app.services.incident_validation import get_incident_or_404, validate_create
+from app.services.incident_validation import (
+    get_incident_or_404, validate_assignee, validate_create, validate_transition,
+)
 from app.services.node_service import InventoryPage
 from app.utils.query_parser import parse_enum_list, parse_uuid_list, validate_sort_param
 
 _DATABASE_ERRORS = (OperationalError, InterfaceError, SQLAlchemyTimeoutError, OSError)
 
 
-def _incident_filters(query: IncidentListQuery):
+def _incident_scope(query: IncidentSummaryQuery):
     filters = []
+    if environments := parse_uuid_list(query.environment_id):
+        filters.append(Incident.environment_id.in_(environments))
+    if query.from_time is not None:
+        filters.append(Incident.created_at >= query.from_time)
+    if query.to_time is not None:
+        filters.append(Incident.created_at < query.to_time)
+    return filters
+
+
+def _incident_filters(query: IncidentListQuery):
+    filters = _incident_scope(query)
     for column, values in (
-        (Incident.environment_id, parse_uuid_list(query.environment_id)),
         (Incident.assignee_id, parse_uuid_list(query.assignee_id, "assignee_id")),
         (Incident.status, parse_enum_list(query.status, IncidentStatusEnum, "status")),
         (Incident.severity, parse_enum_list(query.severity, SeverityEnum, "severity")),
     ):
         if values:
             filters.append(column.in_(values))
-    if query.from_time is not None:
-        filters.append(Incident.created_at >= query.from_time)
-    if query.to_time is not None:
-        filters.append(Incident.created_at < query.to_time)
     if term := (query.q or "").strip():
         filters.append(or_(
             Incident.title.icontains(term, autoescape=True),
@@ -78,6 +92,54 @@ async def list_incidents(db: AsyncSession, query: IncidentListQuery) -> Inventor
         total_pages=(total + query.page_size - 1) // query.page_size,
     )
     return InventoryPage([IncidentItem.model_validate(row) for row in rows], pagination, warnings=[])
+
+
+async def get_incident_summary(db: AsyncSession, query: IncidentSummaryQuery) -> IncidentSummaryResponse:
+    # One snapshot for both distributions, with at most 5 x 3 grouped rows.
+    statement = (
+        select(Incident.status, Incident.severity, func.count())
+        .where(*_incident_scope(query))
+        .group_by(Incident.status, Incident.severity)
+    )
+    try:
+        rows = await db.execute(statement)
+    except _DATABASE_ERRORS as exc:
+        raise ServiceUnavailableError(code="DATABASE_UNAVAILABLE") from exc
+
+    by_status = {status: 0 for status in IncidentStatusEnum}
+    by_severity = {severity: 0 for severity in SeverityEnum}
+    for status, severity, count in rows:
+        by_status[status] += count
+        by_severity[severity] += count
+    return IncidentSummaryResponse(
+        total=sum(by_status.values()),
+        open=sum(by_status[s] for s in (
+            IncidentStatusEnum.DETECTED, IncidentStatusEnum.ACKNOWLEDGED, IncidentStatusEnum.INVESTIGATING,
+        )),
+        by_status=by_status, by_severity=by_severity,
+    )
+
+
+async def get_incident_timeline(
+    db: AsyncSession, incident_id: UUID, query: IncidentTimelineQuery,
+) -> InventoryPage[IncidentTimelineItem]:
+    offset = (query.page - 1) * query.page_size
+    try:
+        total = await count_incident_events(db, incident_id)
+        if total is None:
+            raise ResourceNotFoundError(f"Không tìm thấy sự cố {incident_id}.")
+        events = []
+        if offset < total:
+            events = await list_incident_events(
+                db, incident_id, offset=offset, limit=query.page_size, descending=query.sort == "-created_at",
+            )
+    except _DATABASE_ERRORS as exc:
+        raise ServiceUnavailableError(code="DATABASE_UNAVAILABLE") from exc
+    pagination = PaginationInfo(
+        page=query.page, page_size=query.page_size, total_items=total,
+        total_pages=(total + query.page_size - 1) // query.page_size,
+    )
+    return InventoryPage([IncidentTimelineItem.model_validate(event) for event in events], pagination, warnings=[])
 
 
 def _linked_alert(alert: AlertHistory, incident_id: UUID) -> IncidentLinkedAlert:
@@ -191,6 +253,84 @@ async def create_incident(
             raise AppValidationError(details=[{
                 "field": "alert_fingerprints", "issue": "Cảnh báo không còn thuộc môi trường của sự cố.",
             }]) from exc
+        raise
+    except _DATABASE_ERRORS as exc:
+        await db.rollback()
+        raise ServiceUnavailableError(code="DATABASE_UNAVAILABLE") from exc
+    except Exception:
+        await db.rollback()
+        raise
+
+
+def _transition(incident: Incident, target: IncidentStatusEnum, now: datetime) -> None:
+    validate_transition(incident.status, target)
+    if incident.status == IncidentStatusEnum.DETECTED and incident.acknowledged_at is None:
+        incident.acknowledged_at = now
+    if target == IncidentStatusEnum.RESOLVED:
+        incident.resolved_at = now
+    elif target == IncidentStatusEnum.CLOSED:
+        incident.closed_at = now
+    elif incident.status == IncidentStatusEnum.RESOLVED:
+        incident.resolved_at = None
+    incident.status = target
+
+
+async def update_incident(
+    db: AsyncSession, incident_id: UUID, payload: IncidentUpdateRequest, actor_id: UUID | None,
+) -> IncidentDetail:
+    """The locking read starts a transaction or joins the one opened by authentication."""
+    try:
+        incident = await lock_incident(db, incident_id)
+        if incident is None:
+            raise ResourceNotFoundError(f"Không tìm thấy sự cố {incident_id}.")
+
+        fields = payload.model_dump(exclude_unset=True)
+        target = fields.pop("status", None)
+        comment = fields.pop("comment", None)
+        if "assignee_id" in fields:
+            await validate_assignee(db, payload.assignee_id)
+        if "severity" in fields:
+            fields["severity"] = SeverityEnum(fields["severity"])
+        if target is not None:
+            await set_transition_actor(db, actor_id)
+            _transition(incident, IncidentStatusEnum(target), datetime.now(UTC))
+
+        changed = []
+        for name, value in fields.items():
+            if getattr(incident, name) != value:
+                setattr(incident, name, value)
+                if name != "resolution_note" or target != IncidentStatusEnum.RESOLVED:
+                    changed.append(name)
+        if comment:
+            incident.updated_at = datetime.now(UTC)
+        # The trigger records the transition first. Additional events use statement
+        # time because the transaction may have started before waiting for the lock.
+        await db.flush()
+        if changed:
+            db.add(IncidentEvent(
+                incident_id=incident_id, actor_id=actor_id, event_type=IncidentEventTypeEnum.UPDATED,
+                note="Đã cập nhật " + ", ".join(changed), created_at=func.statement_timestamp(),
+            ))
+        if comment:
+            db.add(IncidentEvent(
+                incident_id=incident_id, actor_id=actor_id, event_type=IncidentEventTypeEnum.NOTE_ADDED,
+                note=comment, created_at=func.statement_timestamp(),
+            ))
+        await db.flush()
+        detail = await get_incident_detail(db, incident_id)
+        await db.commit()
+        return detail
+    except IntegrityError as exc:
+        await db.rollback()
+        error = exc.driver_exception
+        if getattr(error, "constraint_name", None) == "ck_incidents_resolution_note":
+            raise AppValidationError(details=[{
+                "field": "resolution_note", "issue": "Sự cố đã giải quyết cần ghi chú ít nhất 5 ký tự.",
+            }]) from exc
+        if getattr(error, "sqlstate", None) == "23503":
+            raise AppValidationError("Tài nguyên tham chiếu không còn tồn tại.") from exc
+        if getattr(error, "sqlstate", None) == "23505":
+            raise ResourceConflictError() from exc
         raise
     except _DATABASE_ERRORS as exc:
         await db.rollback()

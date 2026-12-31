@@ -8,7 +8,7 @@ from app.main import app
 from app.schemas.common import PaginatedResponse, SingleResponse
 from app.schemas.incident import (
     IncidentCreateRequest, IncidentDetail, IncidentDetailResponse, IncidentItem,
-    IncidentListQuery, IncidentListResponse,
+    IncidentListQuery, IncidentListResponse, IncidentUpdateRequest,
 )
 
 START = "2026-12-24T08:00:00+07:00"
@@ -42,6 +42,26 @@ def test_create_manual_and_from_alerts(payload, length):
 def test_invalid_create(payload, overrides):
     with pytest.raises(ValidationError):
         IncidentCreateRequest.model_validate({**payload, **overrides})
+
+
+@pytest.mark.parametrize("body", [
+    {}, {"status": None}, {"status": "OPEN"}, {"title": None}, {"title": " test "},
+    {"title": "a" * 256}, {"severity": None}, {"severity": "HIGH"}, {"assignee_id": "abc"},
+    {"comment": "   "}, {"impact_stopped_at": "2026-12-24T08:00:00"}, {"started_at": START},
+    {"created_at": END}, {"resolved_at": END}, {"actor_id": str(uuid4())},
+    {"status": "RESOLVED"}, {"status": "RESOLVED", "resolution_note": None},
+    {"status": "RESOLVED", "resolution_note": "  abcd\t ", "comment": "Đã xử lý"},
+])
+def test_invalid_patch(body):
+    with pytest.raises(ValidationError):
+        IncidentUpdateRequest.model_validate(body)
+
+
+def test_patch_only_supplied_fields():
+    patch = IncidentUpdateRequest(status="RESOLVED", resolution_note="  fixed  ", assignee_id=None)
+    assert patch.model_dump(exclude_unset=True) == {
+        "status": "RESOLVED", "resolution_note": "fixed", "assignee_id": None,
+    }
 
 
 def test_incident_filters_and_defaults():
@@ -90,6 +110,27 @@ async def test_swagger_incident_schemas():
         response = await client.get(app.openapi_url)
     assert response.status_code == 200
     schemas = response.json()["components"]["schemas"]
+    summary = response.json()["paths"]["/api/v1/incidents/summary"]["get"]
+    assert {p["name"] for p in summary["parameters"]} == {"environment_id", "from", "to"}
+    assert {"200", "401", "422", "503"} <= summary["responses"].keys()
+    assert summary["responses"]["200"]["content"]["application/json"]["schema"]["$ref"].endswith(
+        "/SingleResponse_IncidentSummaryResponse_"
+    )
+    assert set(schemas["IncidentSummaryResponse"]["required"]) == {"total", "open", "by_status", "by_severity"}
+    timeline = response.json()["paths"]["/api/v1/incidents/{id}/timeline"]["get"]
+    assert {p["name"] for p in timeline["parameters"]} == {"id", "page", "page_size", "sort"}
+    assert {"200", "401", "404", "422", "503"} <= timeline["responses"].keys()
+    timeline_schema = timeline["responses"]["200"]["content"]["application/json"]["schema"]["$ref"]
+    assert timeline_schema.endswith("/PaginatedResponse_IncidentTimelineItem_")
+    assert set(schemas["IncidentTimelineItem"]["properties"]) == {
+        "id", "incident_id", "event_type", "from_status", "to_status", "note", "actor_id", "created_at",
+    }
+    patch = response.json()["paths"]["/api/v1/incidents/{id}"]["patch"]
+    assert patch["requestBody"]["content"]["application/json"]["schema"]["$ref"].endswith("/IncidentUpdateRequest")
+    assert {"200", "401", "403", "404", "409", "422", "503"} <= patch["responses"].keys()
+    assert set(schemas["IncidentUpdateRequest"]["properties"]) == {
+        "title", "description", "severity", "assignee_id", "status", "comment", "resolution_note", "impact_stopped_at",
+    }
     create = schemas["IncidentCreateRequest"]
     assert set(create["required"]) == {"title", "severity", "environment_id"}
     title = create["properties"]["title"]

@@ -13,8 +13,8 @@ BEGIN
     END IF;
 
     IF ARRAY(SELECT version_num::text FROM public.alembic_version ORDER BY version_num)
-        <> ARRAY['0002_integrity'] THEN
-        RAISE EXCEPTION 'Seed requires Alembic revision 0002_integrity';
+        NOT IN (ARRAY['0002_integrity'], ARRAY['0003_event_actor']) THEN
+        RAISE EXCEPTION 'Seed requires Alembic revision 0002_integrity or 0003_event_actor';
     END IF;
 END;
 $check_target$;

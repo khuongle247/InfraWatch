@@ -3,10 +3,27 @@ from uuid import uuid4
 
 import pytest
 
-from app.core.exceptions import AppValidationError, ResourceConflictError
+from app.core.exceptions import AppValidationError, InvalidStateTransitionError, ResourceConflictError
 from app.models.alert import AlertHistory
+from app.models.enums import IncidentStatusEnum
 from app.schemas.incident import IncidentCreateRequest
-from app.services.incident_validation import validate_alerts, validate_create
+from app.services.incident_validation import validate_alerts, validate_create, validate_transition
+
+
+@pytest.mark.parametrize("current,allowed", [
+    ("DETECTED", {"ACKNOWLEDGED", "INVESTIGATING", "RESOLVED"}),
+    ("ACKNOWLEDGED", {"INVESTIGATING", "RESOLVED"}),
+    ("INVESTIGATING", {"RESOLVED"}),
+    ("RESOLVED", {"INVESTIGATING", "CLOSED"}),
+    ("CLOSED", set()),
+])
+def test_transition_matrix(current, allowed):
+    for target in IncidentStatusEnum:
+        if target in allowed:
+            validate_transition(IncidentStatusEnum(current), target)
+        else:
+            with pytest.raises(InvalidStateTransitionError):
+                validate_transition(IncidentStatusEnum(current), target)
 
 
 @pytest.mark.parametrize("field", ["environment_id", "assignee_id"])

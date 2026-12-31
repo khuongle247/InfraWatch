@@ -72,7 +72,7 @@ Alembic, dừng để [đối chiếu schema](docs/api/database.md) trước khi
 & $py -m alembic -c backend/alembic.ini check
 ```
 
-Kết quả mong đợi là `0002_integrity (head)` và `No new upgrade operations detected.`
+Kết quả mong đợi là `0003_event_actor (head)` và `No new upgrade operations detected.`
 
 ### Cách B · Nhập schema.sql vào database trống
 

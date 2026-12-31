@@ -1,14 +1,20 @@
 """FastAPI, authentication, webhook, Alembic and PostgreSQL on the private test cluster."""
+import asyncio
 from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
 import pytest
 from pydantic import SecretStr
-from sqlalchemy import func, select, update
+from sqlalchemy import delete, func, select, update
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
+from app.core.exceptions import InvalidStateTransitionError
 from app.models.alert import AlertHistory
 from app.models.incident import Incident, IncidentAlert, IncidentEvent
+from app.models.infrastructure import Environment
+from app.schemas.incident import IncidentUpdateRequest
+from app.services.incident_service import update_incident
 
 BASE = f"{settings.API_V1_STR}/incidents"
 WEBHOOK = f"{settings.API_V1_STR}/webhooks/alertmanager"
@@ -208,6 +214,148 @@ async def test_manual_without_auth(client, connection, payload, monkeypatch):
     result = success(await client.post(BASE, headers={"Authorization": ""}, json=payload), 201)
     assert result["created_by"] is None
     assert (await connection.execute(select(IncidentEvent.actor_id))).scalar_one() is None
+    success(await client.patch(f"{BASE}/{result['id']}", json={"status": "INVESTIGATING"}))
+    assert (await connection.execute(select(IncidentEvent.actor_id))).scalars().all() == [None, None]
+
+
+async def timeline(connection):
+    return (await connection.execute(
+        select(IncidentEvent.__table__).order_by(IncidentEvent.created_at, IncidentEvent.id)
+    )).all()
+
+
+async def test_patch_lifecycle(client, connection, payload, inventory, deliver):
+    await deliver(alert())
+    created = success(await client.post(BASE, json={**payload, "alert_fingerprints": [FP]}), 201)
+    url = f"{BASE}/{created['id']}"
+    ack = success(await client.patch(url, json={
+        "status": "ACKNOWLEDGED", "assignee_id": str(inventory.viewer.id), "comment": "Đã tiếp nhận sự cố.",
+    }))
+    assert ack["assignee"]["id"] == str(inventory.viewer.id)
+    assert ack["acknowledged_at"] and ack["mtta_seconds"] >= 0
+    assert ack["mttr_seconds"] is None
+    investigation = success(await client.patch(url, json={"status": "INVESTIGATING"}))
+    assert investigation["acknowledged_at"] == ack["acknowledged_at"]
+    stop = START + timedelta(minutes=10)
+    await deliver(alert(end=stop))
+    resolved = success(await client.patch(url, json={"status": "RESOLVED", "resolution_note": "  Fixed CPU  "}))
+    assert resolved["linked_alerts"][0]["state"] == "RESOLVED"
+    assert datetime.fromisoformat(resolved["impact_stopped_at"]) == stop
+    assert resolved["mttr_seconds"] == int((datetime.fromisoformat(resolved["resolved_at"]) - START).total_seconds())
+    before = await timeline(connection)
+    reopened = success(await client.patch(url, json={"status": "INVESTIGATING", "comment": "Tái diễn."}))
+    assert reopened["resolved_at"] is reopened["mttr_seconds"] is None
+    for field in ("started_at", "created_at", "acknowledged_at", "impact_stopped_at", "mtta_seconds"):
+        assert reopened[field] == resolved[field]
+    error(await client.patch(url, json={"status": "RESOLVED"}), 422, "VALIDATION_ERROR")
+    again = success(await client.patch(url, json={"status": "RESOLVED", "resolution_note": "Fixed again"}))
+    assert datetime.fromisoformat(again["resolved_at"]) > datetime.fromisoformat(resolved["resolved_at"])
+    assert again["mttr_seconds"] >= resolved["mttr_seconds"]
+    closed = success(await client.patch(url, json={"status": "CLOSED"}))
+    assert closed["closed_at"] and closed["resolved_at"] == again["resolved_at"]
+    assert closed == success(await client.get(url))
+    events = await timeline(connection)
+    assert events[:len(before)] == before
+    assert all(e.actor_id == inventory.owner.id for e in events)
+    assert [e.event_type for e in events] == [
+        "CREATED", "STATUS_CHANGED", "UPDATED", "NOTE_ADDED", "STATUS_CHANGED", "STATUS_CHANGED",
+        "REOPENED", "NOTE_ADDED", "STATUS_CHANGED", "STATUS_CHANGED",
+    ]
+    assert (events[6].from_status, events[6].to_status) == ("RESOLVED", "INVESTIGATING")
+    assert [events[i].note for i in (3, 5, 7, 8)] == ["Đã tiếp nhận sự cố.", "Fixed CPU", "Tái diễn.", "Fixed again"]
+
+
+@pytest.mark.parametrize("first", [None, "ACKNOWLEDGED", "INVESTIGATING"])
+async def test_patch_shortcuts(client, payload, first):
+    created = success(await client.post(BASE, json={**payload, "started_at": START.isoformat()}), 201)
+    url = f"{BASE}/{created['id']}"
+    if first:
+        acknowledged = success(await client.patch(url, json={"status": first}))["acknowledged_at"]
+    result = success(await client.patch(url, json={
+        "status": "RESOLVED", "resolution_note": "Recovered", "impact_stopped_at": "2026-01-01T15:05:00+07:00",
+    }))
+    assert result["acknowledged_at"] == (acknowledged if first else result["resolved_at"])
+    assert result["impact_stopped_at"] == "2026-01-01T08:05:00Z"
+    assert result["mtta_seconds"] is not None and result["mttr_seconds"] is not None
+
+
+async def test_partial_patch_and_unassign(client, connection, payload, inventory):
+    created = success(await client.post(BASE, json={
+        **payload, "description": "Original", "assignee_id": str(inventory.owner.id),
+    }), 201)
+    url = f"{BASE}/{created['id']}"
+    changes = {"title": "New title", "severity": "INFO", "description": None, "assignee_id": None}
+    result = success(await client.patch(url, json=changes))
+    assert result == {**created, "title": "New title", "severity": "INFO", "description": None, "assignee": None}
+    assert success(await client.patch(url, json={"comment": "  Đang kiểm tra  "})) == result
+    assert success(await client.patch(url, json=changes)) == result
+    events = await timeline(connection)
+    assert [e.event_type for e in events] == ["CREATED", "UPDATED", "NOTE_ADDED"]
+    assert all(name in events[1].note for name in changes)
+    assert events[2].note == "Đang kiểm tra"
+
+
+async def test_patch_rejections(client, connection, inventory, payload, authorization):
+    created = success(await client.post(BASE, json=payload), 201)
+    url = f"{BASE}/{created['id']}"
+    change = {"title": "New title", "comment": "Review"}
+    error(await client.patch(f"{BASE}/{uuid4()}", json=change), 404, "NOT_FOUND")
+    error(await client.patch(url, json=change, headers=authorization(inventory.viewer)), 403, "FORBIDDEN")
+    error(await client.patch(url, json=change, headers={"Authorization": ""}), 401, "UNAUTHORIZED")
+    for invalid in ({"assignee_id": inventory.missing}, {"status": "RESOLVED", "resolution_note": "  abcd "}):
+        error(await client.patch(url, json={**change, **invalid}), 422, "VALIDATION_ERROR")
+    for target in ("DETECTED", "CLOSED"):
+        error(await client.patch(url, json={**change, "status": target}), 409, "INVALID_STATE_TRANSITION")
+    assert success(await client.get(url)) == created
+    assert await counts(connection) == [1, 0, 1]
+    success(await client.patch(url, json={"status": "RESOLVED", "resolution_note": "fixed"}))
+    closed = success(await client.patch(url, json={"status": "CLOSED"}))
+    error(await client.patch(url, json={"status": "INVESTIGATING"}), 409, "INVALID_STATE_TRANSITION")
+    assert success(await client.get(url)) == closed
+    assert await counts(connection) == [1, 0, 3]
+
+
+async def test_patch_rollback_after_transition(client, connection, payload):
+    created = success(await client.post(BASE, json=payload), 201)
+    url = f"{BASE}/{created['id']}"
+    success(await client.patch(url, json={"comment": "First comment"}))
+    before = await timeline(connection)
+    await connection.exec_driver_sql("CREATE UNIQUE INDEX test_event_once ON incident_events (event_type)")
+    # The trigger succeeds, then inserting a second NOTE_ADDED fails.
+    response = await client.patch(url, json={"status": "ACKNOWLEDGED", "title": "Changed", "comment": "Second"})
+    error(response, 409, "CONFLICT")
+    assert success(await client.get(url)) == created
+    assert await timeline(connection) == before
+
+
+async def test_concurrent_acknowledgements(setup_database):
+    # Separate connections need a committed row in the disposable cluster.
+    engine = setup_database
+    env_id, key = uuid4(), uuid4()
+    async with engine.begin() as conn:
+        await conn.execute(Environment.__table__.insert().values(id=env_id, name="Concurrent", type="CLOUD"))
+        await conn.execute(Incident.__table__.insert().values(
+            id=key, code="INC-LOCK", environment_id=env_id, title="CPU load", severity="WARNING", started_at=START,
+        ))
+
+    async def acknowledge():
+        async with AsyncSession(engine) as session:
+            try:
+                result = await update_incident(session, key, IncidentUpdateRequest(status="ACKNOWLEDGED"), None)
+                return result.status
+            except InvalidStateTransitionError as exc:
+                return exc.code
+
+    try:
+        outcomes = await asyncio.gather(acknowledge(), acknowledge())
+        assert set(outcomes) == {"ACKNOWLEDGED", "INVALID_STATE_TRANSITION"}
+        async with engine.connect() as conn:
+            events = await conn.execute(select(IncidentEvent.event_type).where(IncidentEvent.incident_id == key))
+            assert events.scalar_one() == "STATUS_CHANGED"
+    finally:
+        async with engine.begin() as conn:
+            await conn.execute(delete(Incident).where(Incident.id == key))
+            await conn.execute(delete(Environment).where(Environment.id == env_id))
 
 
 async def test_invalid_routes_and_filters(client):

@@ -1,8 +1,8 @@
 from datetime import datetime
-from typing import Any, Optional
+from typing import Annotated, Any, Literal, Optional
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator, model_validator
+from pydantic import MISSING, BaseModel, ConfigDict, Field, NonNegativeInt, ValidationInfo, field_validator, model_validator
 
 from .alert import AlertItem, Fingerprint, HistoryStatus
 from .common import ISODateTime, PaginatedResponse, SingleResponse, UTCDateTime
@@ -25,30 +25,93 @@ class IncidentCreateRequest(BaseModel):
     alert_fingerprints: list[Fingerprint] = Field(default_factory=list)
 
 
+class IncidentUpdateRequest(BaseModel):
+    """API-031. Bỏ qua trường để giữ nguyên giá trị, gửi assignee_id null để bỏ phân công."""
+
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    title: Annotated[str, Field(min_length=5, max_length=255)] | MISSING = MISSING
+    description: str | None = None
+    severity: Severity | MISSING = MISSING
+    status: IncidentStatus | MISSING = MISSING
+    assignee_id: UUID | None = None
+    impact_stopped_at: ISODateTime | None = None
+    resolution_note: str | None = Field(
+        None, validate_default=True, description="Bắt buộc khi chuyển sang RESOLVED, tối thiểu 5 ký tự.",
+    )
+    comment: Annotated[str, Field(min_length=1)] | MISSING = MISSING
+
+    @field_validator("resolution_note")
+    @classmethod
+    def validate_resolution_note(cls, value: str | None, info: ValidationInfo) -> str | None:
+        if info.data.get("status") == IncidentStatus.RESOLVED and len(value or "") < 5:
+            raise ValueError("Khi giải quyết sự cố, resolution_note phải có ít nhất 5 ký tự.")
+        return value
+
+    @model_validator(mode="after")
+    def require_changes(self) -> "IncidentUpdateRequest":
+        if not self.model_fields_set:
+            raise ValueError("Cần gửi ít nhất một trường để cập nhật sự cố.")
+        return self
+
+
+# --- API-029, shared scope with API-027 ---
+class IncidentSummaryQuery(BaseModel):
+    """Lọc theo môi trường và thời điểm tạo Incident."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    environment_id: str | None = Field(None, description="UUID môi trường, phân tách nhiều UUID bằng dấu phẩy.")
+    from_time: ISODateTime | None = Field(None, alias="from", description="Đầu khoảng, bao gồm mốc này.")
+    to_time: ISODateTime | None = Field(None, alias="to", description="Cuối khoảng, loại trừ mốc này.")
+
+    @field_validator("environment_id")
+    @classmethod
+    def validate_environment(cls, value: str | None) -> str | None:
+        from app.core.exceptions import AppValidationError
+        from app.utils.query_parser import parse_uuid_list
+
+        try:
+            parse_uuid_list(value)
+        except AppValidationError as exc:
+            raise ValueError(exc.details[0]["issue"]) from exc
+        return value
+
+    @field_validator("to_time")
+    @classmethod
+    def validate_range(cls, value: datetime | None, info: ValidationInfo) -> datetime | None:
+        start = info.data.get("from_time")
+        if start is not None and value is not None and start >= value:
+            raise ValueError("Thời điểm from phải trước to.")
+        return value
+
+
+class IncidentSummaryResponse(BaseModel):
+    total: NonNegativeInt
+    open: NonNegativeInt = Field(description="Tổng DETECTED, ACKNOWLEDGED và INVESTIGATING.")
+    by_status: dict[IncidentStatus, NonNegativeInt]
+    by_severity: dict[Severity, NonNegativeInt]
+
+
 # --- API-027 ---
 INCIDENT_LIST_SORT_FIELDS = {"created_at", "updated_at", "severity", "status"}
 
 
-class IncidentListQuery(BaseModel):
+class IncidentListQuery(IncidentSummaryQuery):
     """Các giá trị trong cùng một bộ lọc được phân tách bằng dấu phẩy."""
-
-    model_config = ConfigDict(extra="forbid")
 
     page: int = Field(1, ge=1)
     page_size: int = Field(20, ge=1, le=100)
-    environment_id: str | None = Field(None, description="UUID môi trường.")
     status: str | None = Field(None, description="DETECTED, ACKNOWLEDGED, INVESTIGATING, RESOLVED, CLOSED.")
     severity: str | None = Field(None, description="CRITICAL, WARNING, INFO.")
     assignee_id: str | None = Field(None, description="UUID người xử lý.")
-    from_time: ISODateTime | None = Field(None, alias="from", description="Đầu khoảng, bao gồm mốc này.")
-    to_time: ISODateTime | None = Field(None, alias="to", description="Cuối khoảng, loại trừ mốc này.")
     q: str | None = Field(None, description="Tìm trong tiêu đề và mô tả, không phân biệt hoa thường.")
     sort: str = Field(
         "-created_at",
         description="created_at, updated_at, severity, status. Dùng dấu phẩy để ghép trường và tiền tố - để giảm dần.",
     )
 
-    @field_validator("environment_id", "assignee_id", "status", "severity", "sort")
+    @field_validator("assignee_id", "status", "severity", "sort")
     @classmethod
     def validate_filter_or_sort(cls, value: str | None, info: ValidationInfo) -> str | None:
         # Import lazily because the API exceptions also import schemas.
@@ -69,14 +132,6 @@ class IncidentListQuery(BaseModel):
                 parse_uuid_list(value, field)
         except AppValidationError as exc:
             raise ValueError(exc.details[0]["issue"] if exc.details else exc.message) from exc
-        return value
-
-    @field_validator("to_time")
-    @classmethod
-    def validate_range(cls, value: datetime | None, info: ValidationInfo) -> datetime | None:
-        start = info.data.get("from_time")
-        if start is not None and value is not None and start >= value:
-            raise ValueError("Thời điểm from phải trước to.")
         return value
 
 
@@ -168,6 +223,22 @@ class IncidentEventResponse(IncidentEventCreate):
     model_config = ConfigDict(from_attributes=True)
 
 
+# --- API-032 ---
+class IncidentTimelineQuery(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    page: int = Field(1, ge=1)
+    page_size: int = Field(20, ge=1, le=100)
+    sort: Literal["created_at", "-created_at"] = "created_at"
+
+
+class IncidentTimelineItem(IncidentEventResponse):
+    created_at: UTCDateTime
+
+
+IncidentTimelineResponse = PaginatedResponse[IncidentTimelineItem]
+
+
 # --- incidents ---
 class IncidentBase(BaseModel):
     title: str = Field(..., max_length=255)
@@ -182,19 +253,7 @@ class IncidentCreate(IncidentBase):
     alerts: list[IncidentAlertCreate] = Field(default_factory=list, description="Danh sách alert gắn kèm khi tạo")
 
 
-class IncidentUpdate(BaseModel):
-    title: Optional[str] = Field(None, max_length=255)
-    description: Optional[str] = None
-    severity: Optional[Severity] = None
-    status: Optional[IncidentStatus] = None
-    assignee_id: Optional[UUID] = None
-    resolution_note: Optional[str] = None
-
-    @model_validator(mode="after")
-    def validate_resolution_note(self) -> "IncidentUpdate":
-        if self.status == IncidentStatus.RESOLVED and len((self.resolution_note or "").strip()) < 5:
-            raise ValueError("Bắt buộc phải nhập resolution_note khi chuyển trạng thái sự cố sang RESOLVED")
-        return self
+IncidentUpdate = IncidentUpdateRequest
 
 
 class IncidentResponse(IncidentBase):
