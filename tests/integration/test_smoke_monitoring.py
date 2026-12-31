@@ -1,3 +1,4 @@
+import uuid
 import httpx
 import pytest
 
@@ -151,6 +152,98 @@ def test_backend_health_endpoint(backend_client: httpx.Client):
     body = res.json()
     assert body.get("status") == "healthy"
     assert "service" in body
+
+
+@pytest.mark.smoke
+@pytest.mark.api
+def test_api_42_health_check_and_dependencies(backend_client: httpx.Client):
+    """TC-API-01 / API-042 / FR-HLT-001..006 (PR #71): Kiểm tra GET /api/v1/health, X-Request-ID & dependencies."""
+    custom_req_id = str(uuid.uuid4())
+    res = backend_client.get("/api/v1/health", headers={"X-Request-ID": custom_req_id})
+    if res.status_code in (404, 405, 501):
+        pytest.skip("M05 chưa triển khai GET /api/v1/health (API-042, PR #71).")
+
+    assert "Traceback" not in res.text, "Response không được để lộ Python stack trace"
+    assert res.status_code in (200, 503), (
+        f"GET /api/v1/health phải trả 200 hoặc 503, nhận {res.status_code}: {res.text}"
+    )
+    assert res.headers.get("X-Request-ID") == custom_req_id, (
+        f"Header X-Request-ID ({res.headers.get('X-Request-ID')}) != {custom_req_id}"
+    )
+
+    body = res.json()
+    assert body.get("meta", {}).get("request_id") == custom_req_id, (
+        f"meta.request_id không khớp X-Request-ID: {body.get('meta')}"
+    )
+    data = body.get("data")
+    assert isinstance(data, dict), f"GET /api/v1/health thiếu object 'data': {body}"
+
+    assert data.get("status") in {"HEALTHY", "DEGRADED", "UNHEALTHY"}
+    assert isinstance(data.get("version"), str) and data["version"].strip()
+    uptime = data.get("uptime_seconds")
+    assert isinstance(uptime, int) and not isinstance(uptime, bool) and uptime >= 0
+    ts = data.get("timestamp")
+    assert isinstance(ts, str) and ts.endswith("Z"), f"timestamp phải chuẩn UTC 'Z': {ts!r}"
+
+    deps = data.get("dependencies")
+    expected_deps = {"postgresql", "prometheus", "alertmanager"}
+    assert isinstance(deps, dict) and set(deps.keys()) == expected_deps, (
+        f"dependencies phải có đúng {sorted(expected_deps)}: {deps}"
+    )
+    for name, probe in deps.items():
+        assert isinstance(probe, dict), f"dependency '{name}' phải là dict: {probe}"
+        assert probe.get("status") in {"UP", "DOWN"}, (
+            f"dependency '{name}' có status không hợp lệ: {probe.get('status')!r}"
+        )
+        latency = probe.get("latency_ms")
+        assert latency is None or (
+            isinstance(latency, int) and not isinstance(latency, bool) and latency >= 0
+        ), f"dependency '{name}' có latency_ms không hợp lệ: {latency!r}"
+        if probe["status"] == "UP":
+            assert probe.get("error") is None, (
+                f"dependency '{name}' đang UP không được có error: {probe}"
+            )
+        else:
+            err = probe.get("error")
+            assert isinstance(err, str) and err.strip(), (
+                f"dependency '{name}' đang DOWN phải có thông báo lỗi: {probe}"
+            )
+            assert "Traceback" not in err
+
+    # Kiểm chứng ma trận trạng thái tổng thể & HTTP status (FR-HLT-001..004)
+    if deps["postgresql"]["status"] == "DOWN":
+        expected_status, expected_http = "UNHEALTHY", 503
+    elif (
+        deps["prometheus"]["status"] == "UP"
+        and deps["alertmanager"]["status"] == "UP"
+    ):
+        expected_status, expected_http = "HEALTHY", 200
+    else:
+        expected_status, expected_http = "DEGRADED", 200
+    assert data["status"] == expected_status, (
+        f"data.status={data['status']} không khớp dependencies={deps}"
+    )
+    assert res.status_code == expected_http, (
+        f"HTTP status={res.status_code} không khớp data.status={data['status']}"
+    )
+
+    # Kiểm tra fallback sinh UUID mới khi client gửi X-Request-ID không hợp lệ
+    res_fallback = backend_client.get(
+        "/api/v1/health", headers={"X-Request-ID": "invalid-request-id"}
+    )
+    assert "Traceback" not in res_fallback.text
+    assert res_fallback.status_code in (200, 503)
+    generated_id = res_fallback.headers.get("X-Request-ID", "")
+    assert generated_id != "invalid-request-id"
+    uuid.UUID(generated_id)
+    assert res_fallback.json().get("meta", {}).get("request_id") == generated_id
+
+    # Method không hỗ trợ -> 405
+    post_res = backend_client.post("/api/v1/health")
+    assert "Traceback" not in post_res.text
+    assert post_res.status_code == 405, (
+        f"Kỳ vọng 405 cho POST /api/v1/health, nhận {post_res.status_code}: {post_res.text}"
+    )
 
 
 def _load_prometheus_alert_rule_names(prom_client: httpx.Client) -> set[str]:

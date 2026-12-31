@@ -5,6 +5,8 @@ Aligned with:
 - infrastructure/alertmanager/alertmanager.yml.example (INH-01..04)
 - backend/app/models/enums.py (SeverityEnum, AlertStateEnum, IncidentStatusEnum)
 - backend/app/schemas/incident.py (IncidentCreateRequest, IncidentUpdate, resolution_note)
+- M05 PR #72 API numbering: API-029 = GET /incidents/summary, API-031 = PATCH /incidents/{id},
+  API-032 = GET /incidents/{id}/timeline, API-033 = POST /incidents/{id}/alerts
 """
 
 from __future__ import annotations
@@ -240,6 +242,14 @@ def build_incident_boundary_scenarios(environment_id: str) -> dict[str, Any]:
             "status": "RESOLVED",
             "resolution_note": "   ",
         },
+        "short_resolution_note": {
+            "status": "RESOLVED",
+            "resolution_note": "  ok  ",
+        },
+        "reopen_transition": {
+            "status": "INVESTIGATING",
+        },
+        "empty_patch": {},
         "duplicate_fingerprint_incident": build_incident_create_payload(
             environment_id,
             alert_fingerprint=shared_fp,
