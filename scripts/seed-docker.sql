@@ -10,8 +10,9 @@ BEGIN
        OR session_user <> current_user OR inet_client_addr() IS NOT NULL THEN
         RAISE EXCEPTION 'Use the local infrawatch Compose database and role';
     END IF;
-    IF ARRAY(SELECT version_num::text FROM public.alembic_version) <> ARRAY['0002_integrity'] THEN
-        RAISE EXCEPTION 'Expected Alembic revision 0002_integrity';
+    IF ARRAY(SELECT version_num::text FROM public.alembic_version)
+        NOT IN (ARRAY['0002_integrity'], ARRAY['0003_event_actor']) THEN
+        RAISE EXCEPTION 'Expected Alembic revision 0002_integrity or 0003_event_actor';
     END IF;
     PERFORM pg_advisory_xact_lock(hashtext('infrawatch.seed-docker'));
 END;

@@ -297,6 +297,14 @@ phát cảnh báo khi Alertmanager gửi lại. Revision `0002_integrity` tạo 
 cập nhật `updated_at` trên 6 bảng, kiểm tra môi trường khi liên kết cảnh báo và ghi
 sự kiện khi sự cố đổi trạng thái.
 
+### Ghi người xử lý từ API-031
+
+[Revision `0003_event_actor`](../../backend/alembic/versions/0003_event_actor.py) thay hàm của trigger
+`infrawatch_record_incident_transition`. API-031 đặt `infrawatch.actor_id` trong phạm vi giao dịch.
+Trigger ghi người thao tác vào `incident_events.actor_id` và dùng `statement_timestamp()` để lấy
+thời điểm cập nhật sau khi đã lấy khóa. Khi không có danh tính, giá trị là `NULL`.
+Migration giữ nguyên các sự kiện cũ. Cần nâng cấp trước khi triển khai API-031 để lưu đúng người thao tác.
+
 ### Kiểm tra lại
 
 Từ thư mục `backend`, đặt `ALEMBIC_DATABASE_URL` trong phiên PowerShell theo

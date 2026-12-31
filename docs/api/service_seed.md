@@ -3,7 +3,7 @@
 [`scripts/seed-services.sql`](../../scripts/seed-services.sql) chạy độc lập với
 [`seed-local-cloud-dc.sql`](../../scripts/seed-local-cloud-dc.sql). Script dùng
 `psql`, một transaction và sáu bảng có sẵn trong schema `public`.
-Hai database clean/test yêu cầu Alembic `0002_integrity`. Database dev `InfraWatch`
+Hai database clean/test hỗ trợ Alembic `0002_integrity` và `0003_event_actor`. Database dev `InfraWatch`
 có tùy chọn riêng cho revision `0001`. Không chạy trên production hoặc database dùng chung.
 
 ## Chạy từ thư mục gốc bằng Windows PowerShell

@@ -326,4 +326,26 @@ CREATE TRIGGER infrawatch_record_incident_transition
 
 UPDATE alembic_version SET version_num='0002_integrity' WHERE alembic_version.version_num = '0001_inventory';
 
+-- Running upgrade 0002_integrity -> 0003_event_actor
+
+CREATE OR REPLACE FUNCTION infrawatch_record_incident_transition() RETURNS trigger
+        LANGUAGE plpgsql AS $$
+        BEGIN
+            INSERT INTO incident_events (incident_id, event_type, from_status, to_status, note, actor_id, created_at)
+            VALUES (
+                NEW.id,
+                CASE WHEN OLD.status IN ('RESOLVED', 'CLOSED')
+                      AND NEW.status NOT IN ('RESOLVED', 'CLOSED')
+                     THEN 'REOPENED'::incident_event_type_enum
+                     ELSE 'STATUS_CHANGED'::incident_event_type_enum END,
+                OLD.status, NEW.status,
+                CASE WHEN NEW.status = 'RESOLVED' THEN NEW.resolution_note END,
+                NULLIF(current_setting('infrawatch.actor_id', true), '')::uuid, statement_timestamp()
+            );
+            RETURN NEW;
+        END
+        $$;
+
+UPDATE alembic_version SET version_num='0003_event_actor' WHERE alembic_version.version_num = '0002_integrity';
+
 COMMIT;

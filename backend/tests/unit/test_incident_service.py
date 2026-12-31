@@ -13,10 +13,12 @@ from app.models.alert import AlertHistory
 from app.models.incident import Incident, IncidentAlert
 from app.models.user import User
 from app.schemas.alert import AlertmanagerWebhookAlert
-from app.schemas.incident import IncidentCreateRequest, IncidentListQuery
+from app.schemas.incident import IncidentCreateRequest, IncidentListQuery, IncidentSummaryQuery, IncidentTimelineQuery
 from app.services import alert_history_service as history
 from app.services.alert_inventory import AlertInventory
-from app.services.incident_service import create_incident, get_incident_detail, list_incidents
+from app.services.incident_service import (
+    create_incident, get_incident_detail, get_incident_summary, get_incident_timeline, list_incidents,
+)
 
 NOW = datetime(2026, 12, 24, 8, tzinfo=UTC)
 
@@ -138,6 +140,22 @@ async def test_empty_or_out_of_range(db, total):
     result = await list_incidents(db, IncidentListQuery(page=2))
     assert result.items == [] and result.pagination.total_items == total
     db.scalars.assert_not_awaited()
+
+
+async def test_summary_database_unavailable(db):
+    db.execute.side_effect = OSError()
+    with pytest.raises(ServiceUnavailableError) as error:
+        await get_incident_summary(db, IncidentSummaryQuery())
+    assert error.value.code == "DATABASE_UNAVAILABLE" and error.value.status_code == 503
+
+
+@pytest.mark.parametrize("operation", ["scalar", "scalars"])
+async def test_timeline_database_unavailable(db, operation):
+    db.scalar.return_value = 1
+    getattr(db, operation).side_effect = OSError()
+    with pytest.raises(ServiceUnavailableError) as error:
+        await get_incident_timeline(db, uuid4(), IncidentTimelineQuery())
+    assert error.value.code == "DATABASE_UNAVAILABLE" and error.value.status_code == 503
 
 
 async def test_detail_missing(db):
