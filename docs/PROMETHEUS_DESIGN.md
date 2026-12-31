@@ -44,7 +44,7 @@ Chín scrape jobs được định nghĩa trong `infrastructure/prometheus/prome
 | Network Transmit Bytes/s | `node_network_transmit_bytes_total` | `rate(node_network_transmit_bytes_total{device!~"lo\|veth.*\|br-.*\|docker0"}[5m])` |
 | Load Average 1m | `node_load1` | `node_load1` |
 | Target Up | `up` | `up` (all configured scrape jobs; Cloud/DC placeholders have no active series) |
-| Host metric freshness | `infrawatch:host_metric_freshness` | Per Node Exporter, `1` means CPU, memory, or filesystem metrics were present within `30s`; `0` means stale |
+| Host metric freshness | `infrawatch:host_metric_freshness` | Per Node Exporter and metric group, `1` means CPU idle, memory, root filesystem, or network receive metrics were present within `30s`; `0` means stale |
 
 ### 2.2. Metrics Container (cAdvisor)
 
@@ -54,7 +54,7 @@ Chín scrape jobs được định nghĩa trong `infrastructure/prometheus/prome
 | Memory Working Set (MiB) | `container_memory_working_set_bytes` | `container_memory_working_set_bytes{name!=""} / 1024 / 1024` |
 | Network RX Bytes/s | `container_network_receive_bytes_total` | `sum by (name) (rate(container_network_receive_bytes_total{name!=""}[5m]))` |
 | Network TX Bytes/s | `container_network_transmit_bytes_total` | `sum by (name) (rate(container_network_transmit_bytes_total{name!=""}[5m]))` |
-| Container Heartbeat Staleness | `container_last_seen` | `time() - last_over_time(container_last_seen{name=~"/?infrawatch-.*"}[10m])` |
+| Container Heartbeat Staleness | `container_last_seen` | `time() - max by (service_name, environment, site, cluster, node_id) (last_over_time(container_last_seen{name=~"/?infrawatch-.*",service_name=~"infrawatch-.*"}[10m]))` |
 | Container Uptime | `container_start_time_seconds` | `time() - container_start_time_seconds{name=~"/?infrawatch-(cloud-instance|dc-node)-0[12]"}` |
 
 ### 2.3. Metrics Blackbox Exporter
@@ -127,14 +127,14 @@ resource trên host Compose, không phải tài nguyên của Cloud thật hoặ
 |-------|------------|--------|-----|----------|---------|
 | `ContainerHighCpuUsage` | CPU usage grouped by name and canonical node labels > 1 | `> 1 core` | `60s` | `warning` | `resource`, `cpu` |
 | `ContainerHighMemoryUsage` | Working set for `infrawatch-*` > 512 MiB | `> 512 MiB` | `60s` | `warning` | `resource`, `memory` |
-| `ContainerDown` | `time() - last_over_time(container_last_seen{name=~"/?infrawatch-.*"}[10m]) > 25`, with normalized `service_name` | `> 25s` | `30s` | `critical` | `availability` |
+| `ContainerDown` | Persistent expected inventory from blackbox targets labeled `container_expected="true"` minus services with a fresh `container_last_seen`; evaluate only while cAdvisor is scrapeable | `> 25s` | `30s` | `critical` | `availability`; stable service labels avoid old container IDs and keep down alerts beyond 10m |
 
 ### 3.3. Blackbox Alerts (`infrastructure/prometheus/rules/blackbox_alerts.yml`)
 
 | Alert | Expression | Ngưỡng | For | Severity | Ghi chú |
 |-------|------------|--------|-----|----------|---------|
-| `ServiceEndpointDown` | `probe_success == 0 unless on(environment,cluster,service_name)` matching stale container heartbeat | `= 0` | `30s` | `critical` | `availability`; avoids duplicate local container/probe outage alerts |
-| `BlackboxHighLatency` | `probe_duration_seconds{job="blackbox-http"} > 2 and probe_success == 1`, excluding stale container heartbeat | `> 2s` | `60s` | `warning` | `performance`; only reports latency for successful probes |
+| `ServiceEndpointDown` | `probe_success == 0` | `= 0` | `30s` | `critical` | `availability`; duplicate service/container outage notifications are inhibited by Alertmanager |
+| `BlackboxHighLatency` | `probe_duration_seconds{job="blackbox-http"} > 2 and probe_success == 1` | `> 2s` | `60s` | `warning` | `performance`; only reports latency for successful probes |
 
 ---
 

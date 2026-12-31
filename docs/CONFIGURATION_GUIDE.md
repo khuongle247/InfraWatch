@@ -21,9 +21,10 @@ global:
 ### 1.2. Target health và freshness
 
 - `NodeDown` theo dõi các Node Exporter. `ScrapeTargetDown` theo dõi các scrape jobs khác; `up` phản ánh khả năng Prometheus scrape target, không phải kết quả probe của dịch vụ.
-- `HostMetricsStale` kiểm tra CPU, RAM và filesystem metrics được Node Exporter xuất ra khi target đang scrape được. Recording rule `infrawatch:host_metric_freshness` trả `1` khi metric group có dữ liệu trong 30 giây, `0` khi stale.
+- `HostMetricsStale` kiểm tra CPU idle, RAM, mount `/` và network receive metrics được Node Exporter xuất ra khi target đang scrape được. Recording rule `infrawatch:host_metric_freshness` trả `1` khi metric group có dữ liệu trong 30 giây, `0` khi stale.
+- `ContainerDown` lấy inventory từ blackbox targets có label `container_expected: 'true'`; giữ `service_name`, `environment`, `site`, `cluster` và `node_id` ổn định trên target đó. `up` của blackbox scrape target vẫn làm inventory tồn tại khi endpoint probe thất bại; rule chỉ kết luận container down khi `up{job="cadvisor"} == 1`. Thêm label này cho mọi Compose container cần theo dõi; xóa target khỏi cấu hình đồng nghĩa container không còn thuộc inventory. Mỗi service hiện giả định một container trên mỗi node; replicas cần inventory/identity riêng.
 - Cloud/DC vẫn là placeholder cho đến khi endpoint và kết nối được xác nhận; không điền địa chỉ giả.
-- Nếu một target bị xóa khỏi cấu hình thì series `up` cũng biến mất, nên các down rules không phát hiện được việc xóa cấu hình. Hiện chưa có inventory kỳ vọng độc lập; target removal cần được kiểm tra qua review cấu hình.
+- Nếu một target bị xóa khỏi cấu hình thì series `up` cũng biến mất; vì vậy việc bỏ target khỏi inventory cần được kiểm tra qua review cấu hình. `NodeDown`/`ScrapeTargetDown` vẫn chỉ theo dõi các target đang khai báo.
 
 ### 1.3. Thêm VM Cloud/DC lab vào danh sách giám sát
 1. Cài đặt Node Exporter trên VM đích và xác nhận monitoring VM có thể kết nối tới `:9100`.
