@@ -1,3 +1,5 @@
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
@@ -20,12 +22,12 @@ from app.repositories.incident_repository import (
 from app.schemas.common import PaginationInfo, normalize_utc
 from app.schemas.incident import (
     INCIDENT_LIST_SORT_FIELDS, IncidentCreateRequest, IncidentDetail, IncidentItem, IncidentLinkedAlert,
-    IncidentListQuery, IncidentSummaryQuery, IncidentSummaryResponse, IncidentTimelineItem, IncidentTimelineQuery,
-    IncidentUpdateRequest,
+    IncidentLinkAlertsRequest, IncidentListQuery, IncidentSummaryQuery, IncidentSummaryResponse,
+    IncidentTimelineItem, IncidentTimelineQuery, IncidentUpdateRequest,
 )
 from app.services.alert_mapping import normalize_severity
 from app.services.incident_validation import (
-    get_incident_or_404, validate_assignee, validate_create, validate_transition,
+    get_incident_or_404, validate_assignee, validate_create, validate_new_links, validate_transition,
 )
 from app.services.node_service import InventoryPage
 from app.utils.query_parser import parse_enum_list, parse_uuid_list, validate_sort_param
@@ -207,41 +209,12 @@ async def get_incident_detail(db: AsyncSession, incident_id: UUID) -> IncidentDe
     return _detail(incident, incident.assignee, alerts)
 
 
-async def create_incident(
-    db: AsyncSession, payload: IncidentCreateRequest, actor_id: UUID | None,
-) -> IncidentDetail:
+@asynccontextmanager
+async def _incident_link_transaction(db: AsyncSession) -> AsyncIterator[None]:
     """Authentication may have opened the request transaction already."""
     try:
-        assignee, alerts = await validate_create(db, payload)
-        now = datetime.now(UTC)
-        start = payload.started_at or min((a.starts_at for a in alerts), default=now)
-        stopped = None
-        if alerts and all(a.status == AlertStateEnum.RESOLVED and a.ends_at for a in alerts):
-            stopped = max(a.ends_at for a in alerts)
-
-        incident = Incident(
-            code=f"INC-{now.year}-{uuid4().hex[:12].upper()}",
-            environment_id=payload.environment_id, title=payload.title, description=payload.description,
-            severity=SeverityEnum(payload.severity), status=IncidentStatusEnum.DETECTED,
-            assignee_id=payload.assignee_id, created_by=actor_id, started_at=normalize_utc(start),
-            created_at=now, updated_at=now, impact_stopped_at=stopped,
-            linked_alerts=[
-                IncidentAlert(
-                    alert_fingerprint=a.fingerprint, alert_name=a.alertname, labels_snapshot=a.labels,
-                    linked_by=actor_id, linked_at=now,
-                )
-                for a in alerts
-            ],
-            events=[IncidentEvent(
-                event_type=IncidentEventTypeEnum.CREATED, to_status=IncidentStatusEnum.DETECTED,
-                actor_id=actor_id, created_at=now,
-            )],
-        )
-        db.add(incident)
-        await db.flush()
-        detail = _detail(incident, assignee, [_linked_alert(a, incident.id) for a in alerts])
+        yield
         await db.commit()
-        return detail
     except IntegrityError as exc:
         await db.rollback()
         error = exc.driver_exception
@@ -260,6 +233,66 @@ async def create_incident(
     except Exception:
         await db.rollback()
         raise
+
+
+def _new_link(alert: AlertHistory, actor_id: UUID | None, now: datetime) -> IncidentAlert:
+    return IncidentAlert(
+        alert_fingerprint=alert.fingerprint, alert_name=alert.alertname, labels_snapshot=dict(alert.labels),
+        linked_by=actor_id, linked_at=now,
+    )
+
+
+async def create_incident(
+    db: AsyncSession, payload: IncidentCreateRequest, actor_id: UUID | None,
+) -> IncidentDetail:
+    async with _incident_link_transaction(db):
+        assignee, alerts = await validate_create(db, payload)
+        now = datetime.now(UTC)
+        start = payload.started_at or min((a.starts_at for a in alerts), default=now)
+        stopped = None
+        if alerts and all(a.status == AlertStateEnum.RESOLVED and a.ends_at for a in alerts):
+            stopped = max(a.ends_at for a in alerts)
+
+        incident = Incident(
+            code=f"INC-{now.year}-{uuid4().hex[:12].upper()}",
+            environment_id=payload.environment_id, title=payload.title, description=payload.description,
+            severity=SeverityEnum(payload.severity), status=IncidentStatusEnum.DETECTED,
+            assignee_id=payload.assignee_id, created_by=actor_id, started_at=normalize_utc(start),
+            created_at=now, updated_at=now, impact_stopped_at=stopped,
+            linked_alerts=[_new_link(a, actor_id, now) for a in alerts],
+            events=[IncidentEvent(
+                event_type=IncidentEventTypeEnum.CREATED, to_status=IncidentStatusEnum.DETECTED,
+                actor_id=actor_id, created_at=now,
+            )],
+        )
+        db.add(incident)
+        await db.flush()
+        return _detail(incident, assignee, [_linked_alert(a, incident.id) for a in alerts])
+
+
+async def link_alerts_to_incident(
+    db: AsyncSession, incident_id: UUID, payload: IncidentLinkAlertsRequest, actor_id: UUID | None,
+) -> IncidentDetail:
+    async with _incident_link_transaction(db):
+        # Serialize link requests and status changes on this incident until commit.
+        incident = await lock_incident(db, incident_id)
+        if incident is None:
+            raise ResourceNotFoundError(f"Không tìm thấy sự cố {incident_id}.")
+        alerts = await validate_new_links(db, incident, payload.alert_fingerprints)
+
+        now = datetime.now(UTC)
+        incident.updated_at = now
+        for alert in alerts:
+            link = _new_link(alert, actor_id, now)
+            link.incident_id = incident_id
+            db.add(link)
+            db.add(IncidentEvent(
+                incident_id=incident_id, event_type=IncidentEventTypeEnum.ALERT_LINKED,
+                actor_id=actor_id, note=f"Linked alert {link.alert_name} ({link.alert_fingerprint})",
+                created_at=now,
+            ))
+        await db.flush()
+        return await get_incident_detail(db, incident_id)
 
 
 def _transition(incident: Incident, target: IncidentStatusEnum, now: datetime) -> None:
