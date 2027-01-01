@@ -125,6 +125,17 @@ async def test_swagger_incident_schemas():
     assert set(schemas["IncidentTimelineItem"]["properties"]) == {
         "id", "incident_id", "event_type", "from_status", "to_status", "note", "actor_id", "created_at",
     }
+    link = response.json()["paths"]["/api/v1/incidents/{id}/alerts"]["post"]
+    assert link["summary"] == "API-033 · Liên kết thêm Alert vào Incident"
+    path_id, = link["parameters"]
+    assert (path_id["name"], path_id["in"], path_id["schema"]["format"]) == ("id", "path", "uuid")
+    body = link["requestBody"]["content"]["application/json"]["schema"]
+    assert body["$ref"].endswith("/IncidentLinkAlertsRequest")
+    assert schemas["IncidentLinkAlertsRequest"]["properties"]["alert_fingerprints"]["minItems"] == 1
+    responses = link["responses"]
+    assert responses["200"]["content"]["application/json"]["schema"]["$ref"].endswith("/SingleResponse_IncidentDetail_")
+    for code in ("401", "403", "404", "409", "422", "503"):
+        assert responses[code]["content"]["application/json"]["schema"]["$ref"].endswith("/ErrorResponse")
     patch = response.json()["paths"]["/api/v1/incidents/{id}"]["patch"]
     assert patch["requestBody"]["content"]["application/json"]["schema"]["$ref"].endswith("/IncidentUpdateRequest")
     assert {"200", "401", "403", "404", "409", "422", "503"} <= patch["responses"].keys()

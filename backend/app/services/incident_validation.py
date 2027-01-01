@@ -13,7 +13,7 @@ from app.core.exceptions import (
 )
 from app.models.alert import AlertHistory
 from app.models.enums import IncidentStatusEnum as Status
-from app.models.incident import Incident
+from app.models.incident import Incident, IncidentAlert
 from app.models.user import User
 from app.schemas.incident import IncidentCreateRequest
 from app.services.service_validation import validate_environment
@@ -101,6 +101,30 @@ async def validate_alerts(
     if errors:
         raise AppValidationError(details=errors)
     return [alerts[key] for key in keys]
+
+
+async def validate_new_links(
+    db: AsyncSession, incident: Incident, fingerprints: Sequence[str],
+) -> list[AlertHistory]:
+    if incident.status == Status.CLOSED:
+        raise InvalidStateTransitionError("Không thể liên kết thêm cảnh báo vào sự cố đã đóng.")
+
+    alerts = await validate_alerts(db, incident.environment_id, fingerprints)
+    existing = (await db.scalars(
+        select(IncidentAlert.alert_fingerprint).where(
+            IncidentAlert.incident_id == incident.id,
+            func.lower(IncidentAlert.alert_fingerprint).in_([fp.lower() for fp in fingerprints]),
+        )
+    )).all()
+    if existing:
+        raise ResourceConflictError(
+            message="Cảnh báo đã được liên kết với sự cố này.",
+            details=[
+                {"field": "alert_fingerprints", "issue": f"Fingerprint đã liên kết: {fp}."}
+                for fp in sorted(existing)
+            ],
+        )
+    return alerts
 
 
 async def validate_create(

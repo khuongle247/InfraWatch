@@ -11,8 +11,8 @@ from app.models.enums import UserRoleEnum
 from app.models.user import User
 from app.schemas.common import ErrorResponse, SingleResponse
 from app.schemas.incident import (
-    IncidentCreateRequest, IncidentDetailResponse, IncidentListQuery, IncidentListResponse, IncidentUpdateRequest,
-    IncidentSummaryQuery, IncidentSummaryResponse, IncidentTimelineQuery, IncidentTimelineResponse,
+    IncidentCreateRequest, IncidentDetailResponse, IncidentLinkAlertsRequest, IncidentListQuery, IncidentListResponse,
+    IncidentSummaryQuery, IncidentSummaryResponse, IncidentTimelineQuery, IncidentTimelineResponse, IncidentUpdateRequest,
 )
 from app.services import incident_service
 
@@ -24,6 +24,12 @@ router = APIRouter(
 )
 
 Database = Annotated[AsyncSession, Depends(get_db)]
+
+
+def _write_actor_id(user: User | None) -> UUID | None:
+    if user is not None and user.role == UserRoleEnum.VIEWER:
+        raise AppForbiddenError()
+    return user.id if user else None
 
 
 @router.get("", response_model=IncidentListResponse, summary="API-027 · Danh sách sự cố")
@@ -42,9 +48,7 @@ async def create_incident(
     user: Annotated[User | None, Depends(get_current_user)],
 ):
     """Tạo thủ công hoặc liên kết các fingerprint từ lịch sử cảnh báo trong cùng môi trường."""
-    if user is not None and user.role == UserRoleEnum.VIEWER:
-        raise AppForbiddenError()
-    detail = await incident_service.create_incident(db, payload, user.id if user else None)
+    detail = await incident_service.create_incident(db, payload, _write_actor_id(user))
     response.headers["Location"] = f"{request.url.path}/{detail.id}"
     return single_response(request, (detail, []))
 
@@ -86,7 +90,19 @@ async def update_incident(
     user: Annotated[User | None, Depends(get_current_user)],
 ):
     """Cập nhật thông tin, phân công, chuyển trạng thái và ghi chú trong cùng giao dịch."""
-    if user is not None and user.role == UserRoleEnum.VIEWER:
-        raise AppForbiddenError()
-    detail = await incident_service.update_incident(db, id, payload, user.id if user else None)
+    detail = await incident_service.update_incident(db, id, payload, _write_actor_id(user))
+    return single_response(request, (detail, []))
+
+
+@router.post(
+    "/{id}/alerts", response_model=IncidentDetailResponse, status_code=status.HTTP_200_OK,
+    summary="API-033 · Liên kết thêm Alert vào Incident",
+    responses={code: {"model": ErrorResponse} for code in (403, 404, 409)},
+)
+async def link_alerts_to_incident(
+    request: Request, id: UUID, payload: IncidentLinkAlertsRequest, db: Database,
+    user: Annotated[User | None, Depends(get_current_user)],
+):
+    """Liên kết các cảnh báo cùng môi trường với sự cố chưa đóng và trả về toàn bộ cảnh báo đã liên kết."""
+    detail = await incident_service.link_alerts_to_incident(db, id, payload, _write_actor_id(user))
     return single_response(request, (detail, []))

@@ -55,6 +55,23 @@ class IncidentUpdateRequest(BaseModel):
         return self
 
 
+# --- API-033 ---
+class IncidentLinkAlertsRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    alert_fingerprints: list[Fingerprint] = Field(
+        min_length=1, examples=[["a1b2c3d4e5f67890", "b2c3d4e5f6789012"]],
+        description="Mỗi fingerprint gồm 16 ký tự hex và không được trùng trong cùng yêu cầu.",
+    )
+
+    @field_validator("alert_fingerprints")
+    @classmethod
+    def validate_unique_fingerprints(cls, value: list[str]) -> list[str]:
+        if len({fp.lower() for fp in value}) != len(value):
+            raise ValueError("Danh sách alert_fingerprints không được chứa fingerprint trùng nhau.")
+        return value
+
+
 # --- API-029, shared scope with API-027 ---
 class IncidentSummaryQuery(BaseModel):
     """Lọc theo môi trường và thời điểm tạo Incident."""
@@ -161,7 +178,7 @@ class IncidentItem(_IncidentSummary):
     updated_at: UTCDateTime
 
 
-# --- API-028, API-030 ---
+# --- API-028, API-030, API-031, API-033 ---
 class IncidentLinkedAlert(AlertItem):
     # A linked occurrence remains visible after it leaves the active alert list.
     state: HistoryStatus | None = Field(description="Null khi chỉ còn bản chụp nhãn lúc liên kết.")
