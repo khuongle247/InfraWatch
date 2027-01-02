@@ -16,7 +16,7 @@ groups:
               * on (job, instance, environment, site, cluster, node_id)
               (
                 count by (job, instance, environment, site, cluster, node_id) (
-                  present_over_time(node_cpu_seconds_total[30s])
+                  present_over_time(node_cpu_seconds_total{mode="idle"}[30s])
                 ) > bool 0
               )
             )
@@ -61,13 +61,13 @@ groups:
               (
                 (
                   count by (job, instance, environment, site, cluster, node_id) (
-                    present_over_time(node_filesystem_free_bytes[30s])
+                    present_over_time(node_filesystem_free_bytes{mountpoint="/"}[30s])
                   ) > bool 0
                 )
                 * on (job, instance, environment, site, cluster, node_id)
                 (
                   count by (job, instance, environment, site, cluster, node_id) (
-                    present_over_time(node_filesystem_size_bytes[30s])
+                    present_over_time(node_filesystem_size_bytes{mountpoint="/"}[30s])
                   ) > bool 0
                 )
               )
@@ -77,6 +77,24 @@ groups:
           )
         labels:
           metric_group: filesystem
+
+      - record: infrawatch:host_metric_freshness
+        expr: |
+          sum by (job, instance, environment, site, cluster, node_id) (
+            (
+              (up{job=~"node-exporter-.*"} == 1)
+              * on (job, instance, environment, site, cluster, node_id)
+              (
+                count by (job, instance, environment, site, cluster, node_id) (
+                  present_over_time(node_network_receive_bytes_total{device!~"lo|veth.*|br-.*|docker0"}[30s])
+                ) > bool 0
+              )
+            )
+            or on (job, instance, environment, site, cluster, node_id)
+            ((up{job=~"node-exporter-.*"} == 1) * 0)
+          )
+        labels:
+          metric_group: network
 
       - alert: HostMetricsStale
         expr: infrawatch:host_metric_freshness == 0

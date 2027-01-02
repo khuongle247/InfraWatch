@@ -137,7 +137,7 @@ labels:
 
 `ScrapeTargetDown` theo dõi các scrape jobs ngoài Node Exporter; `NodeDown` tiếp tục theo dõi Node Exporter. Với Blackbox, scrape `up` biểu thị Prometheus scrape được exporter/probe job, còn `probe_success` biểu thị endpoint đích phản hồi.
 
-`HostMetricsStale` chỉ áp dụng cho Node Exporter đang scrape được và kiểm tra CPU, RAM cùng các metrics filesystem được target xuất ra. `infrawatch:host_metric_freshness` có giá trị `1` khi dữ liệu hiện diện trong 30 giây, `0` khi stale; label `metric_group` phân biệt `cpu`, `memory`, `filesystem`.
+`HostMetricsStale` chỉ áp dụng cho Node Exporter đang scrape được và kiểm tra CPU idle, RAM, filesystem mount `/` và network receive metrics dùng bởi các alert tài nguyên. `infrawatch:host_metric_freshness` có giá trị `1` khi dữ liệu hiện diện trong 30 giây, `0` khi stale; label `metric_group` phân biệt `cpu`, `memory`, `filesystem`, `network`.
 
 ---
 
